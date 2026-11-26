@@ -67,6 +67,42 @@ Para ligar novamente, execute `docker compose up -d` em `server/`. Para parar os
 
 No Beekeeper Studio, escolha PostgreSQL e conecte em `localhost`, usando a porta `DB_HOST_PORT` ou `5432` quando ela não estiver configurada. Use `DB_NAME`, `DB_USER` e `DB_PASSWORD` de `server/.env`. As tabelas do jogo ficam no esquema `bym`, incluindo `bym."user"` para contas e `bym.save` para quintais.
 
+## Teste fechado com o cliente Flash
+
+Use a branch `dev` para a rodada. O Compose de teste usa volumes próprios para PostgreSQL, Redis e a identidade Tailscale. O banco e o Redis ficam na rede interna do Docker. O acesso remoto passa por um contêiner Tailscale dedicado, com os três destinos declarados em `server/tailscale.dev-test.json`.
+
+1. Crie `server/.env.dev-test` com valores aleatórios e diferentes para `DEV_DB_PASSWORD` e `DEV_SECRET_KEY`. Na raiz do repositório, suba a instância de teste.
+
+   ```sh
+   docker compose --env-file server/.env.dev-test -f server/docker-compose.dev-test.yml up -d --build --wait web
+   ```
+
+2. No primeiro uso, autorize o dispositivo `bymr-teste` pelo link exibido no segundo comando. Depois, obtenha o endereço IPv4 e pare o contêiner temporário.
+
+   ```sh
+   docker compose --env-file server/.env.dev-test -f server/docker-compose.dev-test.yml run --rm --no-deps -d --name bymr-dev-test-vpn-login --entrypoint tailscaled vpn --tun=userspace-networking --state=/var/lib/tailscale/tailscaled.state
+   docker exec bymr-dev-test-vpn-login tailscale up --hostname=bymr-teste --accept-dns=false
+   docker exec bymr-dev-test-vpn-login tailscale ip -4
+   docker stop bymr-dev-test-vpn-login
+   ```
+
+   Acrescente `DEV_ORIGIN=http://IP_TAILSCALE:3001` e `DEV_CHAT_HOST=IP_TAILSCALE:3010` no arquivo de ambiente. Este comando também serve para ligar a instância nas próximas rodadas. [Configuração do Tailscale em Docker](https://tailscale.com/docs/features/containers/docker/docker-params)
+
+   ```sh
+   docker compose --env-file server/.env.dev-test -f server/docker-compose.dev-test.yml up -d --wait web vpn
+   docker exec bymr-dev-test-vpn-1 tailscale serve status
+   ```
+
+3. Na administração do Tailscale, compartilhe o dispositivo `bymr-teste` com o convidado. Restrinja as permissões do convidado às portas TCP `3001` para o jogo, `3010` para o chat e `843` para a política de sockets do Flash. O convidado aceita o compartilhamento e entra no Tailscale antes de abrir o jogo. [Compartilhamento de dispositivos](https://tailscale.com/docs/features/sharing)
+
+4. Gere o cliente com o mesmo IP. Use o caminho do Flex SDK e do `asconfigc.jar` da extensão **ActionScript & MXML**. Informe o caminho de `java.exe` se o Java estiver fora do PATH. Use o mesmo `PLAYERGLOBAL_HOME` da compilação local quando o Flex SDK precisar dele.
+
+   ```text
+   bun server/src/scripts/build-dev-test-client.mjs IP_TAILSCALE CAMINHO_FLEX CAMINHO_ASCONFIGC_JAR
+   ```
+
+   Envie ao convidado a pasta `bin/teste-dev-…` e a conta de teste. Ele abre `Abrir-jogo.cmd` e faz login. O primeiro login cria o quintal. Para encerrar o acesso, revogue o compartilhamento do dispositivo na administração do Tailscale e use `stop` com o mesmo arquivo Compose.
+
 ### Guias adicionais
 
 | Setup Type | Documentation |

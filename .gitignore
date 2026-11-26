@@ -1,6 +1,7 @@
 # Environment files
 .env
 server/.env.production
+server/.env.dev-test
 
 # Node dependencies
 node_modules/

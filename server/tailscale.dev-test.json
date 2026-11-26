@@ -1,0 +1,7 @@
+{
+  "TCP": {
+    "3001": { "TCPForward": "web:3001" },
+    "3010": { "TCPForward": "web:3010" },
+    "843": { "TCPForward": "web:843" }
+  }
+}

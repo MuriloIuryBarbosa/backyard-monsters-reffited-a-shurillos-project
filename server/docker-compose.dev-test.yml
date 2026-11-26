@@ -1,0 +1,114 @@
+name: bymr-dev-test
+
+x-database: &database
+  DB_HOST: db
+  DB_PORT: 5432
+  DB_NAME: bym
+  DB_USER: postgres
+  DB_PASSWORD: ${DEV_DB_PASSWORD:?Configure DEV_DB_PASSWORD em .env.dev-test}
+  ENV: production
+
+services:
+  web:
+    build:
+      context: .
+      target: server
+    image: bymr-dev-test:local
+    environment:
+      <<: *database
+      PORT: 3001
+      BASE_URL: ${DEV_ORIGIN:-http://127.0.0.1:13001}
+      SERVER_URL: ${DEV_ORIGIN:-http://127.0.0.1:13001}
+      SECRET_KEY: ${DEV_SECRET_KEY:?Configure DEV_SECRET_KEY em .env.dev-test}
+      REQUIRE_DISCORD: "false"
+      USE_VERSION_MANAGEMENT: disabled
+      REDIS_URL: redis://redis:6379
+      CHAT_WS_HOST: ${DEV_CHAT_HOST:-127.0.0.1:13010}
+      CHAT_WS_PORT: 3010
+      FLASH_SOCKET_POLICY: "true"
+    ports:
+      - "127.0.0.1:13001:3001"
+      - "127.0.0.1:13010:3010"
+      - "127.0.0.1:13843:843"
+    networks: [access, storage]
+    healthcheck:
+      test: ["CMD", "bun", "-e", "if (!(await fetch('http://127.0.0.1:3001/connection')).ok) process.exit(1)"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  db-init:
+    image: bymr-dev-test:local
+    pull_policy: never
+    command: bun run db:init
+    environment: *database
+    networks: [storage]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:18.1
+    environment:
+      POSTGRES_DB: bym
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DEV_DB_PASSWORD:?Configure DEV_DB_PASSWORD em .env.dev-test}
+    volumes:
+      - db:/var/lib/postgresql
+    networks: [storage]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d bym"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  redis:
+    image: redis:8.10.1
+    command: redis-server --appendonly yes
+    volumes:
+      - redis:/data
+    networks: [storage]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  vpn:
+    image: ghcr.io/tailscale/tailscale:v1.104.7
+    profiles: [vpn]
+    environment:
+      TS_HOSTNAME: bymr-teste
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "true"
+      TS_AUTH_ONCE: "true"
+      TS_ACCEPT_DNS: "false"
+      TS_SERVE_CONFIG: /config/serve.json
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - tailscale:/var/lib/tailscale
+    configs:
+      - source: serve
+        target: /config/serve.json
+    networks: [access]
+
+configs:
+  serve:
+    file: ./tailscale.dev-test.json
+
+networks:
+  access:
+  storage:
+    internal: true
+
+volumes:
+  db:
+  redis:
+  tailscale:
