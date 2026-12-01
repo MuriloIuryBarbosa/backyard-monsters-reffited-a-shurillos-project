@@ -1,5 +1,7 @@
 import { MapRoomVersion } from "../enums/MapRoom.js";
 
+export const CHAT_ENABLED = process.env.CHAT_ENABLED !== "false";
+
 export const INFERNO_CHAT_CHANNEL = "chat:inferno-global";
 
 export const ALLIANCE_CHANNEL_ALIAS = "alliance";

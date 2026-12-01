@@ -1,5 +1,6 @@
 import { Status } from "../../enums/StatusCodes.js";
 import { User } from "../../database/models/user.model.js";
+import { giftReadyAt } from "../../config/GiftConfig.js";
 import { SendGiftSchema } from "../../schemas/GiftSchemas.js";
 import { sendGift as giftFriend } from "../../services/gifts/gifts.js";
 import type { KoaController } from "../../utils/KoaController.js";
@@ -17,5 +18,9 @@ export const sendGift: KoaController = async (ctx) => {
   const gift = await giftFriend(user, userid);
 
   ctx.status = Status.OK;
-  ctx.body = { error: 0, gift_id: gift.id };
+  ctx.body = {
+    error: 0,
+    gift_id: gift.id,
+    gift_ready_at: giftReadyAt(gift.created_at),
+  };
 };

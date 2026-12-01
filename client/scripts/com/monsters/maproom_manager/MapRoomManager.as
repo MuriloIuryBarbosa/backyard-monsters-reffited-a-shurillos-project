@@ -52,11 +52,11 @@ package com.monsters.maproom_manager {
         }
 
         public function get isInMapRoom2():Boolean {
-            return this.m_MapRoomVersion == MAP_ROOM_VERSION_2;
+            return this.mapRoomVersion == MAP_ROOM_VERSION_2;
         }
 
         public function get isInMapRoom3():Boolean {
-            return this.m_MapRoomVersion == MAP_ROOM_VERSION_3;
+            return this.mapRoomVersion == MAP_ROOM_VERSION_3;
         }
 
         public function get isInMapRoom2or3():Boolean {
@@ -105,9 +105,7 @@ package com.monsters.maproom_manager {
 
         public function init(onMapRoom3:Boolean, mapRoom3HeaderURL:String):void {
             this.m_CurrentMapRoom = onMapRoom3 ? new MapRoom3(mapRoom3HeaderURL) : new MapRoom();
-            if (onMapRoom3) {
-                this.mapRoomVersion = MAP_ROOM_VERSION_3;
-            }
+            this.m_MapRoomVersion = onMapRoom3 ? MAP_ROOM_VERSION_3 : MAP_ROOM_VERSION_1;
         }
 
         public function OnMapRoom3RelocationSuccessful(param1:String):void {
@@ -127,7 +125,7 @@ package com.monsters.maproom_manager {
         }
 
         public function get mapRoomVersion():int {
-            return this.m_MapRoomVersion;
+            return BASE.isInfernoMainYardOrOutpost ? MAP_ROOM_VERSION_1 : this.m_MapRoomVersion;
         }
 
         public function SetupAndShow():void {
@@ -234,7 +232,7 @@ package com.monsters.maproom_manager {
         private function MapRoom3UpgradeSuccess(param1:Object):void {
             GLOBAL._save = true;
             if (param1.error == 0) {
-                this.init(true, GLOBAL._apiURL + "bm/getnewmap");
+                this.init(true, this.m_MapRoom3URL + "header");
                 this.m_CurrentMapRoom.Setup();
 
                 PLEASEWAIT.Show(KEYS.Get("nwm_loading"));

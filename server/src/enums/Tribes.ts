@@ -34,6 +34,10 @@ export enum InfernoTribeScale {
   HIGH = "high",
 }
 
+export const INFERNO_DESCENT_IDS = Array.from({ length: 13 }, (_, index) => 201 + index);
+
+export const isInfernoDescentBase = (baseId: number | string) => INFERNO_DESCENT_IDS.includes(Number(baseId));
+
 /**
  * Array of all wild monster tribe types.
  * @type {Tribe[]}

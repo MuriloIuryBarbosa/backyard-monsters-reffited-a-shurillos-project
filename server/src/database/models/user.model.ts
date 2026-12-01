@@ -49,6 +49,9 @@ export class User {
   @Property({ type: "string", default: ServerRole.PLAYER, check: "server_role in ('player', 'moderator')" })
   server_role: Opt<ServerRole> = ServerRole.PLAYER;
 
+  @Property({ type: "boolean", default: false })
+  can_manage_roles: Opt<boolean> = false;
+
   @Property({ type: "number", default: 0 })
   website_session_version: Opt<number> = 0;
 

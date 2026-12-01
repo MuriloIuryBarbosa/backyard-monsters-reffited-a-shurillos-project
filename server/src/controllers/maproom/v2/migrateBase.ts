@@ -9,6 +9,7 @@ import {
   Operation,
   updateResources,
 } from "../../../services/base/updateResources.js";
+import { overworldResourcesWithCapacity } from "../../../services/base/overworldStorage.js";
 import { joinOrCreateWorld } from "../../../services/maproom/v2/joinOrCreateWorld.js";
 import { leaveWorld } from "../../../services/maproom/v2/leaveWorld.js";
 import { MapRoomCell } from "../../../enums/MapRoom.js";
@@ -124,6 +125,7 @@ export const migrateBase: KoaController = async (ctx) => {
   if (shiny) userSave.credits = userSave.credits - shiny;
   if (resources)
     userSave.resources = updateResources(resources, userSave.resources ?? {}, Operation.SUBTRACT);
+  userSave.resources = overworldResourcesWithCapacity(userSave);
 
   await postgres.em.transactional(async (em) => {
     em.persist([homeCell, userSave]);

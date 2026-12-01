@@ -366,10 +366,20 @@ package com.monsters.monsters.creeps {
             return false;
         }
 
+        private var m_juiceAlreadyCredited:Boolean = false;
+
+        public function animateStoredMonsterJuice():void {
+            this.m_juiceAlreadyCredited = true;
+            changeModeJuice();
+        }
+
         override public function changeModeJuice():void {
             _behaviour = k_sBHVR_JUICE;
             changeMode();
             _targetBuilding = GLOBAL._bJuicer;
+            _hasTarget = false;
+            _atTarget = false;
+            _hasPath = false;
             if (_movement == "fly" && _altitude < 60) {
                 TweenLite.to(_graphicMC, 2, {
                             "y": _graphicMC.y - (this.m_altitudeMax - _altitude),
@@ -378,7 +388,7 @@ package com.monsters.monsters.creeps {
                         });
             }
             PATHING.GetPath(_tmpPoint, new Rectangle(_targetBuilding._mc.x, _targetBuilding._mc.y, 80, 80), setWaypoints, true);
-            GLOBAL._bJuicer.Prep(_creatureID);
+            if (!this.m_juiceAlreadyCredited) GLOBAL._bJuicer.Prep(_creatureID);
         }
 
         public function changeModeHeal():void {
@@ -1284,7 +1294,8 @@ package com.monsters.monsters.creeps {
                             return false;
                         }
                     }
-                    GLOBAL._bJuicer.Blend(Math.ceil(_goo / 400), _creatureID, health / maxHealth);
+                    var juicer:BUILDING9 = _targetBuilding as BUILDING9;
+                    if (juicer) juicer.Blend(Math.ceil(_goo / 400), _creatureID, health / maxHealth, !this.m_juiceAlreadyCredited);
                 }
                 if (_behaviour == k_sBHVR_FEED) {
                     GIBLETS.Create(_tmpPoint, 0.8, 100, _goo / 400, 36);

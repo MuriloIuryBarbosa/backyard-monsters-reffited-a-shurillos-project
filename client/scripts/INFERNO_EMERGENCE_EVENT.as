@@ -62,6 +62,10 @@ package {
             if (GLOBAL.mode != GLOBAL.e_BASE_MODE.BUILD) {
                 return false;
             }
+            TweenLite.killDelayedCallsTo(FocusOnPortal);
+            TweenLite.killDelayedCallsTo(ShowWarningPopup);
+            isGoingToAttack = false;
+            isAttackActive = false;
             _lastLevel = GLOBAL.StatGet(_LAST_LEVEL_LABEL);
             _currentDate = new Date();
             if (ShouldShowPortal() && _maxLevel > 5 || BASE.isInfernoMainYardOrOutpost && MAPROOM_DESCENT.DescentPassed && GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD) {
@@ -93,33 +97,31 @@ package {
                 TweenLite.delayedCall(_FOCUS_DELAY, FocusOnPortal);
                 isGoingToAttack = true;
             }
-            // Comment: This was commented out as it could not find the function using namespace
-            // else if(Boolean(ns::ShouldUpgradePortal(_lastLevel)) && isBaseReadyForAttack())
-            else if (Boolean(ShouldUpgradePortal(_lastLevel)) && isBaseReadyForAttack()) {
-                TweenLite.delayedCall(_FOCUS_DELAY, FocusOnPortal);
-                isGoingToAttack = true;
+            else {
+                TryScheduleUpgrade();
             }
         }
 
         private static function Save():void {
             GLOBAL.StatSet(_LAST_LEVEL_LABEL, INFERNOPORTAL.building._lvl.Get(), false);
-            GLOBAL.StatSet(_LAST_TIME_LABEL, _currentDate.time / 1000, false);
+            GLOBAL.StatSet(_LAST_TIME_LABEL, GLOBAL.Timestamp(), false);
             BASE.Save(0, false, true);
         }
 
-        // Comment: This function name was changed from ShouldUpgradePortal, due to conflicting namespace
-        public static function IsBelowMaxLevel(param1:uint):Boolean {
-            var _loc2_:Number = GLOBAL.StatGet(_LAST_TIME_LABEL);
-            if (_currentDate.time / 1000 - _loc2_ >= _intermissionDuration) {
-                if (param1 < _maxLevel) {
-                    return true;
-                }
-            }
-            return false;
+        public static function UpgradeWaitSeconds():int {
+            return Math.max(0, GLOBAL.StatGet(_LAST_TIME_LABEL) + _intermissionDuration - GLOBAL.Timestamp());
         }
 
-        internal static function ShouldUpgradePortal(param1:uint):Boolean {
-            return IsBelowMaxLevel(param1);
+        public static function TryScheduleUpgrade():Boolean {
+            var portal:INFERNOPORTAL = INFERNOPORTAL.building;
+            if (isGoingToAttack || isAttackActive || !portal || !BASE.isMainYard || !ShouldShowPortal() ||
+                    portal._lvl.Get() >= _maxLevel || UpgradeWaitSeconds() > 0 || !isBaseReadyForAttack()) {
+                return false;
+            }
+            _lastLevel = portal._lvl.Get();
+            isGoingToAttack = true;
+            TweenLite.delayedCall(_FOCUS_DELAY, FocusOnPortal);
+            return true;
         }
 
         // Comment: This function name was changed from GetUpgradeLevel, due to conflicting namespace
@@ -135,7 +137,8 @@ package {
         }
 
         public static function FocusOnPortal():void {
-            if (!ShouldShowPortal()) {
+            if (!ShouldShowPortal() || !INFERNOPORTAL.building) {
+                isGoingToAttack = false;
                 return;
             }
             if (POPUPS._open || BUILDINGOPTIONS._open || BUILDINGS._open || STORE._open) {
@@ -172,6 +175,7 @@ package {
             _loc2_.SetLevel(GetUpgradeLevel());
             Save();
             if (!isBaseReadyForAttack()) {
+                EndRound();
                 return;
             }
             UI2.Show("warning");
@@ -231,6 +235,8 @@ package {
 
         public static function EndRound():void {
             isAttackActive = false;
+            isGoingToAttack = false;
+            _lastLevel = INFERNOPORTAL.building._lvl.Get();
         }
     }
 }

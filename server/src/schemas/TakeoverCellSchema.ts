@@ -1,5 +1,8 @@
 import z from "zod";
 
+const resourceAmount = z.number().int().positive();
+const resourcePayment = z.object({ r1: resourceAmount, r2: resourceAmount, r3: resourceAmount, r4: resourceAmount });
+
 export const TakeoverCellSchema = z.object({
   /**
    * The base ID of the base to takeover.
@@ -14,6 +17,7 @@ export const TakeoverCellSchema = z.object({
   resources: z
     .string()
     .transform((res) => JSON.parse(res))
+    .pipe(resourcePayment)
     .optional(),
 
   /**
@@ -22,6 +26,8 @@ export const TakeoverCellSchema = z.object({
    */
   shiny: z
     .string()
-    .transform((shiny) => parseInt(shiny))
+    .regex(/^\d+$/)
+    .transform(Number)
+    .pipe(resourceAmount)
     .optional(),
-});
+}).refine(({ resources, shiny }) => (resources !== undefined) !== (shiny !== undefined));

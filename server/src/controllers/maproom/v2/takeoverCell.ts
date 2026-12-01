@@ -1,4 +1,6 @@
+import { LockMode } from "@mikro-orm/core";
 import type { KoaController } from "../../../utils/KoaController.js";
+import { Save } from "../../../database/models/save.model.js";
 import { User } from "../../../database/models/user.model.js";
 import { postgres } from "../../../server.js";
 import { invalidateWorldsCache } from "../../../services/maproom/knownWorlds.js";
@@ -8,14 +10,16 @@ import { BaseType } from "../../../enums/Base.js";
 import { MapRoomCell, MapRoomVersion } from "../../../enums/MapRoom.js";
 import {
   Operation,
+  RESOURCE_KEYS,
   updateResources,
 } from "../../../services/base/updateResources.js";
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { validateRange } from "../../../services/maproom/v2/validateRange.js";
 import { TakeoverCellSchema } from "../../../schemas/TakeoverCellSchema.js";
-import { takeoverCellErr, shinyLockedErr } from "../../../errors/errors.js";
+import { notEnoughShinyErr, takeoverCellErr, shinyLockedErr } from "../../../errors/errors.js";
 import { isShinyLocked } from "../../../services/user/shinyLock.js";
 import { scoreOutpostTakeover } from "../../../services/events/monsterMadness/scoreOutpostTakeover.js";
+import { overworldResourcesWithCapacity } from "../../../services/base/overworldStorage.js";
 
 /**
  * Controller to handle the takeover of a cell on the world map via shiny or resources.
@@ -30,104 +34,89 @@ import { scoreOutpostTakeover } from "../../../services/events/monsterMadness/sc
  */
 export const takeoverCell: KoaController = async (ctx) => {
   const { baseid, resources, shiny } = TakeoverCellSchema.parse(ctx.request.body);
-
   const currentUser: User = ctx.authUser;
-  const shinyLocked = isShinyLocked(currentUser);
+  const isOriginCell = await postgres.em.transactional(async (em) => {
+    await em.populate(currentUser, ["save"]);
 
-  if (shiny && shinyLocked) throw shinyLockedErr();
+    const worldid = currentUser.save?.worldid;
+    if (!worldid) throw takeoverCellErr();
 
-  await postgres.em.populate(currentUser, ["save"]);
+    const cell = await em.findOne(WorldMapCell, {
+      baseid,
+      world: worldid,
+      map_version: MapRoomVersion.V2,
+    }, { lockMode: LockMode.PESSIMISTIC_WRITE });
 
-  const userSave = currentUser.save!;
+    if (!cell) throw takeoverCellErr();
+    await em.populate(cell, ["save", "world"]);
 
-  const cell = await postgres.em.findOne(
-    WorldMapCell,
-    { baseid, world: userSave.worldid },
-    { populate: ["save", "world"] }
-  );
+    const cellSave = cell.save;
+    if (!cellSave || cellSave.type === BaseType.MAIN) throw takeoverCellErr();
+    if (cell.uid === currentUser.userid) return false;
+    if (cellSave.damage < 90) throw takeoverCellErr();
 
-  if (!cell || !cell.save || cell.save.type === BaseType.MAIN) {
-    throw new Error(`Invalid base or base type. Base ID: ${baseid}`);
-  }
+    const ownerIds = [currentUser.userid, cell.uid].filter((id) => id > 0);
+    const owners = await em.find(Save, {
+      type: BaseType.MAIN,
+      userid: { $in: ownerIds },
+    }, { orderBy: { userid: "ASC" }, lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true });
+    const userSave = owners.find((save) => save.userid === currentUser.userid);
+    if (!userSave || userSave.mapversion !== MapRoomVersion.V2 || userSave.worldid !== worldid) throw takeoverCellErr();
 
-  const cellSave = cell.save;
+    await validateRange(currentUser, userSave, MapRoomVersion.V2, { attackCell: cell });
 
-  if (cellSave.damage < 90) throw takeoverCellErr();
+    if (shiny) {
+      if (isShinyLocked(currentUser)) throw shinyLockedErr();
+      if (userSave.credits < shiny) throw notEnoughShinyErr();
+      userSave.credits -= shiny;
+    } else if (resources) {
+      const held = userSave.resources ?? {};
+      if (RESOURCE_KEYS.some((key) => Number(held[key] ?? 0) < resources[key])) throw takeoverCellErr();
+      userSave.resources = updateResources(resources, held, Operation.SUBTRACT);
+    }
 
-  const mapversion: MapRoomVersion = cell.map_version;
+    await scoreOutpostTakeover(userSave, cellSave);
+    const previousSave = owners.find((save) => save.userid === cell.uid);
+    if (previousSave?.worldid === worldid) {
+      previousSave.outposts = previousSave.outposts.filter(([, , id]) => id !== baseid);
+      if (previousSave.buildingresources) delete previousSave.buildingresources[`b${baseid}`];
+      previousSave.resources = overworldResourcesWithCapacity(previousSave);
+    }
 
-  await validateRange(currentUser, userSave, mapversion, { attackCell: cell });
+    const currentTime = getCurrentDateTime();
+    cellSave.saveuserid = currentUser.userid;
+    cellSave.userid = userSave.userid;
+    cellSave.homebaseid = userSave.homebaseid;
+    cellSave.mapversion = MapRoomVersion.V2;
+    cellSave.name = userSave.name;
+    cellSave.worldid = worldid;
+    cellSave.createtime = currentTime;
+    cellSave.protected = currentTime + 12 * 60 * 60;
+    cellSave.attacks = [];
+    cellSave.resources = {};
+    cellSave.tutorialstage = 205;
+    cellSave.monsters = {};
+    cellSave.takeoverDate = new Date();
 
-  if (shiny) userSave.credits = userSave.credits - shiny;
-  if (resources)
-    userSave.resources = updateResources(
-      resources,
-      userSave.resources ?? {},
-      Operation.SUBTRACT
-    );
+    if (cellSave.type === BaseType.TRIBE) {
+      cellSave.type = BaseType.OUTPOST;
+      cellSave.buildingdata = {};
+      cellSave.buildinghealthdata = {};
+      cellSave.wmid = 0;
+      cellSave.damage = 0;
+      cellSave.destroyed = 0;
+    }
 
-  const isMapRoom2 = mapversion === MapRoomVersion.V2;
-  
-  if (isMapRoom2) await scoreOutpostTakeover(userSave, cellSave);
+    cell.uid = currentUser.userid;
+    cell.base_type = MapRoomCell.OUTPOST;
+    userSave.outposts = [...userSave.outposts.filter(([, , id]) => id !== baseid), [cell.x, cell.y, baseid]];
+    userSave.resources = overworldResourcesWithCapacity(userSave);
 
-  // Clean up previous owner's save if the cell was player-owned
-  const previousOwner = await postgres.em.findOne(
-    User,
-    { userid: cellSave.userid },
-    { populate: ["save"] }
-  );
-
-  if (previousOwner?.save) {
-    const { outposts } = previousOwner.save;
-
-    previousOwner.save.outposts = outposts.filter(
-      ([x, y, id]) => !(x === cell.x && y === cell.y && id === baseid)
-    );
-
-    if (previousOwner.save.buildingresources)
-      delete previousOwner.save.buildingresources[`b${baseid}`];
-
-    postgres.em.persist(previousOwner);
-  }
-
-  // Update save
-  const currentTime = getCurrentDateTime();
-  const twelveHours = 12 * 60 * 60;
-
-  // Transfer ownership of the save
-  cellSave.saveuserid = currentUser.userid;
-  cellSave.userid = userSave.userid;
-  cellSave.homebaseid = userSave.homebaseid;
-  cellSave.mapversion = mapversion;
-  cellSave.name = userSave.name;
-  cellSave.worldid = userSave.worldid;
-  cellSave.createtime = currentTime;
-  cellSave.protected = currentTime + twelveHours;
-  cellSave.attacks = [];
-  cellSave.resources = {};
-  cellSave.tutorialstage = 205;
-  cellSave.monsters = {};
-    
-  cellSave.takeoverDate = new Date();
-
-  if (cellSave.type === BaseType.TRIBE) {
-    cellSave.type = BaseType.OUTPOST;
-    cellSave.buildingdata = {};
-    cellSave.wmid = 0;
-  }
-
-  // Update cell
-  cell.uid = currentUser.userid;
-  cell.base_type = MapRoomCell.OUTPOST;
-
-  // Update user
-  userSave.outposts.push([cell.x, cell.y, baseid]);
-
-  const isOriginCell = cell.x === 0 && cell.y === 0;
-  if (isOriginCell) cell.world.name = `${currentUser.username} Server`;
-
-  postgres.em.persist([cellSave, currentUser]);
-  await postgres.em.flush();
+    const isOrigin = cell.x === 0 && cell.y === 0;
+    if (isOrigin) cell.world.name = `${currentUser.username} Server`;
+    await em.flush();
+    return isOrigin;
+  });
 
   if (isOriginCell) await invalidateWorldsCache();
 

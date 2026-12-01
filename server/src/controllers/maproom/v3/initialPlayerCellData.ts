@@ -58,6 +58,7 @@ export const initialPlayerCellData: KoaController = async (ctx) => {
           EnumYardType.PLAYER,
           EnumYardType.RESOURCE,
           EnumYardType.STRONGHOLD,
+          EnumYardType.FORTIFICATION,
         ],
       },
     },
@@ -71,7 +72,7 @@ export const initialPlayerCellData: KoaController = async (ctx) => {
 
   const celldata = await Promise.all(
     playerCells
-      .sort((cell) => (cell.base_type === EnumYardType.PLAYER ? -1 : 1))
+      .sort((a, b) => Number(b.base_type === EnumYardType.PLAYER) - Number(a.base_type === EnumYardType.PLAYER))
       .map((cell) => playerCell(ctx, cell, cellOwners)),
   );
 

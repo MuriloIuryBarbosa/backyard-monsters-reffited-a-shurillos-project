@@ -36,6 +36,7 @@ import { getAcceptedGifts, getPendingGifts } from "../../../services/gifts/gifts
 import { takeBaseUpdates } from "../../../services/base/baseUpdates.js";
 import { RESOURCE_KEYS } from "../../../services/base/updateResources.js";
 import { mapSaveData } from "../../../services/base/mapSaveData.js";
+import { ownedResourceOutposts, overworldResourcesWithCapacity } from "../../../services/base/overworldStorage.js";
 import { getKrallenData, isInKrallenMapRoom } from "../../../services/events/krallen/krallenRound.js";
 import { clearExpiredStoreItems } from "../../../services/base/clearExpiredStoreItems.js";
 import { extractTownHall } from "../../../utils/extractTownHall.js";
@@ -43,7 +44,7 @@ import { getChatChannel, getOrCreateChatToken } from "../../../chat/chatChannels
 import { getAllianceData } from "../../../services/alliance/allianceData.js";
 import { runningPowerups } from "../../../services/alliance/powerups.js";
 import { cellRelationship, findRelationships } from "../../../services/alliance/relationships.js";
-import { INFERNO_CHAT_CHANNEL } from "../../../config/ChatConfig.js";
+import { CHAT_ENABLED, INFERNO_CHAT_CHANNEL } from "../../../config/ChatConfig.js";
 import { isEventBase, loadEventBase } from "../../../services/events/replayable/eventBases.js";
 import { getHalloweenData } from "../../../services/events/halloween/halloween.js";
 
@@ -157,10 +158,12 @@ export const baseLoad: KoaController = async (ctx) => {
 
   const userSave = user.save!;
   const isOwner = user.userid === baseSave.userid;
+  const isOwnOverworldYard = isOwner && (baseSave.type === BaseType.MAIN || baseSave.type === BaseType.OUTPOST) &&
+    type !== BaseMode.IDESCENT;
   const isInferno = baseSave.type === BaseType.INFERNO;
   const isAttack = ATTACK_MODES.has(type);
 
-  if (type === BaseMode.BUILD && mapversion === MapRoomVersion.V1) {
+  if (type === BaseMode.BUILD && userSave.mapversion === MapRoomVersion.V1) {
     userSave.level = calculateBaseLevel(userSave.points, userSave.basevalue);
     
     const mr1Tribes = await createMR1Tribes(userSave, MR1_TRIBES);
@@ -201,45 +204,37 @@ export const baseLoad: KoaController = async (ctx) => {
   let totalDefenderStrongholdBonus = 0;
   let defenderReduction = 0;
 
-  if (mapversion === MapRoomVersion.V3) {
-    // Sum production rate and storage capacity from all player-owned MR3 resource outposts.
-    if (isOwner && !isInferno) {
-      const resourceOutposts = await postgres.em.find(
-        Save,
-        {
-          saveuserid: user.userid,
-          type: BaseType.OUTPOST,
-          wmid: EnumYardType.RESOURCE,
-        },
-        { fields: ["level"] },
-      );
+  // The request can still say V1 during startup. Use the owner's actual world for storage.
+  if (isOwnOverworldYard && userSave.mapversion === MapRoomVersion.V3) {
+    const resourceOutposts = await ownedResourceOutposts(userSave);
 
-      for (const { level } of resourceOutposts) {
-        totalResourceRate += RESOURCE_PRODUCTION_RATES[level];
-        totalResourceCapacity += RESOURCE_CAPACITIES[level];
-      }
-
-      // Auto-bank calculates and applies resources accumulated since the player's last session.
-      if (type === BaseMode.BUILD && totalResourceRate > 0) {
-        const now = getCurrentDateTime();
-        const lastAccumulated = userSave.buildingresources?.t;
-
-        if (lastAccumulated) {
-          const elapsed = now - lastAccumulated;
-          const accumulated = Math.floor(totalResourceRate * elapsed);
-
-          if (accumulated > 0 && userSave.resources) {
-            for (const resource of RESOURCE_KEYS)
-              userSave.resources[resource] += accumulated;
-          }
-        }
-
-        userSave.buildingresources!.t = now;
-        postgres.em.persist(userSave);
-        await postgres.em.flush();
-      }
+    for (const { level } of resourceOutposts) {
+      totalResourceRate += RESOURCE_PRODUCTION_RATES[level] ?? 0;
+      totalResourceCapacity += RESOURCE_CAPACITIES[level] ?? 0;
     }
 
+    // Auto-bank calculates and applies resources accumulated since the player's last session.
+    if (type === BaseMode.BUILD && totalResourceRate > 0) {
+      const now = getCurrentDateTime();
+      const lastAccumulated = userSave.buildingresources?.t;
+
+      if (lastAccumulated) {
+        const elapsed = now - lastAccumulated;
+        const accumulated = Math.floor(totalResourceRate * elapsed);
+
+        if (accumulated > 0 && userSave.resources) {
+          for (const resource of RESOURCE_KEYS)
+            userSave.resources[resource] += accumulated;
+        }
+      }
+
+      userSave.buildingresources = { ...userSave.buildingresources, t: now };
+      postgres.em.persist(userSave);
+      await postgres.em.flush();
+    }
+  }
+
+  if (mapversion === MapRoomVersion.V3) {
     // Strongholds boost monster damage (attacker) and tower damage (defender),
     // but only if the target cell falls within their attack range.
     if (type === BaseMode.ATTACK && baseSave.cell) {
@@ -282,6 +277,10 @@ export const baseLoad: KoaController = async (ctx) => {
       totalStrongholdBonus = strongholdBonus(attackerStrongholds);
       totalDefenderStrongholdBonus = strongholdBonus(defenderStrongholds);
     }
+  }
+
+  if (isOwnOverworldYard && (userSave.mapversion === MapRoomVersion.V2 || userSave.mapversion === MapRoomVersion.V3)) {
+    filteredSave.resources = overworldResourcesWithCapacity(userSave, totalResourceCapacity);
   }
 
   // Set damage reduction buff for attacking bases with defenders
@@ -331,7 +330,7 @@ export const baseLoad: KoaController = async (ctx) => {
 
   let chatchannel: string | undefined;
 
-  if (isOwner) {
+  if (isOwner && CHAT_ENABLED) {
     chattoken = await getOrCreateChatToken(user.userid);
     chatchannel = isInferno ? INFERNO_CHAT_CHANNEL : getChatChannel(userSave.mapversion);
   }
@@ -365,15 +364,14 @@ export const baseLoad: KoaController = async (ctx) => {
     tutorialstage: isTutorialEnabled,
     currenttime: getCurrentDateTime(),
     pic_square: avatar,
-    chatservers: [process.env.CHAT_WS_HOST!],
+    ...(CHAT_ENABLED && { chatservers: [process.env.CHAT_WS_HOST!] }),
     ...(isAttack && { attpowerups }),
     ...(isOwner && {
       gifts,
       sentgifts,
       updates,
-      chatenabled: 1,
-      chattoken,
-      chatchannel,
+      chatenabled: CHAT_ENABLED ? 1 : 0,
+      ...(CHAT_ENABLED && { chattoken, chatchannel }),
       ...(alliance && { alliancedata: alliance }),
       powerups,
     }),
@@ -383,7 +381,7 @@ export const baseLoad: KoaController = async (ctx) => {
     response.halloween = await getHalloweenData(user.userid);
   }
 
-  if (isOwner && !isInferno && mapversion === MapRoomVersion.V3) {
+  if (isOwnOverworldYard && userSave.mapversion === MapRoomVersion.V3) {
     response.player = { buffs: { 2: totalResourceRate, 10: totalResourceCapacity } };
   }
 

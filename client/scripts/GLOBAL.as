@@ -558,7 +558,7 @@ package {
             KEYS._storageURL = GLOBAL.languageUrl;
             KEYS.GetSupportedLanguages();
 
-            if (GAME.webClient) {
+            if (GAME.webClient || GAME.launcherBootstrapUrl) {
                 KEYS.Setup(GAME.language);
             }
             else if (GAME.sharedObj.data.token) {
@@ -1081,7 +1081,6 @@ package {
             var _loc5_:Number = NaN;
             var _loc6_:Number = NaN;
             var _loc7_:* = false;
-            var _loc8_:int = 0;
             var _loc9_:int = 0;
             var _loc10_:int = 0;
 
@@ -1153,20 +1152,7 @@ package {
                     _toggleYardWaiting = 0;
                     _nextOutpostWaiting = 0;
                     _showMapWaiting = 0;
-                    MapRoomManager.instance.mapRoomVersion = MapRoomManager.MAP_ROOM_VERSION_1;
-                    if (MAPROOM_INFERNO._open) {
-                        MAPROOM_INFERNO.Hide();
-                    }
-                    if (MAPROOM._open) {
-                        MAPROOM.Hide();
-                    }
-                    if (BASE.isInfernoMainYardOrOutpost) {
-                        _loc8_ = MapRoomManager.instance.isInMapRoom3 ? int(EnumYardType.PLAYER) : int(EnumYardType.MAIN_YARD);
-                        BASE.LoadBase(null, 0, 0, GLOBAL.e_BASE_MODE.BUILD, false, _loc8_);
-                    }
-                    else {
-                        BASE.LoadBase(GLOBAL._infBaseURL, 0, 0, GLOBAL.e_BASE_MODE.IBUILD, false, EnumYardType.INFERNO_YARD);
-                    }
+                    INFERNOPORTAL.ToggleYard();
                 }
                 else if (_nextOutpostWaiting && BASE._saveCounterA == BASE._saveCounterB && !BASE._saving) {
                     _nextOutpostWaiting = 0;

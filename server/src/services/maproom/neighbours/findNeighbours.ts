@@ -1,3 +1,4 @@
+import { raw, type QueryOrderMap } from "@mikro-orm/core";
 import type { NeighbourAttackType } from "../../../database/models/neighbourattack.model.js";
 import { NeighbourCandidate } from "../../../database/models/neighbourcandidate.view.js";
 import { postgres } from "../../../server.js";
@@ -10,6 +11,7 @@ interface FindNeighbours {
   neighbourIds: number[];
   limit: number;
   type: NeighbourAttackType;
+  allowDistant?: boolean;
 }
 
 /**
@@ -25,29 +27,30 @@ interface FindNeighbours {
  * @param {number[]} options.neighbourIds - Players already on their map
  * @param {number} options.limit - How many to find at most
  * @param {NeighbourAttackType} options.type - Which map to search
+ * @param {boolean} [options.allowDistant] - On an empty map, look for the closest active player regardless of level
  * @returns {Promise<number[]>} Their user ids, most room first
  */
-export const findNeighbours = async ({ userId, userLevel, neighbourIds, limit, type }: FindNeighbours): Promise<number[]> => {
+export const findNeighbours = async ({ userId, userLevel, neighbourIds, limit, type, allowDistant = false }: FindNeighbours): Promise<number[]> => {
   const activeSince = getCurrentDateTime() - NEIGHBOUR_INACTIVE_DAYS * 24 * 60 * 60;
+  const level = {
+    $gte: userLevel - NEIGHBOUR_LEVEL_RANGE,
+    $lte: userLevel + NEIGHBOUR_LEVEL_RANGE,
+  };
 
   const where = {
     type,
     userid: { $nin: [userId, ...neighbourIds] },
-    level: {
-      $gte: userLevel - NEIGHBOUR_LEVEL_RANGE,
-      $lte: userLevel + NEIGHBOUR_LEVEL_RANGE,
-    },
+    ...(!allowDistant && { level }),
     savetime: { $gte: activeSince },
     neighbours: { $lt: NEIGHBOUR_SOFT_CAP },
   };
 
-  const options = {
-    fields: ["userid"],
-    limit,
-    orderBy: { neighbours: "ASC", savetime: "DESC" },
-  } as const;
+  const orderBy: QueryOrderMap<NeighbourCandidate>[] = [{ neighbours: "ASC", savetime: "DESC" }];
+  if (allowDistant) {
+    orderBy.unshift({ [raw((alias) => `abs(${alias}.level - ?)`, [userLevel])]: "ASC" });
+  }
 
-  const candidates = await postgres.em.find(NeighbourCandidate, where, options);
+  const candidates = await postgres.em.find(NeighbourCandidate, where, { fields: ["userid"], limit, orderBy });
 
   return candidates.map((candidate) => candidate.userid);
 };

@@ -1,9 +1,10 @@
-import { InfernoTribeScale } from "../../../enums/Tribes.js";
+import { InfernoTribeScale, isInfernoDescentBase } from "../../../enums/Tribes.js";
 import { InfernoMaproom } from "../../../database/models/infernomaproom.model.js";
 import { Save } from "../../../database/models/save.model.js";
 import { User } from "../../../database/models/user.model.js";
 import { postgres } from "../../../server.js";
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
+import { calculateBaseLevel } from "../../base/calculateBaseLevel.js";
 
 export interface TribeDetails {
   minTribeId: number;
@@ -11,6 +12,8 @@ export interface TribeDetails {
 }
 
 export type TribeScaleConfig = Record<InfernoTribeScale, TribeDetails>;
+
+type InfernoTribeSave = Pick<Save, "userid" | "points" | "basevalue" | "wmstatus">;
 
 /**
  * Returns an array of scaled tribes based on the player's level.
@@ -31,13 +34,13 @@ export type TribeScaleConfig = Record<InfernoTribeScale, TribeDetails>;
  * Notes: The client only ever displays 7 tribes at a time, and has a filter
  * to only show tribes within a range of 10 levels.
  *
- * @param {number} level - the player's current level
+ * @param {InfernoTribeSave} save - the player's Inferno yard
  * @param {TribeScaleConfig} tribes - scaling configuration for tribes
  * @returns
  */
-export const createInfernoTribes = async (save: Save, tribes: TribeScaleConfig) => {
-  const { userid, wmstatus, level } = save;
-  const playerLevel = Math.max(1, level);
+export const createInfernoTribes = async (save: InfernoTribeSave, tribes: TribeScaleConfig) => {
+  const { userid, wmstatus } = save;
+  const playerLevel = calculateBaseLevel(save.points, save.basevalue);
   const levelPattern = [-2, -1, 0, 0, 0, 1, 3];
 
   const oneHour = 1 * 60 * 60;
@@ -69,12 +72,10 @@ export const createInfernoTribes = async (save: Save, tribes: TribeScaleConfig) 
 
   const tribeIdSet = new Set(tribeIds);
 
-  // Only store tribedata within the user's current level range
-  const currentTribes = maproomInferno.tribedata.filter(tribe =>
-    tribeIdSet.has(Number(tribe.baseid))
-  );
+  const savedTribes = maproomInferno.tribedata ?? [];
+  const currentTribes = savedTribes.filter(({ baseid }) => tribeIdSet.has(Number(baseid)));
 
-  for (const tribe of maproomInferno.tribedata) {
+  for (const tribe of currentTribes) {
     const canRespawn = tribe.destroyedAt && (currentTime - tribe.destroyedAt > oneHour);
 
     if (tribe.destroyed && canRespawn) {
@@ -93,7 +94,7 @@ export const createInfernoTribes = async (save: Save, tribes: TribeScaleConfig) 
     }
   }
 
-  maproomInferno.tribedata = currentTribes
+  maproomInferno.tribedata = [...savedTribes.filter(({ baseid }) => isInfernoDescentBase(baseid)), ...currentTribes];
 
   if (persist) {
     postgres.em.persist(maproomInferno);
@@ -104,8 +105,9 @@ export const createInfernoTribes = async (save: Save, tribes: TribeScaleConfig) 
     const patternIndex = i % levelPattern.length;
     const tribeLevel = Math.max(1, playerLevel + levelPattern[patternIndex]);
 
+    const tribe = currentTribes.find(({ baseid }) => Number(baseid) === tribeId);
     const tribeStatus = wmstatus.find((status) => status[0] === tribeId);
-    const isDestroyed = tribeStatus ? tribeStatus[2] || 0 : 0;
+    const isDestroyed = tribe?.destroyed ?? tribeStatus?.[2] ?? 0;
 
     return [tribeId, tribeLevel, isDestroyed];
   });

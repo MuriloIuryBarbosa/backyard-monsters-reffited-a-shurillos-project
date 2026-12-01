@@ -196,6 +196,10 @@ package {
                     btnLabel = KEYS.Get("emerge_RSVP");
                     action = POPUPS.Next;
             }
+            var waitSeconds:int = INFERNO_EMERGENCE_EVENT.UpgradeWaitSeconds();
+            if (lvl < INFERNOPORTAL.GetMaxLevel() && waitSeconds > 0) {
+                line += "<br><br>" + KEYS.Get("cavern_next_stage", {"v1": GLOBAL.ToTime(waitSeconds, true)});
+            }
             showRSVP = new popup_infernoemerge_dialog();
             showRSVP.tBody.htmlText = line;
             showRSVP.bAction.buttonMode = true;

@@ -2,6 +2,7 @@ package {
 
     import com.cc.utils.SecNum;
     import com.monsters.enums.EnumYardType;
+    import com.monsters.maproom3.MapRoom3;
     import com.monsters.maproom_manager.MapRoomManager;
     import com.monsters.siege.SiegeFactory;
     import com.monsters.siege.SiegeLab;
@@ -187,9 +188,8 @@ package {
                 GLOBAL._toggleYardWaiting = 1;
                 return;
             }
-            MapRoomManager.instance.mapRoomVersion = MapRoomManager.MAP_ROOM_VERSION_1;
             if (BASE.isInfernoMainYardOrOutpost) {
-                _loc1_ = MapRoomManager.instance.isInMapRoom3 ? int(EnumYardType.PLAYER) : int(EnumYardType.MAIN_YARD);
+                _loc1_ = MapRoomManager.instance.currentMapRoom is MapRoom3 ? int(EnumYardType.PLAYER) : int(EnumYardType.MAIN_YARD);
                 BASE.LoadBase(null, 0, 0, GLOBAL.e_BASE_MODE.BUILD, false, _loc1_);
             }
             else {
@@ -222,8 +222,10 @@ package {
             if (isAboveMaxLevel() && (BASE.isInfernoMainYardOrOutpost || GLOBAL.townHall && GLOBAL.townHall._lvl.Get() >= INFERNO_EMERGENCE_EVENT.TOWN_HALL_LEVEL_REQUIREMENT)) {
                 super.Click(param1);
             }
-            else if (GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD && !INFERNO_EMERGENCE_EVENT.isAttackActive) {
-                INFERNO_EMERGENCE_POPUPS.ShowRSVP(building._lvl.Get());
+            else if (GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD && !INFERNO_EMERGENCE_EVENT.isAttackActive && !INFERNO_EMERGENCE_EVENT.isGoingToAttack) {
+                if (!INFERNO_EMERGENCE_EVENT.TryScheduleUpgrade()) {
+                    INFERNO_EMERGENCE_POPUPS.ShowRSVP(building._lvl.Get());
+                }
             }
         }
 

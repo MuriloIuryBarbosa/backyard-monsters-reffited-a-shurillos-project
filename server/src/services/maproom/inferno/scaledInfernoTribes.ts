@@ -9,6 +9,7 @@ import { postgres } from "../../../server.js";
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { BaseSaveSchema } from "../../../schemas/BaseSaveSchema.js";
 import { molochTribes } from "../../../game-data/tribes/inferno/molochTribes.js";
+import { isInfernoDescentBase } from "../../../enums/Tribes.js";
 
 type BaseSaveData = z.infer<typeof BaseSaveSchema>;
 
@@ -23,7 +24,8 @@ type BaseSaveData = z.infer<typeof BaseSaveSchema>;
 export const scaledInfernoTribes = async (user: User, saveData: BaseSaveData) => {
   const userSave = user.save!;
   const userInfernoSave = user.infernosave;
-  const currentSave = userInfernoSave || userSave!;
+  const currentSave = isInfernoDescentBase(saveData.baseid) ? userSave : userInfernoSave;
+  if (!currentSave) throw saveFailureErr();
 
   const maproomInferno = await postgres.em.findOne(InfernoMaproom, {
     userid: user.userid,

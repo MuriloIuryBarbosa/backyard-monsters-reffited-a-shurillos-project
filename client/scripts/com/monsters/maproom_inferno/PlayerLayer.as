@@ -46,6 +46,8 @@ package com.monsters.maproom_inferno {
 
         private var wmBasesUsed:int = 0;
 
+        private var loadedTribes:Boolean = false;
+
         private var _BRIDGE:Object;
 
         public var faked:Boolean = false;
@@ -127,6 +129,10 @@ package com.monsters.maproom_inferno {
                 try {
                     GLOBAL.WaitHide();
                     if (serverData.error == 0) {
+                        if (serverData.wmstatus is Array) {
+                            _BRIDGE.WMBASE.Data(serverData.wmstatus);
+                            loadedTribes = true;
+                        }
                         serverData.wmbases = [];
                         aib = _BRIDGE.WMBASE._bases;
                         try {
@@ -144,7 +150,7 @@ package com.monsters.maproom_inferno {
                                                 _o.friend = 0;
                                                 _o.pic = aib[ai].tribe.profilepic;
                                                 _o.basename = aib[ai].tribe.name;
-                                                if (_o.level >= BASE._baseLevel - 10) {
+                                                if (loadedTribes || _o.level >= BASE._baseLevel - 10) {
                                                     serverData.wmbases.push(_o);
                                                 }
                                             }
@@ -189,6 +195,9 @@ package com.monsters.maproom_inferno {
             if (this._gets > 12) {
             }
             loadVars = [["baseid", 0], ["type", "inferno"]];
+            if (this._gets == 1) {
+                loadVars.push(["includeTribes", "1"]);
+            }
             r = new URLLoaderApi();
             r.load(GLOBAL._apiURL + "bm/neighbours/get", loadVars, handleLoadSuccessful, handleLoadError);
         }

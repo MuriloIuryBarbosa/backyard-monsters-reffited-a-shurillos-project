@@ -30,6 +30,8 @@ package {
 
         public static var webPlayer:Object;
 
+        public static var launcherBootstrapUrl:String;
+
         private var _checkScreenSize:Boolean = true;
 
         private var _previousDistance:Number = 0;
@@ -74,6 +76,10 @@ package {
             _instance = this;
             FONTS.Register();
             webClient = params["webClient"] == "true";
+            if (!webClient && !ExternalInterface.available) {
+                var launcherUrl:Array = /^(http:\/\/127\.0\.0\.1:[0-9]{1,5}\/[a-f0-9]{48})\/QuintalDosMonstros\.swf$/.exec(loaderInfo.url);
+                if (launcherUrl) launcherBootstrapUrl = launcherUrl[1] + "/session";
+            }
             GLOBAL._local = webClient || !ExternalInterface.available;
             ReferencedExposedStructures.Include();
             var urls:Object = {};
@@ -106,6 +112,7 @@ package {
         }
 
         public function setLauncherVars(params:Object):void {
+            if (launcherBootstrapUrl) return;
             if (webClient) {
                 language = String(params.language || "portuguese");
                 webPlayer = params.player ? JSON.parse(params.player) : null;

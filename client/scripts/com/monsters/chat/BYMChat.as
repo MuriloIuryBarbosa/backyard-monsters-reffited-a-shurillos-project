@@ -148,7 +148,6 @@ package com.monsters.chat {
         public function initServer():void {
             try {
                 _chat = new WSChatSystem(this._chatHost, this._chatPort);
-                _chat.connect();
                 _chat.addEventListener(ChatEvent.CONNECT, this.onConnect);
                 _chat.addEventListener(ChatEvent.LOGIN, this.onLogin);
                 _chat.addEventListener(ChatEvent.JOIN, this.onJoin);
@@ -162,6 +161,7 @@ package com.monsters.chat {
                 _chat.addEventListener(ChatEvent.USER_ENTER, this.onUserEnter);
                 _chat.addEventListener(ChatEvent.USER_EXIT, this.onUserExit);
                 _serverInited = true;
+                _chat.connect();
             }
             catch (e:*) {
                 displayUnavailable("init failed");

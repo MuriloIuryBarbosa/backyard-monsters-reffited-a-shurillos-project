@@ -10,7 +10,10 @@ package com.monsters.chat.impl.ws {
     import com.worlize.websocket.WebSocket;
     import com.worlize.websocket.WebSocketErrorEvent;
     import com.worlize.websocket.WebSocketEvent;
+    import flash.events.ErrorEvent;
     import flash.events.EventDispatcher;
+    import flash.events.IOErrorEvent;
+    import flash.events.SecurityErrorEvent;
     import flash.events.TimerEvent;
     import flash.external.ExternalInterface;
     import flash.utils.Dictionary;
@@ -46,13 +49,26 @@ package com.monsters.chat.impl.ws {
                 ExternalInterface.call("bymrChatConnect", _port);
             }
             else {
+                // A launcher client outside Docker cannot use a service name like "web".
+                if (GAME.launcherBootstrapUrl && _host != "localhost" && _host.indexOf(".") == -1) {
+                    onBrowserClose("no public chat address is configured");
+                    return false;
+                }
                 _ws = new WebSocket("ws://" + _host + ":" + _port + "/", "http://" + _host);
                 _ws.addEventListener(WebSocketEvent.OPEN, onWsOpen);
                 _ws.addEventListener(WebSocketEvent.MESSAGE, onWsMessage);
                 _ws.addEventListener(WebSocketEvent.CLOSED, onWsClose);
                 _ws.addEventListener(WebSocketErrorEvent.CONNECTION_FAIL, onWsError);
                 _ws.addEventListener(WebSocketErrorEvent.ABNORMAL_CLOSE, onWsError);
-                _ws.connect();
+                _ws.addEventListener(IOErrorEvent.IO_ERROR, onWsError);
+                _ws.addEventListener(SecurityErrorEvent.SECURITY_ERROR, onWsError);
+                try {
+                    _ws.connect();
+                }
+                catch (error:SecurityError) {
+                    onBrowserClose("Flash Player blocked the chat connection");
+                    return false;
+                }
             }
             _pingTimer = new Timer(90000);
             _pingTimer.addEventListener(TimerEvent.TIMER, onPingTimer);
@@ -191,11 +207,15 @@ package com.monsters.chat.impl.ws {
             _loggedIn = false;
         }
 
-        private function onWsError(e:WebSocketErrorEvent):void {
-            onBrowserClose(e.text);
+        private function onWsError(e:ErrorEvent):void {
+            onBrowserClose(e.type == SecurityErrorEvent.SECURITY_ERROR ? "Flash Player blocked the chat connection" : e.text);
         }
 
         private function onBrowserClose(reason:String):void {
+            if (_pingTimer) {
+                _pingTimer.stop();
+                _pingTimer = null;
+            }
             _connected = false;
             _loggedIn = false;
             var params:Dictionary = new Dictionary();

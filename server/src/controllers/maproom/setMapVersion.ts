@@ -21,6 +21,7 @@ import { MAX_RESOURCE_CAPACITY } from "../../config/MapRoom2Config.js";
 import { RESOURCE_KEYS } from "../../services/base/updateResources.js";
 import { removeAllNeighbours } from "../../services/maproom/neighbours/neighbours.js";
 import { BaseType } from "../../enums/Base.js";
+import { overworldResourcesWithCapacity } from "../../services/base/overworldStorage.js";
 
 /**
  * Schema for validating the request body when setting the map version.
@@ -45,6 +46,7 @@ export const setMapVersion: KoaController = async (ctx) => {
   await postgres.em.populate(user, ["save"]);
 
   const save = user.save!;
+  const previousVersion = save.mapversion;
 
   const { version } = SetMapVersionSchema.parse(ctx.request.body);
 
@@ -101,6 +103,8 @@ export const setMapVersion: KoaController = async (ctx) => {
     }
 
     case MapRoomVersion.V3:
+      if (save.mapversion === MapRoomVersion.V3 && save.worldid && save.cell) break;
+
       if (user.alliance_id) throw mustLeaveAllianceToChangeWorldErr();
 
       await clearPendingInvites(user.userid);
@@ -119,6 +123,8 @@ export const setMapVersion: KoaController = async (ctx) => {
       await removeAllNeighbours(user.userid, BaseType.MAIN);
       break;
   }
+  if (save.mapversion !== previousVersion) save.resources = overworldResourcesWithCapacity(save);
+
   postgres.em.persist(save);
   await postgres.em.flush();
 

@@ -1,4 +1,5 @@
 package com.monsters.maproom {
+    import com.monsters.ai.TRIBES;
     import com.monsters.maproom.model.BaseObject;
     import flash.display.Sprite;
     import flash.events.Event;
@@ -43,6 +44,8 @@ package com.monsters.maproom {
         public var _wmbToDisplay:int = 3;
 
         private var wmBasesUsed:int = 0;
+
+        private var _loadedTribes:Boolean = false;
 
         public var faked:Boolean = false;
 
@@ -112,6 +115,10 @@ package com.monsters.maproom {
                 try {
                     MapRoom.BRIDGE.GLOBAL.WaitHide();
                     if (obj.error == 0) {
+                        if (obj.wmstatus is Array) {
+                            MapRoom.BRIDGE.WMBASE.Data(obj.wmstatus);
+                            _loadedTribes = true;
+                        }
                         obj.wmbases = [];
                         aib = MapRoom.BRIDGE.WMBASE._bases;
                         try {
@@ -129,7 +136,7 @@ package com.monsters.maproom {
                                                 _o.friend = 0;
                                                 _o.pic = aib[ai].tribe.profilepic;
                                                 _o.basename = MapRoom.BRIDGE.KEYS.Get("ai_tribe", {"v1": aib[ai].tribe.name});
-                                                if (_o.level >= MapRoom.BRIDGE.BASE._baseLevel - 10) {
+                                                if (_loadedTribes || _o.level >= MapRoom.BRIDGE.BASE._baseLevel - 10) {
                                                     obj.wmbases.push(_o);
                                                 }
                                             }
@@ -174,6 +181,9 @@ package com.monsters.maproom {
             if (this._gets > 12) {
             }
             loadVars = [["baseid", 0]];
+            if (this._gets == 1) {
+                loadVars.push(["includeTribes", "1"]);
+            }
             new URLLoaderApi().load(MapRoom.BRIDGE.GLOBAL._apiURL + "bm/neighbours/get", loadVars, handleLoadSuccessful, handleLoadError);
         }
 
@@ -292,21 +302,17 @@ package com.monsters.maproom {
             var _loc4_:int = 0;
             var _loc5_:int = 0;
             var _loc6_:Number = NaN;
-            var _loc7_:Object = null;
-            var _loc8_:int = 0;
+            var tribe:Object = null;
+            var tribeSlot:int = 0;
             var _loc9_:WildMonsterBase = null;
             var _loc10_:uint = 0;
             var _loc11_:Point = null;
             var _loc3_:Boolean = true;
             if (param2) {
-                _loc8_ = int((_loc7_ = {
-                                "l": 0,
-                                "k": 1,
-                                "a": 2,
-                                "d": 3
-                            })[param1.data.basename.charAt(0).toLowerCase()]);
-                _loc4_ = Obstruction.Reserved[_loc8_].x / this.divisor;
-                _loc5_ = (Obstruction.Reserved[_loc8_].y - 130) / this.divisor;
+                tribe = TRIBES.TribeForBaseID(int(param1.data.baseid.Get()));
+                tribeSlot = tribe ? int(tribe.id) - 1 : 0;
+                _loc4_ = Obstruction.Reserved[tribeSlot].x / this.divisor;
+                _loc5_ = (Obstruction.Reserved[tribeSlot].y - 130) / this.divisor;
                 for each (_loc9_ in this.basesWM) {
                     if (_loc9_.mapX == _loc4_ && _loc9_.mapY == _loc5_) {
                         return false;

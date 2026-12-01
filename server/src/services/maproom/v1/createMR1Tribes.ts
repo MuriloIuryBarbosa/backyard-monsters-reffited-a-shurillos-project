@@ -10,6 +10,9 @@ import { User } from "../../../database/models/user.model.js";
 import { postgres } from "../../../server.js";
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { extractTownHall } from "../../../utils/extractTownHall.js";
+import { calculateBaseLevel } from "../../base/calculateBaseLevel.js";
+
+type TribePlayerSave = Pick<Save, "userid" | "points" | "basevalue" | "buildingdata" | "tutorialstage" | "wmstatus">;
 
 export interface MR1TribeScaleConfig {
   [TribeScale.NEW]: { maxLevel: number };     // Town Hall 1–2
@@ -31,13 +34,13 @@ const mr1TribeData = [legionnaire, kozu, abunaki, dreadnaught];
  *
  * Destroyed tribes respawn after 10 minutes.
  *
- * @param {Save} save - The player's main save
+ * @param {TribePlayerSave} save - The player's main save
  * @param {MR1TribeScaleConfig} tribes - Town Hall level thresholds per scale (max TH level is 10)
  * @returns {Promise<number[][]>} wmstatus array of [baseid, level, destroyed] tuples
  */
-export const createMR1Tribes = async (save: Save, tribes: MR1TribeScaleConfig) => {
-  const { userid, wmstatus, level } = save;
-  const playerLevel = Math.max(1, level);
+export const createMR1Tribes = async (save: TribePlayerSave, tribes: MR1TribeScaleConfig) => {
+  const { userid, wmstatus, points, basevalue } = save;
+  const playerLevel = calculateBaseLevel(points, basevalue);
   const levelPattern = [-1, 0, 1, 2];
 
   const townHall = extractTownHall(save.buildingdata ?? {});
@@ -77,12 +80,12 @@ export const createMR1Tribes = async (save: Save, tribes: MR1TribeScaleConfig) =
   }
 
   // Only store tribedata within the user's current level range
-  const currentTribes = maproom.tribedata.filter((tribe) =>
+  const currentTribes = (maproom.tribedata ?? []).filter((tribe) =>
     scaledBaseIds.has(Number(tribe.baseid))
   );
 
   // Respawn tribes destroyed more than 10 minutes ago
-  for (const tribe of maproom.tribedata) {
+  for (const tribe of currentTribes) {
     const canRespawn = tribe.destroyedAt && currentTime - tribe.destroyedAt > tenMinutes;
 
     if (tribe.destroyed && canRespawn) {
@@ -106,9 +109,11 @@ export const createMR1Tribes = async (save: Save, tribes: MR1TribeScaleConfig) =
   }
 
   return scaledTribes.map((tribe, i) => {
+    const baseId = Number(tribe.baseid);
     const tribeLevel = Math.max(1, playerLevel + levelPattern[i]);
-    const tribeStatus = wmstatus?.find((s) => s[0] === Number(tribe.baseid));
-    const isDestroyed = tribeStatus ? tribeStatus[2] || 0 : 0;
-    return [Number(tribe.baseid), tribeLevel, isDestroyed];
+    const savedTribe = currentTribes.find((entry) => Number(entry.baseid) === baseId);
+    const tribeStatus = wmstatus?.find(([id]) => id === baseId);
+    const isDestroyed = savedTribe?.destroyed ?? tribeStatus?.[2] ?? 0;
+    return [baseId, tribeLevel, isDestroyed];
   });
 };

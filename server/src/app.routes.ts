@@ -173,6 +173,7 @@ router.post("/base/rejectmigratetofriend", verifyUserAuth, logRequest, rejectMig
 * 📦 Map Room 1 / Inferno
 * ──────────────────────────────────────────────── */
 router.post("/api/:apiVersion/bm/getnewmap", apiVersion, verifyUserAuth, logRequest, getNewMap);
+router.get(mapRoomHeaderPath, verifyUserAuth, verifyAccountStatus, getNewMap);
 router.post(mapRoomHeaderPath, verifyUserAuth, verifyAccountStatus, getNewMap);
 router.post("/api/:apiVersion/bm/base/load", apiVersion, verifyUserAuth, logRequest, baseLoad);
 router.post("/api/:apiVersion/bm/base/save", apiVersion, verifyUserAuth, logRequest, infernoSave);

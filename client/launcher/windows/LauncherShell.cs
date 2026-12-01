@@ -1,0 +1,302 @@
+using System;
+using System.Drawing;
+using System.Windows.Forms;
+
+internal sealed partial class LauncherForm
+{
+    private readonly Panel workspace = new Panel { Dock = DockStyle.Fill };
+    private readonly Panel home = new Panel { Dock = DockStyle.Fill };
+    private readonly Label section = new Label { AutoSize = true };
+    private readonly FlowLayoutPanel registrationPanel = Flow(true);
+    private readonly TextBox registerName = new TextBox { AccessibleName = "Nome do jogador", MaxLength = 12 };
+    private readonly TextBox registerEmail = new TextBox { AccessibleName = "E-mail do cadastro" };
+    private readonly TextBox registerPassword = new TextBox { AccessibleName = "Senha do cadastro", UseSystemPasswordChar = true };
+    private readonly ComboBox registerLanguage = Choices(Languages);
+    private Button homeNav;
+    private Button friendsNav;
+    private Button modNav;
+    private Button[] navigation;
+    private Button playButton;
+    private Button registerButton;
+    private Panel currentView;
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        LauncherTheme.StyleCaption(Handle);
+    }
+
+    private void BuildShell()
+    {
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 174));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        layout.Controls.Add(BuildNavigation(), 0, 0);
+        layout.Controls.Add(BuildWorkspace(), 1, 0);
+        Controls.Add(layout);
+    }
+
+    private Control BuildNavigation()
+    {
+        var rail = new Panel { Dock = DockStyle.Fill, BackColor = LauncherTheme.Rail, Margin = Padding.Empty };
+        var menu = Flow(true);
+        menu.Dock = DockStyle.Top;
+        menu.AutoSize = true;
+        menu.Padding = new Padding(16, 24, 16, 0);
+        var emblem = new Label
+        {
+            Text = "Q", Size = new Size(42, 42), TextAlign = ContentAlignment.MiddleCenter,
+            BackColor = LauncherTheme.Accent, ForeColor = LauncherTheme.Ink,
+            Font = LauncherTheme.Brand, Margin = new Padding(0, 0, 0, 12),
+        };
+        var name = new Label
+        {
+            Text = "Quintal dos\r\nMonstros", AutoSize = true, Font = LauncherTheme.Brand,
+            ForeColor = LauncherTheme.Paper, Margin = new Padding(0, 0, 0, 29),
+        };
+        menu.Controls.Add(emblem);
+        menu.Controls.Add(name);
+        homeNav = Button("Início", () => ShowView(home, homeNav));
+        friendsNav = AsyncButton("Amigos", async delegate
+        {
+            if (account == null)
+            {
+                ShowView(home, homeNav);
+                Note("Entre no painel para acessar suas amizades.", true);
+                return;
+            }
+            ShowView(friendsTab, friendsNav);
+            await LoadFriends();
+        });
+        modNav = AsyncButton("Moderação", async delegate
+        {
+            if (!Moderator) return;
+            ShowView(modTab, modNav);
+            await LoadPlayers();
+        });
+        rankingNav = AsyncButton("Ranking", async delegate
+        {
+            ShowView(rankingTab, rankingNav);
+            await LoadRanking(rankingPage);
+        });
+        newsNav = AsyncButton("Notícias", async delegate
+        {
+            ShowView(newsTab, newsNav);
+            await LoadNews();
+        });
+        navigation = new[] { homeNav, friendsNav, rankingNav, newsNav, modNav };
+        foreach (Button button in navigation)
+        {
+            SidebarButton(button);
+            menu.Controls.Add(button);
+        }
+        logoffButton = AsyncButton("Sair da conta", SignOut);
+        SidebarButton(logoffButton);
+        LauncherTheme.Navigation(logoffButton, false);
+        var footer = new Panel { Dock = DockStyle.Bottom, Height = 66, Padding = new Padding(16, 10, 16, 14) };
+        logoffButton.Dock = DockStyle.Fill;
+        footer.Controls.Add(logoffButton);
+        rail.Controls.Add(menu);
+        rail.Controls.Add(footer);
+        rail.Controls.Add(new Panel { Dock = DockStyle.Right, Width = 1, BackColor = LauncherTheme.Line });
+        return rail;
+    }
+
+    private static void SidebarButton(Button button)
+    {
+        button.AutoSize = false;
+        button.Size = new Size(141, 42);
+        button.Margin = new Padding(0, 0, 0, 6);
+        button.Padding = new Padding(12, 0, 0, 0);
+        button.TextAlign = ContentAlignment.MiddleLeft;
+    }
+
+    private void SetNavigationVisibility(bool signedIn)
+    {
+        foreach (var item in navigation) item.Visible = signedIn;
+        modNav.Visible = Moderator;
+        logoffButton.Visible = signedIn;
+        serverCounters.Visible = signedIn;
+        if (signedIn)
+        {
+            serverCounters.Text = "Atualizando contadores…";
+            overviewTimer.Start();
+            RefreshOverview(this, EventArgs.Empty);
+        }
+        else
+        {
+            overviewTimer.Stop();
+            serverCounters.Text = "";
+            ResetCommunity();
+        }
+    }
+
+    private void SetNavigationEnabled(bool enabled)
+    {
+        foreach (var item in navigation) item.Enabled = enabled;
+        logoffButton.Enabled = enabled;
+        rankingTab.Enabled = newsTab.Enabled = enabled;
+    }
+
+    private Control BuildWorkspace()
+    {
+        var frame = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Margin = Padding.Empty,
+        };
+        frame.RowStyles.Add(new RowStyle(SizeType.Absolute, 70));
+        frame.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        frame.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
+        var header = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty, Padding = new Padding(24, 0, 24, 0) };
+        section.Font = LauncherTheme.Heading;
+        section.Location = new Point(22, 20);
+        var server = new Label
+        {
+            Dock = DockStyle.Right, Width = 300, TextAlign = ContentAlignment.MiddleRight, Text = AccountApi.Server.Host,
+            ForeColor = LauncherTheme.Muted, Font = LauncherTheme.Small,
+        };
+        header.Controls.Add(section);
+        header.Controls.Add(serverCounters);
+        header.Controls.Add(server);
+        workspace.Margin = new Padding(24, 0, 24, 0);
+        workspace.Controls.AddRange(new Control[] { home, friendsTab, rankingTab, newsTab, modTab });
+        BuildHome();
+        frame.Controls.Add(header, 0, 0);
+        frame.Controls.Add(workspace, 0, 1);
+        frame.Controls.Add(status, 0, 2);
+        return frame;
+    }
+
+    private void BuildHome()
+    {
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 338));
+        var cover = new LauncherCover { Dock = DockStyle.Fill, Margin = Padding.Empty };
+        playButton = AsyncButton("Jogar no Flash", Play);
+        LauncherTheme.Primary(playButton);
+        playButton.AutoSize = false;
+        playButton.Size = new Size(184, 47);
+        cover.Controls.Add(playButton);
+        cover.Layout += delegate
+        {
+            playButton.Location = new Point(cover.Inset, Math.Max(0, cover.ClientSize.Height - playButton.Height - cover.Inset));
+        };
+
+        var side = new Panel
+        {
+            Dock = DockStyle.Fill, BackColor = LauncherTheme.Surface, BorderStyle = BorderStyle.FixedSingle,
+            Margin = new Padding(18, 0, 0, 0), Padding = new Padding(24, 26, 24, 20),
+        };
+        side.Controls.Add(signedInPanel);
+        side.Controls.Add(registrationPanel);
+        side.Controls.Add(loginPanel);
+        layout.Controls.Add(cover, 0, 0);
+        layout.Controls.Add(side, 1, 0);
+        home.Controls.Add(layout);
+    }
+
+    private void BuildRegistration()
+    {
+        registrationPanel.Padding = Padding.Empty;
+        registrationPanel.AutoScroll = true;
+        registrationPanel.Controls.Add(CardTitle("Criar conta"));
+        registrationPanel.Controls.Add(Caption("Nome do jogador"));
+        registrationPanel.Controls.Add(LauncherTheme.Field(registerName, 258));
+        registrationPanel.Controls.Add(Caption("E-mail"));
+        registrationPanel.Controls.Add(LauncherTheme.Field(registerEmail, 258));
+        registrationPanel.Controls.Add(Caption("Senha (mín. 8 caracteres e 1 símbolo)"));
+        registrationPanel.Controls.Add(LauncherTheme.Field(registerPassword, 258));
+        registrationPanel.Controls.Add(Caption("Idioma do jogo"));
+        registerLanguage.Width = 258;
+        registerLanguage.AccessibleName = "Idioma do cadastro";
+        registrationPanel.Controls.Add(registerLanguage);
+        registerButton = AsyncButton("Cadastrar", Register);
+        LauncherTheme.Primary(registerButton);
+        CardButton(registerButton, new Padding(0, 12, 0, 4));
+        registrationPanel.Controls.Add(registerButton);
+        var back = Button("Voltar para o login", () => ShowRegistration(false));
+        CardButton(back, Padding.Empty);
+        LauncherTheme.Link(back);
+        registrationPanel.Controls.Add(back);
+    }
+
+    private void ShowRegistration(bool show)
+    {
+        loginPanel.Visible = account == null && !show;
+        registrationPanel.Visible = account == null && show;
+        AcceptButton = account == null ? (show ? registerButton : signInButton) : null;
+        registerPassword.Clear();
+        password.Clear();
+        Note("");
+    }
+
+    private async System.Threading.Tasks.Task Register()
+    {
+        if (string.IsNullOrWhiteSpace(registerName.Text) || string.IsNullOrWhiteSpace(registerEmail.Text)
+            || string.IsNullOrWhiteSpace(registerPassword.Text))
+        {
+            Note("Preencha o nome de jogador, o e-mail e a senha.", true);
+            return;
+        }
+        try
+        {
+            var result = await api.Send<AuthResponse>("POST", "register", new
+            {
+                username = registerName.Text.Trim(), email = registerEmail.Text.Trim(),
+                password = registerPassword.Text, language = (string)registerLanguage.SelectedItem,
+            });
+            if (result != null && result.verificationRequired)
+            {
+                email.Text = registerEmail.Text.Trim();
+                ShowRegistration(false);
+                Note("Conta criada. Verifique-a no Discord antes de entrar no painel.");
+            }
+            else if (result != null && result.user != null)
+            {
+                SetAccount(result.user);
+                Note("Conta criada. Seu jogo está pronto para iniciar.");
+            }
+            else
+            {
+                Note("O servidor não confirmou a criação da conta.", true);
+            }
+        }
+        finally { registerPassword.Clear(); }
+    }
+
+    private void ShowView(Panel view, Button selected)
+    {
+        currentView = view;
+        section.Text = selected.Text;
+        foreach (Button button in navigation)
+            LauncherTheme.Navigation(button, button == selected);
+        foreach (Control panel in workspace.Controls) panel.Visible = panel == view;
+        Note("");
+    }
+
+    private static Label CardTitle(string text)
+    {
+        return new Label
+        {
+            Text = text, AutoSize = true, ForeColor = LauncherTheme.Paper,
+            Font = LauncherTheme.Heading, Margin = new Padding(0, 0, 0, 8),
+        };
+    }
+
+    private static Label CardCopy(string text)
+    {
+        return new Label
+        {
+            Text = text, AutoSize = true, MaximumSize = new Size(258, 0), ForeColor = LauncherTheme.Muted,
+            Font = LauncherTheme.Body, Margin = new Padding(0, 0, 0, 16),
+        };
+    }
+
+    private static void CardButton(Button button, Padding margin)
+    {
+        button.AutoSize = false;
+        button.Size = new Size(258, 41);
+        button.Margin = margin;
+    }
+}

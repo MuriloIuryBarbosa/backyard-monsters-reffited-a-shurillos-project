@@ -358,26 +358,25 @@ package com.monsters.player {
             }
         }
 
-        public function juiceCreep():void {
-            var _loc1_:int = int(this.m_creeps.length);
-            var _loc2_:int = 0;
-            var _loc3_:int = -1;
-            var _loc4_:int = 0;
-            while (_loc4_ < _loc1_) {
-                if (!this.m_creeps[_loc4_].ownerID) {
-                    if (this.m_creeps[_loc4_].health > _loc2_) {
-                        _loc2_ = this.m_creeps[_loc4_].health;
-                        _loc3_ = _loc4_;
-                    }
-                }
-                _loc4_++;
+        public function juiceCandidates(count:int):Vector.<CreepInfo> {
+            var housed:Vector.<CreepInfo> = new Vector.<CreepInfo>();
+            for each (var creep:CreepInfo in this.m_creeps) {
+                if (!creep.ownerID) housed.push(creep);
             }
-            if (_loc3_ >= 0) {
-                if (this.m_creeps[_loc3_].self) {
-                    this.m_creeps[_loc3_].self.changeModeJuice();
-                }
-                this.m_creeps.splice(_loc3_, 1);
-            }
+            housed.sort(function(first:CreepInfo, second:CreepInfo):Number {
+                return juiceHealth(second) - juiceHealth(first);
+            });
+            return housed.slice(0, Math.max(0, count));
+        }
+
+        private function juiceHealth(creep:CreepInfo):Number {
+            if (creep.self && !creep.self.dead && creep.self.health > 0) return creep.self.health;
+            return creep.health;
+        }
+
+        public function juiceHealthRatio(creep:CreepInfo):Number {
+            var maximum:Number = CREATURES.GetProperty(this.m_creatureID, "health", this.m_level);
+            return maximum > 0 ? Math.min(1, juiceHealth(creep) / maximum) : 0;
         }
 
         public function setNum(param1:int):void {

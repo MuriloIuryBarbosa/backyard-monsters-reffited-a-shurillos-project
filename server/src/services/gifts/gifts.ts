@@ -1,6 +1,6 @@
-import type { Loaded } from "@mikro-orm/core";
+import { LockMode, type Loaded } from "@mikro-orm/core";
 
-import { GIFT_COOLDOWN_SECONDS, MAX_PENDING_GIFTS } from "../../config/GiftConfig.js";
+import { GIFT_COOLDOWN_SECONDS, MAX_PENDING_GIFTS, giftReadyAt } from "../../config/GiftConfig.js";
 import { Gift } from "../../database/models/gift.model.js";
 import { User } from "../../database/models/user.model.js";
 import { postgres } from "../../server.js";
@@ -53,34 +53,31 @@ const toGiftEntry = (gift: GiftRow, player: User): GiftEntry => {
 export const sendGift = async (user: User, recipientId: number): Promise<Gift> => {
   if (recipientId === user.userid) throw giftSelfErr();
 
-  const friendIds = await getFriendIds(user.userid);
+  return postgres.em.transactional(async (em) => {
+    // Serialize cooldown and inbox checks with other sends to this recipient.
+    const recipient = await em.findOne(User, { userid: recipientId, banned: false, archived_at: null }, {
+      lockMode: LockMode.PESSIMISTIC_WRITE,
+    });
+    if (!recipient || !(await getFriendIds(user.userid, [recipientId])).has(recipientId)) throw giftNotFriendsErr();
 
-  if (!friendIds.has(recipientId)) throw giftNotFriendsErr();
+    const cooldownStart = new Date(Date.now() - GIFT_COOLDOWN_SECONDS * 1000);
+    const [recent, pending] = await Promise.all([
+      em.count(Gift, {
+        sender: user.userid,
+        recipient: recipientId,
+        created_at: { $gt: cooldownStart },
+      }),
+      em.count(Gift, { recipient: recipientId, claimed_at: null }),
+    ]);
+    if (recent > 0) throw giftCooldownErr();
+    if (pending >= MAX_PENDING_GIFTS) throw giftInboxFullErr();
 
-  const cooldownStart = new Date(Date.now() - GIFT_COOLDOWN_SECONDS * 1000);
-
-  const [recent, pending] = await Promise.all([
-    postgres.em.count(Gift, {
-      sender: user.userid,
-      recipient: recipientId,
-      created_at: { $gt: cooldownStart },
-    }),
-
-    postgres.em.count(Gift, { recipient: recipientId, claimed_at: null }),
-  ]);
-
-  if (recent > 0) throw giftCooldownErr();
-
-  if (pending >= MAX_PENDING_GIFTS) throw giftInboxFullErr();
-
-  const gift = new Gift();
-  gift.sender = user;
-  gift.recipient = postgres.em.getReference(User, recipientId);
-
-  postgres.em.persist(gift);
-  await postgres.em.flush();
-
-  return gift;
+    const gift = new Gift();
+    gift.sender = em.getReference(User, user.userid);
+    gift.recipient = recipient;
+    em.persist(gift);
+    return gift;
+  });
 };
 
 /**
@@ -176,7 +173,7 @@ export const getGiftCooldowns = async (userId: number, friendIds: number[]) => {
   const readyAt = new Map<number, number>();
 
   for (const gift of recent) {
-    const ready = Math.floor(gift.created_at.getTime() / 1000) + GIFT_COOLDOWN_SECONDS;
+    const ready = giftReadyAt(gift.created_at);
     const current = readyAt.get(gift.recipient.userid) ?? 0;
 
     if (ready > current) readyAt.set(gift.recipient.userid, ready);

@@ -1,0 +1,15 @@
+services:
+  web:
+    environment:
+      CHAT_ENABLED: "false"
+      FLASH_SOCKET_POLICY: "false"
+    ports: !override
+      - "127.0.0.1:13001:3001"
+
+  tunnel:
+    image: cloudflare/cloudflared:2026.11.2
+    command: tunnel --no-autoupdate --protocol http2 --url http://web:3001
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    networks: [access]

@@ -53,26 +53,35 @@ export const refreshNeighbours = async ({ userId, save, neighbourIds, friendIds,
   const userLevel = calculateBaseLevel(save.points, save.basevalue);
   const isOverworld = type === BaseType.MAIN;
 
-  const kept = await removeIneligible({ userId, userLevel, neighbourIds, friendIds, type });
+  const { kept, distant } = await removeIneligible({ userId, userLevel, neighbourIds, friendIds, type });
   const friends = isOverworld ? await addFriendNeighbours(userId, userLevel, kept, friendIds) : [];
   
   const current = [...friends, ...kept];
   const shortfall = NEIGHBOUR_TARGET - current.length;
 
-  if (shortfall <= 0) return current;
+  const found = shortfall > 0
+    ? await findNeighbours({ userId, userLevel, neighbourIds: current, limit: shortfall, type })
+    : [];
 
-  const found = await findNeighbours({ userId, userLevel, neighbourIds: current, limit: shortfall, type });
+  // An otherwise empty overworld map can show one active player outside the normal range.
+  const needsFallback = isOverworld && current.length === 0 && found.length === 0;
+  const existingFallback = needsFallback ? distant[0]?.id : undefined;
+  if (needsFallback && existingFallback === undefined) {
+    const fallback = await findNeighbours({ userId, userLevel, neighbourIds: [], limit: 1, type, allowDistant: true });
+    found.push(...fallback);
+  }
 
   await addNeighbours(userId, found, type);
+  const toUnlink = distant.filter(({ id }) => id !== existingFallback).map(({ id }) => id);
+  await removeNeighbours(userId, toUnlink, type);
 
-  return [...found, ...current];
+  return existingFallback === undefined ? [...found, ...current] : [existingFallback];
 };
 
 /**
- * Removes neighbours who have left the map, drifted out of level range or gone
- * inactive. A pair who attacked each other recently stay neighbours whatever
- * their levels, and a friend is not removed for being inactive. A map still
- * over the cap after that is trimmed back to it.
+ * Removes neighbours who have left the map or gone inactive. Distant overworld
+ * neighbours can still fill an otherwise empty map. Recent opponents stay
+ * regardless of level, friends stay when inactive, and excess links are trimmed.
  *
  * @param {RemoveIneligible} options - Removal options
  * @param {number} options.userId - The player whose map is being checked
@@ -80,9 +89,9 @@ export const refreshNeighbours = async ({ userId, save, neighbourIds, friendIds,
  * @param {number[]} options.neighbourIds - Everyone on their map now
  * @param {Set<number>} options.friendIds - Their friends
  * @param {NeighbourAttackType} options.type - Which map is being checked
- * @returns {Promise<number[]>} The neighbours who stay
+ * @returns The retained neighbours and candidates for an otherwise empty overworld map
  */
-const removeIneligible = async ({ userId, userLevel, neighbourIds, friendIds, type }: RemoveIneligible): Promise<number[]> => {
+const removeIneligible = async ({ userId, userLevel, neighbourIds, friendIds, type }: RemoveIneligible) => {
   const isOverworld = type === BaseType.MAIN;
 
   const where = {
@@ -99,26 +108,29 @@ const removeIneligible = async ({ userId, userLevel, neighbourIds, friendIds, ty
   const saves = new Map(neighbourSaves.map((neighbourSave) => [neighbourSave.userid, neighbourSave]));
   const inactiveSince = getCurrentDateTime() - NEIGHBOUR_INACTIVE_DAYS * 24 * 60 * 60;
 
-  const shouldRemove = (neighbourId: number) => {
-    const neighbourSave = saves.get(neighbourId);
-
-    if (!neighbourSave) return true;
-    if (opponentIds.has(neighbourId)) return false;
-
-    const level = calculateBaseLevel(neighbourSave.points, neighbourSave.basevalue);
-    const isOutOfRange = Math.abs(level - userLevel) > NEIGHBOUR_DROP_LEVEL_RANGE;
-    const isInactive = neighbourSave.savetime < inactiveSince && !friendIds.has(neighbourId);
-
-    return isOutOfRange || isInactive;
-  };
-
   const toRemove: number[] = [];
   const toKeep: number[] = [];
+  const distant: { id: number; gap: number }[] = [];
 
   for (const neighbourId of neighbourIds) {
-    if (shouldRemove(neighbourId)) toRemove.push(neighbourId);
-    else toKeep.push(neighbourId);
+    const neighbourSave = saves.get(neighbourId);
+    if (!neighbourSave) {
+      toRemove.push(neighbourId);
+      continue;
+    }
+    if (opponentIds.has(neighbourId)) {
+      toKeep.push(neighbourId);
+      continue;
+    }
+
+    const gap = Math.abs(calculateBaseLevel(neighbourSave.points, neighbourSave.basevalue) - userLevel);
+    const isInactive = neighbourSave.savetime < inactiveSince && !friendIds.has(neighbourId);
+    if (isInactive) toRemove.push(neighbourId);
+    else if (gap <= NEIGHBOUR_DROP_LEVEL_RANGE) toKeep.push(neighbourId);
+    else if (isOverworld && neighbourSave.savetime >= inactiveSince) distant.push({ id: neighbourId, gap });
+    else toRemove.push(neighbourId);
   }
+
   const overCap = overCapNeighbours(toKeep, opponentIds, friendIds);
   
   toRemove.push(...overCap);
@@ -126,7 +138,10 @@ const removeIneligible = async ({ userId, userLevel, neighbourIds, friendIds, ty
 
   const removed = new Set(toRemove);
 
-  return toKeep.filter((neighbourId) => !removed.has(neighbourId));
+  return {
+    kept: toKeep.filter((neighbourId) => !removed.has(neighbourId)),
+    distant: distant.sort((a, b) => a.gap - b.gap),
+  };
 };
 
 /**

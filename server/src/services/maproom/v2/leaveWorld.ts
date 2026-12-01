@@ -9,6 +9,7 @@ import { World } from "../../../database/models/world.model.js";
 import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
 import { postgres } from "../../../server.js";
 import { removeDefenders } from "../v3/removeDefenders.js";
+import { overworldResourcesWithCapacity } from "../../base/overworldStorage.js";
 
 /**
  * Removes a user from their current Map Room world, cleaning up all associated data atomically.
@@ -56,6 +57,7 @@ export const leaveWorld = async (user: User, save: Save) => {
     save.homebase = null;
     save.outposts = [];
     save.buildingresources = {};
+    save.resources = overworldResourcesWithCapacity(save);
 
     user.bookmarks = {};
 

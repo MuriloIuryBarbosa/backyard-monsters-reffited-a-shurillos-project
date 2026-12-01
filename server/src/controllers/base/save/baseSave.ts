@@ -35,6 +35,8 @@ import { scaledMR1Tribes } from "../../../services/maproom/v1/scaledMR1Tribes.js
 import { lowersTownHall } from "../../../services/base/lowersTownHall.js";
 import { addsSpurtzCannons } from "../../../services/events/replayable/spurtzRewards.js";
 import { mergeSavedRewards } from "../../../services/base/mergeSavedRewards.js";
+import { RESOURCE_CAPACITIES } from "../../../config/MapRoom3Config.js";
+import { ownedResourceOutposts, overworldResourcesWithCapacity } from "../../../services/base/overworldStorage.js";
 
 /**
  * Controller responsible for saving the user's base data.
@@ -76,6 +78,7 @@ export const baseSave: KoaController = async (ctx) => {
   await validateSave(user, baseSave, body);
 
   const isOwnMainYard = isOwner && baseSave.type === BaseType.MAIN;
+  const managesTerritory = isOwnMainYard && (baseSave.mapversion === MapRoomVersion.V2 || baseSave.mapversion === MapRoomVersion.V3);
   
   const { buildingdata: storedBuildings, rewards } = baseSave;
   const savedBuildings = saveData.buildingdata;
@@ -96,7 +99,7 @@ export const baseSave: KoaController = async (ctx) => {
         if (isOutpostOwner) {
           resourcesHandler(userSave, value, { skipCapacity: true });
         } else {
-          resourcesHandler(baseSave, value);
+          resourcesHandler(baseSave, value, { skipCapacity: managesTerritory });
         }
         break;
 
@@ -179,6 +182,12 @@ export const baseSave: KoaController = async (ctx) => {
 
   if (!isAttack && saveData.purchase) purchaseHandler(ctx, saveData.purchase, userSave);
 
+  if (managesTerritory) {
+    const outposts = baseSave.mapversion === MapRoomVersion.V3 ? await ownedResourceOutposts(baseSave) : [];
+    const capacity = outposts.reduce((total, { level }) => total + (RESOURCE_CAPACITIES[level] ?? 0), 0);
+    baseSave.resources = overworldResourcesWithCapacity(baseSave, capacity);
+  }
+
   const outpostOwnerSave = await getOutpostOwnerSave(baseSave, user);
 
   let takeoverData: TakeoverData | null = null;
@@ -219,7 +228,7 @@ export const baseSave: KoaController = async (ctx) => {
     if (saveData.over && baseSave.damage >= 90) {
       if (isMR3Structure(baseSave.wmid)) {
         if (baseSave.type === BaseType.TRIBE || baseSave.type === BaseType.OUTPOST) {
-          takeoverData = await takeoverCellMR3(baseSave, user, userSave);
+          takeoverData = await takeoverCellMR3(baseSave, userSave);
         }
       } else if (baseSave.type === BaseType.TRIBE) {
         const cell = await postgres.em.findOne(WorldMapCell, {

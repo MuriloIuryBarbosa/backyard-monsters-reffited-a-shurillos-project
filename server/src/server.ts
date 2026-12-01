@@ -18,6 +18,7 @@ import { Env } from "./enums/Env.js";
 import { initAnticheat } from "./scripts/anticheat/anticheat.js";
 import { initialize as initVersionManifest } from "./config/VersionManifestConfig.js";
 import { startChatServer } from "./chat/chatServer.js";
+import { CHAT_ENABLED } from "./config/ChatConfig.js";
 import { exitOnRedisReconnect } from "./utils/redisReconnectGuard.js";
 import type { PostgresEM } from "./types/PostgresEM.js";
 
@@ -56,7 +57,7 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
 
   await redis.connect();
 
-  startChatServer();
+  if (CHAT_ENABLED) startChatServer();
 
   app.use(corsCacheControl);
   app.use(bodyParser({ enableTypes: ["json", "form"], jsonLimit: "8mb", formLimit: "8mb"}));

@@ -835,13 +835,8 @@ package {
                         MapRoomManager.instance.mapWidth = serverData.worldsize[0];
                         MapRoomManager.instance.mapHeight = serverData.worldsize[1];
                     }
-                    if (serverData.usemap) {
-                        if (isInfernoMainYardOrOutpost) {
-                            MapRoomManager.instance.mapRoomVersion = MapRoomManager.instance.currentMapRoom is MapRoom3 ? MapRoomManager.MAP_ROOM_VERSION_3 : MapRoomManager.MAP_ROOM_VERSION_1;
-                        }
-                        else {
-                            MapRoomManager.instance.mapRoomVersion = MapRoomManager.instance.currentMapRoom is MapRoom3 ? MapRoomManager.MAP_ROOM_VERSION_3 : MapRoomManager.MAP_ROOM_VERSION_2;
-                        }
+                    if (serverData.usemap && !isInfernoMainYardOrOutpost) {
+                        MapRoomManager.instance.mapRoomVersion = MapRoomManager.instance.currentMapRoom is MapRoom3 ? MapRoomManager.MAP_ROOM_VERSION_3 : MapRoomManager.MAP_ROOM_VERSION_2;
                     }
                     if (MapRoomManager.instance.isInMapRoom2) {
                         if (GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD) {
@@ -3353,6 +3348,9 @@ package {
             var resourceIndex:int = 0;
             var securedOutpost:MapRoom3OutpostSecured = null;
             if (serverData.error == 0) {
+                if (serverData.takeover && isOutpostResource && MapRoomManager.instance.isInMapRoom3) {
+                    applySharedStorageLimits(serverData.resources, false);
+                }
                 GLOBAL.CleanAttackersDeltaResources();
                 CleanDeltaResources();
                 if (GLOBAL.mode != GLOBAL.e_BASE_MODE.BUILD && GLOBAL.mode != "ibuild") {
@@ -4711,6 +4709,23 @@ package {
             }
         }
 
+        private static function applySharedStorageLimits(resources:Object, updateCurrentYard:Boolean):void {
+            if (!resources) {
+                return;
+            }
+            for (var index:int = 1; index <= 4; index++) {
+                var key:String = "r" + index + "max";
+                var limit:Number = Number(resources[key]);
+                if (limit > 0 && isFinite(limit)) {
+                    GLOBAL._resources[key] = limit;
+                    GLOBAL._yardResources[key] = limit;
+                    if (updateCurrentYard) {
+                        _resources[key] = limit;
+                    }
+                }
+            }
+        }
+
         public static function CalcResources():void {
             var _loc1_:Number = NaN;
             var _loc2_:int = 0;
@@ -4718,10 +4733,15 @@ package {
             var _loc4_:int = 0;
             var _loc5_:Vector.<Object> = null;
             var _loc6_:BFOUNDATION = null;
-            var _loc7_:ResourceCapacityBaseBuff = null;
             var _loc8_:int = 0;
             if (isOutpostOrInfernoOutpost) {
-                if (GLOBAL.mode != GLOBAL.e_BASE_MODE.BUILD || MapRoomManager.instance.isInMapRoom3) {
+                if (GLOBAL.mode != GLOBAL.e_BASE_MODE.BUILD) {
+                    return;
+                }
+                if (MapRoomManager.instance.isInMapRoom3) {
+                    if (loadObject) {
+                        applySharedStorageLimits(loadObject.resources, true);
+                    }
                     return;
                 }
             }
@@ -4792,12 +4812,13 @@ package {
                     _resources.r4max += GLOBAL._buildingProps[_loc3_ - 1].capacity[_loc6_._lvl.Get() - 1];
                 }
             }
-            if (MapRoomManager.instance.isInMapRoom3 && isMainYardOrInfernoMainYard && BaseBuffHandler.instance.isInitialized) {
-                _loc7_ = BaseBuffHandler.instance.getBuffByName(ResourceCapacityBaseBuff.k_NAME) as ResourceCapacityBaseBuff;
-                if (_loc7_) {
+            if (MapRoomManager.instance.isInMapRoom3 && isMainYard && loadObject && loadObject.player && loadObject.player.buffs) {
+                // The first calculation runs before the player buff handlers are initialized.
+                var outpostCapacity:Number = Number(loadObject.player.buffs[ResourceCapacityBaseBuff.ID]);
+                if (outpostCapacity > 0 && isFinite(outpostCapacity)) {
                     _loc2_ = 1;
                     while (_loc2_ < 5) {
-                        _resources["r" + _loc2_ + "max"] += _loc7_.value;
+                        _resources["r" + _loc2_ + "max"] += outpostCapacity;
                         _loc2_++;
                     }
                 }

@@ -2,7 +2,7 @@ package {
     import com.monsters.display.ImageCache;
     import com.monsters.display.ScrollSet;
     import com.monsters.managers.InstanceManager;
-    import com.monsters.monsters.MonsterBase;
+    import com.monsters.monsters.creeps.CreepBase;
     import com.monsters.player.CreepInfo;
     import com.monsters.player.MonsterData;
     import com.monsters.player.Player;
@@ -567,100 +567,53 @@ package {
         }
 
         public function juiceCheck(param1:MouseEvent = null):void {
-            var _loc9_:Vector.<CreepInfo> = null;
-            var _loc10_:String = null;
-            var _loc11_:Number = NaN;
-            var _loc13_:int = 0;
-            if (!bJuice.Enabled) {
-                return;
-            }
-            var _loc2_:String = "";
-            var _loc3_:int = 0;
-            var _loc4_:int = 0;
-            var _loc5_:Number = 0;
-            var _loc6_:Number = 0;
-            var _loc7_:Player = GLOBAL.player;
-            var _loc8_:int = 0;
-            for (_loc10_ in this._juiceList) {
-                _loc4_ = int(this._juiceList[_loc10_]);
-                _loc3_ += _loc4_;
-                _loc8_ = int((_loc9_ = _loc7_.monsterListByID(_loc10_).m_creeps).length);
-                _loc13_ = 0;
-                while (_loc13_ < _loc8_ && Boolean(_loc4_)) {
-                    if (!_loc9_[_loc13_].ownerID) {
-                        if (_loc9_[_loc13_].self) {
-                            _loc4_--;
-                            if (_loc10_.substr(0, 1) == "I") {
-                                _loc6_ += CREATURES.GetProperty(_loc10_, "cResource") * (_loc9_[_loc13_].health / CREATURES.GetProperty(_loc10_, "health"));
-                            }
-                            else {
-                                _loc5_ += CREATURES.GetProperty(_loc10_, "cResource") * (_loc9_[_loc13_].health / CREATURES.GetProperty(_loc10_, "health"));
-                            }
-                        }
-                    }
-                    _loc13_++;
+            var juicer:BUILDING9 = GLOBAL._bJuicer;
+            if (!bJuice.Enabled || !juicer) return;
+
+            var count:int = 0;
+            var goo:Number = 0;
+            var magma:Number = 0;
+            for (var id:String in this._juiceList) {
+                var monsters:MonsterData = GLOBAL.player.monsterListByID(id);
+                if (!monsters) continue;
+                for each (var creep:CreepInfo in monsters.juiceCandidates(int(this._juiceList[id]))) {
+                    var value:int = juicer.JuiceAmount(id, monsters.juiceHealthRatio(creep));
+                    if (id.charAt(0) == "I") magma += value;
+                    else goo += value;
+                    ++count;
                 }
             }
-            _loc11_ = 0.6;
-            if (GLOBAL._bJuicer._lvl.Get() == 2) {
-                _loc11_ = 0.8;
+            if (!count) return;
+            var text:String;
+            if (goo > 0 && magma > 0) {
+                text = KEYS.Get("msg_juiceboth", {
+                    "v1": count, "v2": GLOBAL.FormatNumber(goo), "v3": GLOBAL.FormatNumber(magma)
+                });
+            } else if (magma > 0 || BASE.isInfernoMainYardOrOutpost) {
+                text = KEYS.Get("msg_juicemagma", {"v1": count, "v2": GLOBAL.FormatNumber(magma)});
+            } else {
+                text = KEYS.Get("msg_juicegoo", {"v1": count, "v2": GLOBAL.FormatNumber(goo)});
             }
-            else if (GLOBAL._bJuicer._lvl.Get() == 3) {
-                _loc11_ = 1;
-            }
-            _loc6_ = Math.floor(_loc11_ * _loc6_);
-            if ((Boolean(_loc5_ = Math.floor(_loc11_ * _loc5_))) && Boolean(_loc6_)) {
-                _loc2_ = KEYS.Get("msg_juiceboth", {
-                            "v1": _loc3_,
-                            "v2": GLOBAL.FormatNumber(_loc5_),
-                            "v3": GLOBAL.FormatNumber(_loc6_)
-                        });
-            }
-            else if (_loc5_) {
-                _loc2_ = KEYS.Get("msg_juicegoo", {
-                            "v1": _loc3_,
-                            "v2": GLOBAL.FormatNumber(_loc5_)
-                        });
-            }
-            else if (_loc6_) {
-                _loc2_ = KEYS.Get("msg_juicemagma", {
-                            "v1": _loc3_,
-                            "v2": GLOBAL.FormatNumber(_loc6_)
-                        });
-            }
-            var _loc12_:MESSAGE;
-            (_loc12_ = GLOBAL.Message(_loc2_, KEYS.Get("btn_juicemonsters"), this.juice, null)).bAction.Highlight = true;
+            GLOBAL.Message(text, KEYS.Get("btn_juicemonsters"), this.juice, null).bAction.Highlight = true;
         }
 
         public function juice(param1:MouseEvent = null):void {
-            var _loc2_:String = null;
-            var _loc3_:String = null;
-            var _loc4_:BFOUNDATION = null;
-            var _loc5_:MonsterBase = null;
-            var _loc8_:int = 0;
-            var _loc9_:int = 0;
-            var _loc6_:Array = [];
-            var _loc7_:Vector.<Object> = InstanceManager.getInstancesByClass(BASE.isInfernoMainYardOrOutpost ? HOUSINGBUNKER : BUILDING15);
-            for each (_loc4_ in _loc7_) {
-                _loc6_.push(_loc4_);
-            }
-            for (_loc2_ in this._juiceList) {
-                _loc8_ = int(this._juiceList[_loc2_]);
-                _loc9_ = 0;
-                while (_loc9_ < _loc8_) {
-                    GLOBAL.player.monsterListByID(_loc2_).juiceCreep();
-                    var leftToJuice:int = int(this._juiceList[_loc2_]);
-                    this._juiceList[_loc2_] = --leftToJuice;
-                    _loc9_++;
+            var juicer:BUILDING9 = GLOBAL._bJuicer;
+            if (!juicer || juicer._countdownUpgrade.Get() > 0 || juicer.health <= juicer.maxHealth * 0.5) return;
+            for (var id:String in this._juiceList) {
+                var monsters:MonsterData = GLOBAL.player.monsterListByID(id);
+                if (!monsters) continue;
+                for each (var creep:CreepInfo in monsters.juiceCandidates(int(this._juiceList[id]))) {
+                    monsters.m_creeps.splice(monsters.m_creeps.indexOf(creep), 1);
+                    juicer.JuiceStoredMonster(id, monsters.juiceHealthRatio(creep), creep.self as CreepBase);
                 }
             }
-            mcStorage.mcBarB.width = mcStorage.mcBar.width;
-            this.updateCapacityBars();
-            this.tickVisualHeal();
-            this.reorganize();
             this._juiceList = {};
-            HOUSING.HousingSpace();
-            BASE.Save();
+            BASE.Save(0, false, true);
+            this.updateCapacityBars();
+            this.reorganize();
+            this.Update();
+            mcStorage.mcBarB.width = mcStorage.mcBar.width;
         }
 
         private function updateCapacityBars():void {

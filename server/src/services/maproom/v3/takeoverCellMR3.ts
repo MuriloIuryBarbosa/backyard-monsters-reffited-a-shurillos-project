@@ -1,7 +1,7 @@
+import { LockMode } from "@mikro-orm/core";
 import { BaseType } from "../../../enums/Base.js";
 import { EnumYardType } from "../../../enums/EnumYardType.js";
 import { Save } from "../../../database/models/save.model.js";
-import { User } from "../../../database/models/user.model.js";
 import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
 import { postgres } from "../../../server.js";
 import {
@@ -14,8 +14,8 @@ import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { cellKey, getGeneratedCells } from "./generateCells.js";
 import { getHexNeighborOffsets } from "./getHexNeighborOffsets.js";
 import { isMR3Structure } from "./utils/isMR3Structure.js";
-import { logger } from "../../../utils/logger.js";
 import { MapRoomVersion } from "../../../enums/MapRoom.js";
+import { overworldResourcesWithCapacity } from "../../base/overworldStorage.js";
 
 interface ResourceTakeover {
   level: number;
@@ -51,67 +51,88 @@ export type TakeoverResult = Promise<TakeoverData | null>;
  * the MR2 explicit takeoverCell endpoint.
  *
  * @param {Save} baseSave - The captured tribe base save
- * @param {User} user - The attacking user
- * @param {Save} userSave - The attacking user's home save
+ * @param {Save} attacker - The attacking user's home save
  * @returns {Promise<TakeoverData | null>} Takeover data for the response, or null
  */
-export const takeoverCellMR3 = async (baseSave: Save, user: User, userSave: Save): TakeoverResult => {
+export const takeoverCellMR3 = async (baseSave: Save, attacker: Save): TakeoverResult => {
   const { baseid, wmid, level } = baseSave;
 
   if (!isMR3Structure(wmid)) return null;
 
-  const cell = await postgres.em.findOne(WorldMapCell, { baseid });
+  const cell = await postgres.em.transactional(async (em) => {
+    const { userid, worldid } = attacker;
+    if (!worldid || attacker.mapversion !== MapRoomVersion.V3) return null;
 
-  if (!cell) {
-    logger.error(`WorldMapCell not found for baseid: ${baseid}`);
-    return null;
-  }
+    const cell = await em.findOne(WorldMapCell, {
+      baseid,
+      world: worldid,
+      map_version: MapRoomVersion.V3,
+    }, { lockMode: LockMode.PESSIMISTIC_WRITE });
 
-  const previousSaveUserId = baseSave.saveuserid;
+    const previousOwnerId = baseSave.type === BaseType.OUTPOST ? baseSave.saveuserid : 0;
+    if (!cell || cell.uid === userid || cell.uid !== previousOwnerId) return null;
 
-  // Transfer ownership of the save
-  baseSave.saveuserid = user.userid;
-  baseSave.userid = userSave.userid;
-  baseSave.homebaseid = userSave.homebaseid;
-  baseSave.name = userSave.name;
-  baseSave.type = BaseType.OUTPOST;
-  baseSave.mapversion = MapRoomVersion.V3;
-  baseSave.damage = 0;
-  baseSave.resources = {};
-  baseSave.monsters = {};
-  baseSave.attacks = [];
-  baseSave.tutorialstage = 205;
-  baseSave.createtime = getCurrentDateTime();
-  baseSave.takeoverDate = new Date();
+    const ownerIds = [userid, previousOwnerId].filter((id) => id > 0);
+    const owners = await em.find(Save, {
+      type: BaseType.MAIN,
+      userid: { $in: ownerIds },
+    }, { orderBy: { userid: "ASC" }, lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true });
 
-  // Clean up previous owner's save if the cell was player-owned
-  const previousOwner = await postgres.em.findOne(
-    User,
-    { userid: previousSaveUserId },
-    { populate: ["save"] },
-  );
+    const userSave = owners.find((save) => save.userid === userid);
+    if (!userSave || userSave.worldid !== worldid || userSave.mapversion !== MapRoomVersion.V3) return null;
+    const previousSave = owners.find((save) => save.userid === previousOwnerId);
 
-  if (previousOwner?.save) {
-    const { outposts } = previousOwner.save;
-    
-    previousOwner.save.outposts = outposts.filter(
-      ([x, y, id]) => !(x === cell.x && y === cell.y && id === baseid),
-    );
+    const capturesResource = wmid === EnumYardType.RESOURCE;
+    const otherResourcePosts = capturesResource ? await em.find(Save, {
+      baseid: { $ne: baseid },
+      saveuserid: { $in: ownerIds },
+      type: BaseType.OUTPOST,
+      mapversion: MapRoomVersion.V3,
+      worldid,
+      wmid: EnumYardType.RESOURCE,
+    }, { fields: ["saveuserid", "level"] }) : [];
 
-    if (previousOwner.save.buildingresources) {
-      delete previousOwner.save.buildingresources[`b${baseid}`];
+    const capacityWithoutTarget = (ownerId: number) => otherResourcePosts.reduce((capacity, outpost) =>
+      capacity + (outpost.saveuserid === ownerId ? RESOURCE_CAPACITIES[outpost.level] ?? 0 : 0), 0);
+
+    baseSave.saveuserid = userid;
+    baseSave.userid = userid;
+    baseSave.homebaseid = userSave.homebaseid;
+    baseSave.name = userSave.name;
+    baseSave.type = BaseType.OUTPOST;
+    baseSave.mapversion = MapRoomVersion.V3;
+    baseSave.damage = 0;
+    baseSave.destroyed = 0;
+    baseSave.resources = {};
+    baseSave.monsters = {};
+    baseSave.attacks = [];
+    baseSave.tutorialstage = 205;
+    baseSave.createtime = getCurrentDateTime();
+    baseSave.takeoverDate = new Date();
+
+    if (previousSave?.worldid === worldid) {
+      previousSave.outposts = previousSave.outposts.filter(([, , id]) => id !== baseid);
+      if (previousSave.buildingresources) delete previousSave.buildingresources['b' + baseid];
+      if (capturesResource) {
+        previousSave.resources = overworldResourcesWithCapacity(previousSave, capacityWithoutTarget(previousOwnerId));
+      }
     }
 
-    postgres.em.persist(previousOwner);
-  }
+    cell.uid = userid;
+    cell.base_type = wmid;
 
-  // Update world map cell
-  cell.uid = user.userid;
-  cell.base_type = wmid;
+    userSave.outposts = [...userSave.outposts.filter(([, , id]) => id !== baseid), [cell.x, cell.y, baseid]];
+    if (capturesResource) {
+      const capacity = capacityWithoutTarget(userid) + (RESOURCE_CAPACITIES[level] ?? 0);
+      userSave.resources = overworldResourcesWithCapacity(userSave, capacity);
+    }
 
-  userSave.outposts.push([cell.x, cell.y, baseSave.baseid]);
-  postgres.em.persist([cell, userSave]);
-  await postgres.em.flush();
+    em.persist([baseSave, cell, userSave]);
+    await em.flush();
+    return cell;
+  });
+
+  if (!cell) return null;
 
   switch (wmid) {
     case EnumYardType.RESOURCE:

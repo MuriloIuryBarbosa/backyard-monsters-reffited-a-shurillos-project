@@ -4,7 +4,6 @@ package com.monsters.maproom_inferno {
     import com.monsters.mailbox.Message;
     import com.monsters.mailbox.model.Contact;
     import com.monsters.maproom_inferno.model.BaseObject;
-    import com.monsters.maproom_manager.MapRoomManager;
     import flash.display.Sprite;
     import flash.events.MouseEvent;
 
@@ -329,7 +328,6 @@ package com.monsters.maproom_inferno {
             else {
                 this._BRIDGE.setVisitingFriend(false);
             }
-            MapRoomManager.instance.mapRoomVersion = MapRoomManager.MAP_ROOM_VERSION_1;
             BASE.LoadBase(null, 0, Number(param1), param2, false, EnumYardType.INFERNO_YARD);
             if (!MAPROOM_DESCENT.DescentPassed && param2 == "iwmattack") {
                 LOGGER.Stat([87, _loc3_.level.Get(), "Attacked"]);

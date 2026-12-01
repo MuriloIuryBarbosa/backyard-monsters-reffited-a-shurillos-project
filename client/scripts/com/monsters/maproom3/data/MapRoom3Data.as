@@ -23,8 +23,6 @@ package com.monsters.maproom3.data {
 
         private static const PLAYER_CELL_EXPIRIY_TIME:int = 30000;
 
-        private static const CELL_CREATION_LOOP_TIMEOUT:int = 25;
-
         public static var DEBUG_WORLD_ID:int = 0;
 
         private var m_Width:int;
@@ -60,7 +58,7 @@ package com.monsters.maproom3.data {
             this.m_ExpiryTimeByCellId = new Dictionary();
             super();
             if (serverData == null) {
-                serverData = GenerateDefaultMapData();
+                serverData = {width: 500, height: 500};
             }
             this.m_Width = serverData.width;
             this.m_Height = serverData.height;
@@ -76,28 +74,6 @@ package com.monsters.maproom3.data {
 
         public static function GetCellsRequestURL():String {
             return MapRoomManager.instance.mapRoom3URL + "getcells";
-        }
-
-        private static function GenerateDefaultMapData():Object {
-            var _loc4_:int = 0;
-            var _loc1_:int = 500;
-            var _loc2_:Object = {};
-            _loc2_.width = _loc1_;
-            _loc2_.height = _loc1_;
-            _loc2_.data = new Array();
-            var _loc3_:int = 0;
-            while (_loc3_ < _loc1_) {
-                _loc4_ = 0;
-                while (_loc4_ < _loc1_) {
-                    _loc2_.data.push({
-                                "h": 0,
-                                "t": EnumYardType.EMPTY
-                            });
-                    _loc4_++;
-                }
-                _loc3_++;
-            }
-            return _loc2_;
         }
 
         public function get mapWidth():Number {
@@ -134,21 +110,14 @@ package com.monsters.maproom3.data {
             if (this.areAllCellsCreated == true) {
                 return;
             }
-            // Timeout disabled - we have a loading screen that blocks interaction anyway
-            // No need to artificially slow down cell creation with time-slicing
-            // var timer:int = getTimer();
-            this.m_CellCreationIndexX;
+            // Refitted's header only provides dimensions. Terrain arrives with the cell data.
+            var terrain:Array = this.m_CreatingMapData.data as Array;
             while (this.m_CellCreationIndexX < this.m_Width) {
-                this.m_CellCreationIndexY;
                 while (this.m_CellCreationIndexY < this.m_Height) {
                     index = this.GetCellIndex(this.m_CellCreationIndexX, this.m_CellCreationIndexY);
-                    cellData = this.m_CreatingMapData.data[index];
-                    this.m_MapRoom3Cells[index] = new MapRoom3Cell(this.m_CellCreationIndexX, this.m_CellCreationIndexY, cellData.h, cellData.t);
-                    // Timeout check disabled for faster loading
-                    // if(getTimer() - timer > CELL_CREATION_LOOP_TIMEOUT)
-                    // {
-                    // return;
-                    // }
+                    cellData = terrain ? terrain[index] : null;
+                    this.m_MapRoom3Cells[index] = new MapRoom3Cell(this.m_CellCreationIndexX, this.m_CellCreationIndexY,
+                        cellData ? cellData.h : 0, cellData ? cellData.t : EnumYardType.EMPTY);
                     ++this.m_CellCreationIndexY;
                 }
                 this.m_CellCreationIndexY = 0;

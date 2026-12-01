@@ -1,7 +1,6 @@
 package {
     import com.monsters.ai.WMBASE;
     import com.monsters.enums.EnumYardType;
-    import com.monsters.maproom_manager.MapRoomManager;
     import flash.display.MovieClip;
     import flash.events.Event;
     import flash.events.MouseEvent;
@@ -131,7 +130,6 @@ package {
         }
 
         private static function ClosedCapturePopup(param1:MouseEvent):void {
-            MapRoomManager.instance.mapRoomVersion = MapRoomManager.MAP_ROOM_VERSION_1;
             BASE.LoadBase(GLOBAL._infBaseURL, 0, 0, "ibuild", false, EnumYardType.INFERNO_YARD);
         }
 

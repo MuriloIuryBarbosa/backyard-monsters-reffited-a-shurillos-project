@@ -1,7 +1,22 @@
 # Environment files
 .env
-server/.env.production
-server/.env.dev-test
+.env.*
+!.env.example
+*.local.env
+.npmrc
+.aws/
+.ssh/
+*.pem
+*.key
+*.ppk
+*.pfx
+*.p12
+*.jks
+*.keystore
+id_rsa*
+id_ed25519*
+*known_hosts*
+*known-hosts*
 
 # Node dependencies
 node_modules/
@@ -9,6 +24,9 @@ node_modules/
 # Build output
 dist/
 bin/
+/BYMRefitted.apk
+/bymr-launcher_*_x64-setup.exe
+/Quintal-dos-Monstros-Setup*.exe
 server/public/play/game.swf
 server/public/play/ruffle/
 
@@ -31,6 +49,13 @@ android/apk/BYMRefitted.apk
 # Server database / data
 server/data
 server/logs
+backups/
+dumps/
+*.dump
+*.backup
+*.bak
+*.sql.gz
+*.sql
 server/src/database/bym-db*
 server/src/database/migrations/.snapshot*
 

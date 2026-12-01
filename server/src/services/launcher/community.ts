@@ -1,0 +1,64 @@
+import { User } from "../../database/models/user.model.js";
+import { BaseType } from "../../enums/Base.js";
+import { postgres, redis } from "../../server.js";
+import { calculateBaseLevel } from "../base/calculateBaseLevel.js";
+
+const rankingPageSize = 25;
+const overviewCacheKey = "launcher:overview";
+
+const countOnline = async (): Promise<number> => {
+  const online = new Set<number>();
+  let cursor = "0";
+  do {
+    const [next, keys] = await redis.send("SCAN", [cursor, "MATCH", "last-seen:*:*", "COUNT", "200"]) as [string, string[]];
+    for (const key of keys) {
+      const player = /^last-seen:(?:main|inferno):([1-9][0-9]*)$/.exec(key);
+      if (player) online.add(Number(player[1]));
+    }
+    cursor = next;
+  } while (cursor !== "0");
+  if (!online.size) return 0;
+  return postgres.em.count(User, { userid: { $in: [...online] }, archived_at: null, banned: false });
+};
+
+export const launcherOverview = async () => {
+  const cached = await redis.get(overviewCacheKey);
+  if (cached) return JSON.parse(cached) as { registered: number; online: number };
+
+  const [registered, online] = await Promise.all([
+    postgres.em.count(User, { archived_at: null }),
+    countOnline(),
+  ]);
+  const overview = { registered, online };
+  await redis.setex(overviewCacheKey, 30, JSON.stringify(overview));
+  return overview;
+};
+
+type RankingRow = { username: string; points: string; basevalue: string };
+
+export const launcherRanking = async (page: number) => {
+  const offset = (page - 1) * rankingPageSize;
+  // Level thresholds increase with empire points. Sort by those points before
+  // paginating, then use the same level calculation as the game for display.
+  const rows = await postgres.em.getConnection().execute<RankingRow[]>(`
+    SELECT u.username, s.points, s.basevalue
+    FROM bym."user" u
+    JOIN bym.save s ON s.basesaveid = u.save_basesaveid AND s.type = ?
+    WHERE u.archived_at IS NULL AND NOT u.banned
+    ORDER BY (
+      CASE WHEN s.points ~ '^[+-]{0,1}[0-9]+([.][0-9]+){0,1}$' AND length(s.points) <= 100
+        AND s.basevalue ~ '^[+-]{0,1}[0-9]+([.][0-9]+){0,1}$' AND length(s.basevalue) <= 100
+        THEN s.points::numeric + s.basevalue::numeric ELSE 0 END
+    ) DESC, u.userid ASC
+    LIMIT ? OFFSET ?
+  `, [BaseType.MAIN, rankingPageSize + 1, offset]);
+  return {
+    page,
+    hasMore: rows.length > rankingPageSize,
+    players: rows.slice(0, rankingPageSize).map((row, index) => ({
+      position: offset + index + 1,
+      username: row.username,
+      level: calculateBaseLevel(row.points, row.basevalue),
+    })),
+  };
+};

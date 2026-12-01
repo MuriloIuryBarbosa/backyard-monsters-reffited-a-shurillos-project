@@ -12,6 +12,7 @@ import { getFriends } from "./controllers/friends/getFriends.js";
 import { removeFriend } from "./controllers/friends/removeFriend.js";
 import { respondFriendRequest } from "./controllers/friends/respondFriendRequest.js";
 import { sendFriendRequest } from "./controllers/friends/sendFriendRequest.js";
+import { sendGift } from "./controllers/gifts/sendGift.js";
 import { Save } from "./database/models/save.model.js";
 import { ServerRole, User } from "./database/models/user.model.js";
 import { BaseType } from "./enums/Base.js";
@@ -20,11 +21,12 @@ import { SessionType } from "./enums/SessionType.js";
 import { Status } from "./enums/StatusCodes.js";
 import { authenticateSession, verifyAccountStatus } from "./middleware/auth.js";
 import { ClientSafeError } from "./middleware/clientSafeError.js";
-import { friendRequestLimiter, loginLimiter, registerLimiter, searchPlayersLimiter } from "./middleware/rateLimiters.js";
+import { friendRequestLimiter, giftLimiter, loginLimiter, publicReadLimiter, registerLimiter, searchPlayersLimiter } from "./middleware/rateLimiters.js";
 import { UserLoginSchema, UserRegistrationSchema } from "./schemas/AuthSchemas.js";
 import { SearchPlayersSchema } from "./schemas/FriendSchemas.js";
 import { postgres } from "./server.js";
 import { searchPlayers } from "./services/friends/friendList.js";
+import { launcherOverview, launcherRanking } from "./services/launcher/community.js";
 import { logger } from "./utils/logger.js";
 
 const website = new Router({ prefix: "/account" });
@@ -40,11 +42,24 @@ const adjustShiny = z.strictObject({
   delta: z.number().int().min(-MAX_CREDITS).max(MAX_CREDITS).refine((value) => value !== 0),
   operationId: z.uuid(),
 });
+const changeRole = z.strictObject({
+  role: z.enum(ServerRole),
+  expectedRole: z.enum(ServerRole),
+});
 const playersQuery = z.object({
   search: z.string().trim().max(40).default(""),
   page: z.coerce.number().int().min(1).max(100000).default(1),
   status: z.enum(["active", "archived"]).default("active"),
 });
+const rankingPage = z.coerce.number().int().min(1).max(100000).default(1);
+const launcherNews = z.object({
+  articles: z.array(z.object({
+    publishedOn: z.iso.date(),
+    title: z.string().trim().min(1).max(120),
+    body: z.string().trim().min(1).max(4000),
+  })).max(30),
+});
+const launcherNewsFile = Bun.file(new URL("./config/launcher-news.json", import.meta.url));
 
 function fail(status: Status, message: string): never {
   throw new ClientSafeError({ status, message, data: {} });
@@ -58,10 +73,14 @@ const cookieOptions = (ctx: Context) => ({
   signed: false,
 });
 
+const canManageRoles = (user: User) =>
+  user.server_role === ServerRole.MODERATOR && user.can_manage_roles;
+
 const identity = (user: User) => ({
   id: user.userid,
   username: user.username,
   role: user.server_role,
+  canManageRoles: canManageRoles(user),
   language: user.game_language,
 });
 
@@ -179,6 +198,19 @@ website.get("/friends/search", websiteAuth, searchPlayersLimiter, async (ctx) =>
 website.post("/friends/request", sameOrigin, websiteAuth, verifyAccountStatus, friendRequestLimiter, sendFriendRequest);
 website.post("/friends/respond", sameOrigin, websiteAuth, respondFriendRequest);
 website.post("/friends/remove", sameOrigin, websiteAuth, removeFriend);
+website.post("/friends/gift", sameOrigin, websiteAuth, verifyAccountStatus, giftLimiter, sendGift);
+
+website.get("/overview", websiteAuth, publicReadLimiter, async (ctx) => {
+  ctx.body = await launcherOverview();
+});
+website.get("/ranking", websiteAuth, publicReadLimiter, async (ctx) => {
+  ctx.body = await launcherRanking(rankingPage.parse(ctx.query.page));
+});
+website.get("/news", websiteAuth, publicReadLimiter, async (ctx) => {
+  const news = launcherNews.parse(await launcherNewsFile.json());
+  news.articles.sort((a, b) => b.publishedOn.localeCompare(a.publishedOn));
+  ctx.body = news;
+});
 
 website.get("/players", websiteAuth, moderatorOnly, async (ctx) => {
   const input = playersQuery.safeParse(ctx.query);
@@ -188,7 +220,7 @@ website.get("/players", websiteAuth, moderatorOnly, async (ctx) => {
   if (search) where.username = { $ilike: "%" + search.replace(/[\\%_]/g, "\\$&") + "%" };
 
   const [players, total] = await postgres.em.findAndCount(User, where, {
-    fields: ["userid", "username", "server_role", "banned", "shiny_locked", "archived_at", "save.credits"],
+    fields: ["userid", "username", "server_role", "can_manage_roles", "banned", "shiny_locked", "archived_at", "save.credits"],
     populate: ["save"],
     orderBy: { userid: "ASC" },
     limit: PAGE_SIZE,
@@ -199,12 +231,43 @@ website.get("/players", websiteAuth, moderatorOnly, async (ctx) => {
       id: player.userid,
       username: player.username,
       role: player.server_role,
+      roleProtected: canManageRoles(ctx.authUser) && player.can_manage_roles,
       banned: player.banned,
       shinyLocked: player.shiny_locked,
       credits: player.save?.credits ?? null,
     })),
     total, page, pageSize: PAGE_SIZE,
   };
+});
+
+website.patch("/players/:id/role", sameOrigin, websiteAuth, async (ctx) => {
+  const actor = ctx.authUser.userid;
+  if (!canManageRoles(ctx.authUser)) fail(Status.FORBIDDEN, "Sua conta não pode alterar papéis.");
+  const id = playerId.safeParse(ctx.params.id);
+  if (!id.success) fail(Status.BAD_REQUEST, "Jogador inválido.");
+  if (actor === id.data) fail(Status.FORBIDDEN, "O papel da própria conta é protegido.");
+  const { role, expectedRole } = changeRole.parse(ctx.request.body);
+
+  const previousRole = await postgres.em.transactional(async (em) => {
+    const actorRecord = await em.findOne(User, { userid: actor }, { lockMode: LockMode.PESSIMISTIC_READ, refresh: true });
+    if (!actorRecord || actorRecord.banned || actorRecord.archived_at || !canManageRoles(actorRecord))
+      fail(Status.FORBIDDEN, "Sua conta não pode alterar papéis.");
+    const player = await em.findOne(User, { userid: id.data, can_manage_roles: false }, { lockMode: LockMode.PESSIMISTIC_WRITE });
+    if (!player && await em.count(User, { userid: id.data, can_manage_roles: true }))
+      fail(Status.FORBIDDEN, "O papel desta conta é protegido.");
+    if (!player || player.archived_at) fail(Status.NOT_FOUND, "Jogador não encontrado.");
+    if (player.banned) fail(Status.CONFLICT, "O jogador está banido.");
+    if (player.server_role === role) return null;
+    if (player.server_role !== expectedRole) fail(Status.CONFLICT, "O papel mudou. Atualize a lista e tente novamente.");
+    player.server_role = role;
+    return expectedRole;
+  });
+  if (previousRole !== null) {
+    logger.info("Player role changed by {actorId} for {playerId}: {previousRole} -> {role}", {
+      actorId: actor, playerId: id.data, previousRole, role,
+    });
+  }
+  ctx.status = Status.NO_CONTENT;
 });
 
 website.patch("/players/:id/shiny", sameOrigin, websiteAuth, moderatorOnly, async (ctx) => {

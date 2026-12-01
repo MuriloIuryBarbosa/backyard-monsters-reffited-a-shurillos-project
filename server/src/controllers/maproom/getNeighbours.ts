@@ -1,4 +1,5 @@
 import z from "zod";
+import type { Context } from "koa";
 import type { KoaController } from "../../utils/KoaController.js";
 import { Status } from "../../enums/StatusCodes.js";
 import { User } from "../../database/models/user.model.js";
@@ -8,6 +9,8 @@ import { Maproom } from "../../database/models/maproom.model.js";
 import type { NeighbourAttackType } from "../../database/models/neighbourattack.model.js";
 import { postgres } from "../../server.js";
 import { BaseType } from "../../enums/Base.js";
+import { MapRoomVersion } from "../../enums/MapRoom.js";
+import { INFERNO_TRIBES, MR1_TRIBES } from "../../enums/Tribes.js";
 import { refreshNeighbours } from "../../services/maproom/neighbours/refreshNeighbours.js";
 import { getNeighbourIds, toNeighbourData } from "../../services/maproom/neighbours/neighbours.js";
 import { applyAttackHistory } from "../../services/maproom/attackHistory.js";
@@ -15,6 +18,8 @@ import { NEIGHBOUR_REFRESH_HOURS, MAX_CLIENT_NEIGHBOURS } from "../../config/Nei
 import { updateNeighbourData, type UpdateNeighbourData } from "../../services/maproom/neighbours/updateNeighbourData.js";
 import { getFriendIds } from "../../services/friends/friendList.js";
 import { calculateBaseLevel } from "../../services/base/calculateBaseLevel.js";
+import { createMR1Tribes } from "../../services/maproom/v1/createMR1Tribes.js";
+import { createInfernoTribes } from "../../services/maproom/inferno/createInfernoTribes.js";
 import type { NeighbourData } from "../../types/NeighbourData.js";
 
 type NeighbourCache = { neighborsLastCalculated?: Date; neighbors: unknown[] };
@@ -28,7 +33,7 @@ interface NeighbourMap {
   type: NeighbourAttackType;
 }
 
-const GetNeighboursSchema = z.object({ type: z.string().optional() });
+const GetNeighboursSchema = z.object({ type: z.string().optional(), includeTribes: z.string().optional() });
 
 const MAPROOM_FIELDS = ["userid", "neighborsLastCalculated"] as const;
 
@@ -49,12 +54,12 @@ const RETRY_CACHE_MINUTES = 30;
  * @returns {Promise<void>} - Sets response body with neighbour data or error
  */
 export const getNeighbours: KoaController = async (ctx) => {
-  const { type } = GetNeighboursSchema.parse(ctx.request.body);
+  const { type, includeTribes } = GetNeighboursSchema.parse(ctx.request.body);
 
   if (type === BaseType.INFERNO) {
-    return getInfernoNeighbours(ctx);
+    return getInfernoNeighbours(ctx, includeTribes === "1");
   } else {
-    return getOverworldNeighbours(ctx);
+    return getOverworldNeighbours(ctx, includeTribes === "1");
   }
 };
 
@@ -64,12 +69,16 @@ export const getNeighbours: KoaController = async (ctx) => {
  * The Inferno map has no friends or truces, so neither is looked up.
  *
  * @param {Context} ctx - Koa context containing the authenticated user
+ * @param {boolean} includeTribes - Whether the client is opening the map and needs current tribe status
  * @returns {Promise<void>} - Sets response body with inferno neighbour data
  */
-const getInfernoNeighbours: KoaController = async (ctx) => {
+const getInfernoNeighbours = async (ctx: Context, includeTribes: boolean) => {
   const user: User = ctx.authUser;
 
-  await postgres.em.populate(user, ["infernosave"], { fields: ["infernosave.points", "infernosave.basevalue"] });
+  const fields = ["infernosave.points", "infernosave.basevalue"] as const;
+  await postgres.em.populate(user, ["infernosave"], {
+    fields: includeTribes ? [...fields, "infernosave.userid", "infernosave.wmstatus"] : fields,
+  });
 
   const save = user.infernosave;
 
@@ -79,12 +88,12 @@ const getInfernoNeighbours: KoaController = async (ctx) => {
     return;
   }
 
-  const [maproom, neighbourIds] = await Promise.all([
+  const [existingMaproom, neighbourIds] = await Promise.all([
     postgres.em.findOne(InfernoMaproom, { userid: user.userid }, { fields: MAPROOM_FIELDS }),
     getNeighbourIds(user.userid, BaseType.INFERNO),
   ]);
 
-  if (!maproom) throw new Error("Inferno maproom not found.");
+  const maproom = existingMaproom ?? await InfernoMaproom.setupInfernoMapRoomData(postgres.em, user);
 
   const neighbourMap: NeighbourMap = {
     userId: user.userid,
@@ -104,20 +113,27 @@ const getInfernoNeighbours: KoaController = async (ctx) => {
   };
 
   const neighbours = await updateNeighbourData(neighbourUpdate);
+  const wmstatus = includeTribes ? await createInfernoTribes(save, INFERNO_TRIBES) : undefined;
 
   ctx.status = Status.OK;
-  ctx.body = { error: 0, wmbases: [], bases: neighbours };
+  ctx.body = { error: 0, wmbases: [], bases: neighbours, wmstatus };
 };
 
 /**
  * Handles neighbour lookups for the MR1 Overworld Map Room.
  *
  * @param {Context} ctx - Koa context containing the authenticated user
+ * @param {boolean} includeTribes - Whether the client is opening the map and needs current tribe status
  * @returns {Promise<void>} - Sets response body with overworld neighbour data
  */
-const getOverworldNeighbours: KoaController = async (ctx) => {
+const getOverworldNeighbours = async (ctx: Context, includeTribes: boolean) => {
   const user: User = ctx.authUser;
-  await postgres.em.populate(user, ["save"], { fields: ["save.points", "save.basevalue"] });
+  const fields = ["save.points", "save.basevalue"] as const;
+  await postgres.em.populate(user, ["save"], {
+    fields: includeTribes
+      ? [...fields, "save.userid", "save.buildingdata", "save.tutorialstage", "save.wmstatus", "save.mapversion"]
+      : fields,
+  });
 
   const save = user.save;
 
@@ -156,9 +172,12 @@ const getOverworldNeighbours: KoaController = async (ctx) => {
   };
 
   const neighbours = await updateNeighbourData(neighbourUpdate);
+  const wmstatus = includeTribes && save.mapversion === MapRoomVersion.V1
+    ? await createMR1Tribes(save, MR1_TRIBES)
+    : undefined;
 
   ctx.status = Status.OK;
-  ctx.body = { error: 0, wmbases: [], bases: neighbours };
+  ctx.body = { error: 0, wmbases: [], bases: neighbours, wmstatus };
 };
 
 /**

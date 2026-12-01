@@ -2,6 +2,7 @@ import type z from "zod";
 
 import { EVENTS } from "../../../config/EventCalendarConfig.js";
 import { attackLootHandler } from "../../../controllers/base/save/handlers/attackLootHandler.js";
+import { monsterUpdateHandler } from "../../../controllers/base/save/handlers/monsterUpdateHandler.js";
 import { Event, type EventBaseState } from "../../../database/models/event.model.js";
 import { Save } from "../../../database/models/save.model.js";
 import { User } from "../../../database/models/user.model.js";
@@ -213,7 +214,11 @@ export const saveEventBaseAttack = async (user: User, saveData: BaseSaveData): P
 
   if (!base) throw new Error(`No event base found for baseid: ${baseid}`);
 
-  if (saveData.attackcreatures) userSave.monsters = saveData.attackcreatures;
+  if (saveData.attackcreatures) {
+    userSave.monsters = saveData.attackcreatures;
+  } else if (saveData.monsterupdate) {
+    await monsterUpdateHandler(saveData.monsterupdate, userSave);
+  }
   if (saveData.attackerchampion) userSave.champion = saveData.attackerchampion;
   if (saveData.attackloot) attackLootHandler(saveData.attackloot, userSave);
 

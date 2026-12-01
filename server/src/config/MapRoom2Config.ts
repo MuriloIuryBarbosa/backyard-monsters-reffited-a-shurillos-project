@@ -31,3 +31,6 @@ export const EDGE_TRANSITION_WIDTH = 3;
  * @constant {number}
  */
 export const MAX_RESOURCE_CAPACITY = 7_046_100_000;
+
+/** Storage added per resource for each Map Room 2 outpost. */
+export const OUTPOST_RESOURCE_CAPACITY = 2_000_000;

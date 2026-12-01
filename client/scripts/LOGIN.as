@@ -8,6 +8,8 @@ package {
     import com.monsters.radio.RADIO;
     import flash.events.*;
     import flash.external.ExternalInterface;
+    import flash.net.URLLoader;
+    import flash.net.URLRequest;
     import flash.system.Capabilities;
 
     public class LOGIN {
@@ -40,11 +42,17 @@ package {
 
         public static var token:String;
 
+        private static var launcherPlayer:Object;
+
         public function LOGIN() {
             super();
         }
 
         public static function Login():void {
+            if (GAME.launcherBootstrapUrl) {
+                connectLauncher();
+                return;
+            }
             if (GAME.webClient || GAME.token) {
                 PLEASEWAIT.Show("Logging in...");
                 GLOBAL.eventDispatcher.addEventListener(KEYS.LANGUAGE_FILE_LOADED, onLanguageLoaded);
@@ -56,12 +64,48 @@ package {
             }
         }
 
+        private static function connectLauncher():void {
+            PLEASEWAIT.Show("Conectando ao launcher...");
+            var loader:URLLoader = new URLLoader();
+            loader.addEventListener(IOErrorEvent.IO_ERROR, launcherLoginFailed);
+            loader.addEventListener(SecurityErrorEvent.SECURITY_ERROR, launcherLoginFailed);
+            loader.addEventListener(Event.COMPLETE, function(event:Event):void {
+                try {
+                    var session:Object = JSON.parse(loader.data);
+                    if (!session || !session.player || !session.player.token || !session.language) {
+                        launcherLoginFailed();
+                        return;
+                    }
+                    launcherPlayer = session.player;
+                    GAME.language = String(session.language);
+                }
+                catch (error:Error) {
+                    launcherLoginFailed();
+                    return;
+                }
+                GLOBAL.eventDispatcher.addEventListener(KEYS.LANGUAGE_FILE_LOADED, onLanguageLoaded);
+                GLOBAL.LanguageSetup();
+            });
+            try {
+                loader.load(new URLRequest(GAME.launcherBootstrapUrl));
+            }
+            catch (error:Error) {
+                launcherLoginFailed();
+            }
+        }
+
+        private static function launcherLoginFailed(event:Event = null):void {
+            PLEASEWAIT.Hide();
+            GLOBAL.Message("Não foi possível iniciar a sessão do jogo. Feche esta janela e tente novamente pelo launcher.");
+        }
+
         private static function onLanguageLoaded(event:Event):void {
             GLOBAL.eventDispatcher.removeEventListener(KEYS.LANGUAGE_FILE_LOADED, onLanguageLoaded);
 
-            if (GAME.webClient) {
-                var player:Object = GAME.webPlayer;
+            if (GAME.webClient || GAME.launcherBootstrapUrl) {
+                var player:Object = GAME.webClient ? GAME.webPlayer : launcherPlayer;
                 GAME.webPlayer = null;
+                launcherPlayer = null;
                 if (player && player.token) {
                     loadPlayerMap(player);
                 }
@@ -77,7 +121,7 @@ package {
                 function(mapData:Object):void {
                     MapRoomManager.instance.init(mapData.newmap, mapData.mapheaderurl);
                     LOGIN.Process(serverData);
-                });
+                }, GAME.launcherBootstrapUrl ? launcherLoginFailed : null);
         }
 
         public static function AuthenticateUser(authInfo:Array):void {
