@@ -1,8 +1,8 @@
 # Builds the API server image (server/Dockerfile) and publishes it to GitHub Container Registry.
 #
-#   Release tag v1.8.6-beta    -> ghcr.io/bym-refitted/bymr-server:1.8.6-beta and :latest
-#   Push to main under server/ -> ghcr.io/bym-refitted/bymr-server:edge and :sha-<commit>
-#   Manual run on a branch     -> ghcr.io/bym-refitted/bymr-server:<branch>, for testing
+#   Release tag vX.Y.Z        -> X.Y.Z and latest
+#   Push to main under server/ -> edge and sha-<commit>
+#   Manual run on a branch     -> branch tag for testing
 #
 # Each architecture builds on its own native runner, then the merge job joins them into one
 # multi-arch tag, so amd64 and arm64 hosts pull the same image name.

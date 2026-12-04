@@ -24,7 +24,7 @@ If you're unsure about part of your own change, say so in the description or ask
 
 ## 📝 Development Guidelines
 
-We recommend compiling the client application using VSCode, as outlined in our [Wiki](https://github.com/bym-refitted/backyard-monsters-refitted/wiki). This keeps development consistent and makes your changes easy for us to track.
+We recommend compiling the client in VS Code using the instructions in the [README](README.md).
 
 ### Code Standards
 

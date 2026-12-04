@@ -1,9 +1,14 @@
 # Environment files
 .env
 .env.*
+*.env
+*.env.*
 !.env.example
-*.local.env
+!example.env
+!example.production.env
+.envrc
 .npmrc
+.pgpass
 .aws/
 .ssh/
 *.pem
@@ -49,9 +54,11 @@ android/apk/BYMRefitted.apk
 # Server database / data
 server/data
 server/logs
+*.log
 backups/
 dumps/
 *.dump
+*.pgdump
 *.backup
 *.bak
 *.sql.gz

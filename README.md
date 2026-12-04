@@ -63,6 +63,8 @@ docker compose --env-file .env.production -f docker-compose.production.yml up -d
 
 Faça um backup do PostgreSQL antes de aplicar uma atualização do servidor. O serviço `db-init` aplica as migrações pendentes. Mantenha arquivos de ambiente, chaves e backups fora do repositório.
 
+Sincronize a cópia de código na VPS com `git pull --ff-only`. Depois de validar uma publicação, marque o commit com uma tag anotada `production-AAAA-MM-DD` e registre nela os identificadores da imagem e do SWF em execução. Use a tag para identificar a base da próxima publicação. [Política de segurança](SECURITY.md)
+
 ## Publicar uma versão do launcher
 
 1. Atualize `client/launcher/windows/version.txt` e valide as alterações. A versão usa o formato `MAJOR.MINOR.PATCH`.
