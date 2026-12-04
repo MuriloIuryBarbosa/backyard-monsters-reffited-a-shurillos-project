@@ -1,4 +1,5 @@
 import { Entity, Index, PrimaryKey, Property } from "@mikro-orm/decorators/es";
+import { BigIntType, type Opt } from "@mikro-orm/core";
 import type { JsonObject } from "../../types/JsonObject.js";
 
 @Index({ properties: ["attacker_userid", "attacktime"] })
@@ -37,6 +38,9 @@ export class AttackLogs {
 
   @Property({ columnType: "jsonb", nullable: true })
   loot?: JsonObject = {};
+
+  @Property({ type: new BigIntType("string"), default: 0, hidden: true })
+  pvp_loot_total: Opt<string> = "0";
 
   @Property({ columnType: "jsonb", nullable: true })
   attackreport: JsonObject = {};

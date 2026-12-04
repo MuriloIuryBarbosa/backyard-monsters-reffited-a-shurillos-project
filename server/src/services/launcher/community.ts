@@ -63,3 +63,21 @@ export const launcherRanking = async (page: number) => {
     })),
   };
 };
+
+type RaidRankingRow = { id: number; username: string; resources: string; attacks: number };
+
+export const launcherAttackRanking = async (page: number, category: "stolen" | "lost") => {
+  const offset = (page - 1) * rankingPageSize;
+  const playerColumn = category === "stolen" ? "attacker_userid" : "defender_userid";
+  const rows = await postgres.em.getConnection().execute<RaidRankingRow[]>(`
+    SELECT u.userid AS id, u.username, SUM(l.pvp_loot_total)::text AS resources, COUNT(*)::int AS attacks
+    FROM bym.attack_logs l JOIN bym."user" u ON u.userid = l.${playerColumn}
+    WHERE l.pvp_loot_total > 0 AND l.type IN (?, ?, ?) AND l.attacker_userid <> l.defender_userid
+      AND u.archived_at IS NULL AND NOT u.banned
+    GROUP BY u.userid, u.username
+    ORDER BY SUM(l.pvp_loot_total) DESC, u.userid ASC
+    LIMIT ? OFFSET ?
+  `, [BaseType.MAIN, BaseType.OUTPOST, BaseType.INFERNO, rankingPageSize + 1, offset]);
+  return { page, hasMore: rows.length > rankingPageSize,
+    players: rows.slice(0, rankingPageSize).map((row, index) => ({ ...row, position: offset + index + 1 })) };
+};

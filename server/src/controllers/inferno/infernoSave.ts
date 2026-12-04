@@ -23,6 +23,7 @@ import { advanceBuildingTimers } from "../../services/base/advanceBuildingTimers
 import { visibleCredits } from "../../services/user/shinyLock.js";
 import { calculateBaseLevel } from "../../services/base/calculateBaseLevel.js";
 import { isEventBase, saveEventBaseAttack } from "../../services/events/replayable/eventBases.js";
+import { flushWithRaidLoot, raidLootForSave } from "../../services/base/recordRaidLoot.js";
 
 export const infernoSave: KoaController = async (ctx) => {
   const user: User = ctx.authUser;
@@ -57,6 +58,7 @@ export const infernoSave: KoaController = async (ctx) => {
     // Standard save logic for user or attacking another user
     const isOwner = baseSave.saveuserid === user.userid;
     const isAttack = !isOwner && baseSave.attackid !== 0;
+    const rankedRaid = isAttack ? raidLootForSave(baseSave, user.userid, saveData.attackid, saveData.lootreport) : undefined;
 
     if (!isOwner && baseSave.attackid === 0) throw permissionErr();
 
@@ -133,9 +135,9 @@ export const infernoSave: KoaController = async (ctx) => {
 
     if (isAttack) postgres.em.persist(userSave);
 
-    if (isAttack) baseSave.attackid = saveData.over ? 0 : baseSave.attackid;
-
     if (isAttack && saveData.over) {
+      baseSave.attackid = 0;
+      baseSave.active_attack_log = null;
       await damageProtection(baseSave);
     }
 
@@ -159,7 +161,7 @@ export const infernoSave: KoaController = async (ctx) => {
     baseSave.champion = [];
 
     postgres.em.persist(baseSave);
-    await postgres.em.flush();
+    await flushWithRaidLoot(postgres.em, rankedRaid);
 
     const filteredSave = FilterFrontendKeys(baseSave);
     const credits = visibleCredits(user, userSave.credits);

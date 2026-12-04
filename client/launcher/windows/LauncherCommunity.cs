@@ -9,8 +9,10 @@ internal sealed partial class LauncherForm
 {
     private readonly Panel rankingTab = new Panel { Dock = DockStyle.Fill };
     private readonly Panel newsTab = new Panel { Dock = DockStyle.Fill };
-    private readonly DataGridView rankedPlayers = LauncherTheme.PlayerList("Posição", "Jogador", "Nível");
+    private enum RankingCategory { Level, Stolen, Lost }
+    private readonly DataGridView rankedPlayers = LauncherTheme.PlayerList("Posição", "Jogador", "Nível", "Ataques");
     private readonly Label rankPageLabel = Caption("");
+    private readonly Label rankRule = Caption("");
     private readonly Label serverCounters = new Label
     {
         Dock = DockStyle.Right, Width = 275, TextAlign = ContentAlignment.MiddleRight, AutoEllipsis = true,
@@ -26,6 +28,8 @@ internal sealed partial class LauncherForm
         Font = LauncherTheme.Body, ScrollBars = RichTextBoxScrollBars.Vertical,
     };
     private Button rankingNav, newsNav, logoffButton, rankPrevious, rankNext;
+    private Button[] rankCategories;
+    private RankingCategory rankingCategory;
     private int rankingPage = 1;
     private AccountApi fetchingOverview;
     private AccountApi refreshingNews;
@@ -35,18 +39,28 @@ internal sealed partial class LauncherForm
     private void BuildCommunity()
     {
         var toolbar = Flow(false);
-        toolbar.Controls.Add(Caption("Nível do quintal principal"));
+        rankCategories = new[] {
+            AsyncButton("Por nível", () => LoadRankingCategory(RankingCategory.Level, 1)),
+            AsyncButton("Maior ladrão", () => LoadRankingCategory(RankingCategory.Stolen, 1)),
+            AsyncButton("Maior vítima", () => LoadRankingCategory(RankingCategory.Lost, 1)),
+        };
+        toolbar.Controls.AddRange(rankCategories);
         toolbar.Controls.Add(AsyncButton("Atualizar", () => LoadRanking(rankingPage)));
         toolbar.Controls.Add(AsyncButton("Ver perfil", ViewSelectedRankingProfile));
         var pagination = Flow(false);
         rankPrevious = AsyncButton("Anterior", () => LoadRanking(rankingPage - 1));
         rankNext = AsyncButton("Próxima", () => LoadRanking(rankingPage + 1));
         rankedPlayers.Columns[0].FillWeight = 55;
-        rankedPlayers.Columns[1].FillWeight = 235;
+        rankedPlayers.Columns[1].FillWeight = 185;
+        rankedPlayers.Columns[2].FillWeight = 140;
+        rankedPlayers.Columns[3].FillWeight = 107;
+        rankedPlayers.Columns[2].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+        rankedPlayers.Columns[3].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
         ResetCommunity();
         pagination.Controls.Add(rankPrevious);
         pagination.Controls.Add(rankPageLabel);
         pagination.Controls.Add(rankNext);
+        pagination.Controls.Add(rankRule);
         rankingTab.Controls.Add(Table(toolbar, rankedPlayers, pagination));
 
         var newsToolbar = Flow(false);
@@ -64,18 +78,41 @@ internal sealed partial class LauncherForm
         overviewTimer.Tick += RefreshOpenNews;
     }
 
-    private async Task LoadRanking(int pageNumber)
+    private Task LoadRanking(int pageNumber)
     {
-        var page = await api.Send<RankingPage>("GET", "ranking?page=" + pageNumber);
+        return LoadRankingCategory(rankingCategory, pageNumber);
+    }
+
+    private async Task LoadRankingCategory(RankingCategory category, int pageNumber)
+    {
+        string filter = category == RankingCategory.Stolen ? "stolen" : category == RankingCategory.Lost ? "lost" : "level";
+        var page = await api.Send<RankingPage>("GET", "ranking?type=" + filter + "&page=" + pageNumber.ToString(CultureInfo.InvariantCulture));
         rankingPage = page.page;
+        rankingCategory = category;
+        UpdateRankingColumns();
         rankPageLabel.Text = "Página " + rankingPage;
         rankPrevious.Enabled = rankingPage > 1;
         rankNext.Enabled = page.hasMore;
         rankedPlayers.Rows.Clear();
         foreach (var player in page.players ?? new RankedPlayer[0])
-            AddRow(rankedPlayers, player, player.position.ToString("N0"), player.username, player.level.ToString("N0"));
+        {
+            string score = category == RankingCategory.Level ? player.level.ToString("N0")
+                : decimal.Parse(player.resources, CultureInfo.InvariantCulture).ToString("N0");
+            AddRow(rankedPlayers, player, player.position.ToString("N0"), player.username, score, player.attacks.ToString("N0"));
+        }
         rankedPlayers.ClearSelection();
         Note(rankedPlayers.Rows.Count == 0 ? "Nenhum jogador neste ranking." : "");
+    }
+
+    private void UpdateRankingColumns()
+    {
+        bool byLevel = rankingCategory == RankingCategory.Level;
+        bool stolen = rankingCategory == RankingCategory.Stolen;
+        for (int i = 0; i < rankCategories.Length; i++) LauncherTheme.Navigation(rankCategories[i], i == (int)rankingCategory);
+        rankedPlayers.Columns[2].HeaderText = byLevel ? "Nível" : stolen ? "Recursos roubados" : "Recursos perdidos";
+        rankedPlayers.Columns[3].Visible = !byLevel;
+        rankedPlayers.Columns[3].HeaderText = stolen ? "Ataques feitos" : "Ataques sofridos";
+        rankRule.Text = byLevel ? "Nível do quintal principal" : "Soma dos saques registrados entre jogadores";
     }
 
     private async Task LoadNews()
@@ -124,10 +161,12 @@ internal sealed partial class LauncherForm
 
     private void ResetCommunity()
     {
+        rankingCategory = RankingCategory.Level;
         rankingPage = 1;
         rankPageLabel.Text = "Página 1";
         rankPrevious.Enabled = rankNext.Enabled = false;
         rankedPlayers.Rows.Clear();
+        UpdateRankingColumns();
         newsRequest++;
         renderedNews = null;
         newsArticles.Clear();

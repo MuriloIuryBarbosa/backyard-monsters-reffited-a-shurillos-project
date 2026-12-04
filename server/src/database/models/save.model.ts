@@ -1,7 +1,8 @@
-import { BeforeUpdate, Entity, Property, PrimaryKey, OneToOne, Index } from "@mikro-orm/decorators/es";
+import { BeforeUpdate, Entity, Property, PrimaryKey, OneToOne, ManyToOne, Index } from "@mikro-orm/decorators/es";
 import { FrontendKey } from "../../utils/FrontendKey.js";
 import { getDefaultBaseData } from "../../game-data/getDefaultBaseData.js";
 import { User } from "./user.model.js";
+import { AttackLogs } from "./attacklogs.model.js";
 import { BaseType } from "../../enums/Base.js";
 import { WorldMapCell } from "./worldmapcell.model.js";
 import { BigIntType, LockMode, OptimisticLockError, type EventArgs, type Opt, PrimaryKeyProp } from "@mikro-orm/core";
@@ -58,6 +59,9 @@ export class Save {
   @FrontendKey
   @Property({ type: 'number', default: 0 })
   attackid!: Opt<number>;
+
+  @ManyToOne(() => AttackLogs, { fieldName: "active_attack_log_id", nullable: true, deleteRule: "set null", hidden: true })
+  active_attack_log?: AttackLogs | null;
 
   @FrontendKey
   @Property({ type: 'number', default: 0 })

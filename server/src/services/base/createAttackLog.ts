@@ -1,6 +1,7 @@
 import { AttackLogs } from "../../database/models/attacklogs.model.js";
-import { Save } from "../../database/models/save.model.js";
-import { User } from "../../database/models/user.model.js";
+import type { Save } from "../../database/models/save.model.js";
+import type { User } from "../../database/models/user.model.js";
+import { BaseType } from "../../enums/Base.js";
 import { postgres } from "../../server.js";
 
 /**
@@ -34,7 +35,9 @@ export const createAttackLog = async (attacker: User, defender: User, save: Save
   });
 
   save.lastattackername = attacker.username;
-
-  postgres.em.persist(attackLog);
+  if (attacker.userid !== defender.userid && [BaseType.MAIN, BaseType.OUTPOST, BaseType.INFERNO].some(type => type === save.type)) {
+    save.active_attack_log = attackLog;
+  }
+  postgres.em.persist([attackLog, save]);
   await postgres.em.flush();
 };

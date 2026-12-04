@@ -127,6 +127,8 @@ public sealed class RankedPlayer
     public int id { get; set; }
     public string username { get; set; }
     public int level { get; set; }
+    public string resources { get; set; }
+    public int attacks { get; set; }
 }
 public sealed class NewsFeed { public NewsArticle[] articles { get; set; } }
 public sealed class NewsArticle

@@ -38,6 +38,7 @@ import { addsSpurtzCannons } from "../../../services/events/replayable/spurtzRew
 import { mergeSavedRewards } from "../../../services/base/mergeSavedRewards.js";
 import { RESOURCE_CAPACITIES } from "../../../config/MapRoom3Config.js";
 import { ownedResourceOutposts, overworldResourcesWithCapacity } from "../../../services/base/overworldStorage.js";
+import { flushWithRaidLoot, raidLootForSave } from "../../../services/base/recordRaidLoot.js";
 
 /**
  * Controller responsible for saving the user's base data.
@@ -222,7 +223,7 @@ export const baseSave: KoaController = async (ctx) => {
     }
 
     postgres.em.persist(userSave);
-    await postgres.em.flush();
+    await flushWithRaidLoot(postgres.em, raidLootForSave(baseSave, user.userid, saveData.attackid, saveData.lootreport));
 
     // MR3 Takeover Logic:
     // If the attack is over and damage >= 90, trigger takeover or destroy logic.
@@ -251,6 +252,7 @@ export const baseSave: KoaController = async (ctx) => {
   }
 
   baseSave.attackid = saveData.over ? 0 : baseSave.attackid;
+  if (saveData.over) baseSave.active_attack_log = null;
 
   const now = getCurrentDateTime();
 
