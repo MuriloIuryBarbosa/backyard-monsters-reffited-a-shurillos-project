@@ -1,10 +1,10 @@
-import { Entity, Property, PrimaryKey, OneToOne, Index } from "@mikro-orm/decorators/es";
+import { BeforeUpdate, Entity, Property, PrimaryKey, OneToOne, Index } from "@mikro-orm/decorators/es";
 import { FrontendKey } from "../../utils/FrontendKey.js";
 import { getDefaultBaseData } from "../../game-data/getDefaultBaseData.js";
 import { User } from "./user.model.js";
 import { BaseType } from "../../enums/Base.js";
 import { WorldMapCell } from "./worldmapcell.model.js";
-import { BigIntType, type Opt, PrimaryKeyProp, UniqueConstraintViolationException } from "@mikro-orm/core";
+import { BigIntType, LockMode, OptimisticLockError, type EventArgs, type Opt, PrimaryKeyProp } from "@mikro-orm/core";
 import type { AttackDetails } from "../../controllers/base/load/modes/baseModeAttack.js";
 import type { Stats } from "../../services/events/wmi/invasionUtils.js";
 import type { ChampionData } from "../../schemas/ChampionSchema.js";
@@ -176,6 +176,17 @@ export class Save {
   @FrontendKey
   @Property({ type: 'number', check: "credits >= 0" })
   credits!: number;
+
+  @BeforeUpdate()
+  async protectCreditChanges({ em, changeSet }: EventArgs<Save>) {
+    // A moderation credit may land after the game loads a balance but before it writes a purchase.
+    const original = changeSet?.originalEntity?.credits;
+    if (this.type !== BaseType.MAIN || changeSet?.payload.credits === undefined || original === undefined) return;
+    const [current] = await (em as PostgresEM).execute<{ credits: number }[]>(
+      "SELECT credits FROM bym.save WHERE basesaveid = ? FOR UPDATE", [this.basesaveid],
+    );
+    if (current?.credits !== original) throw OptimisticLockError.lockFailed(this);
+  }
 
   @FrontendKey
   @Property({ columnType: "jsonb" })
@@ -515,27 +526,29 @@ export class Save {
   ];
 
   public static createMainSave = async (em: PostgresEM, user: User) => {
-    try {
-      const baseSave = em.create(Save, getDefaultBaseData(user, BaseType.MAIN));
+    const mainSave = await em.transactional(async (tx) => {
+      const owner = await tx.findOneOrFail(User, user.userid, { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true });
+      if (owner.save) return tx.findOneOrFail(Save, owner.save.basesaveid);
 
-      const [result] = await em.execute<[{ baseid: string }]>(NEXT_USER_BASEID);
-      const baseid = result.baseid;
+      // Reconnect older accounts whose main save exists without a link on the user record.
+      let save = await tx.findOne(Save, { userid: owner.userid, type: BaseType.MAIN });
+      if (!save) {
+        save = tx.create(Save, getDefaultBaseData(owner, BaseType.MAIN));
+        const [{ baseid }] = await tx.execute<[{ baseid: string }]>(NEXT_USER_BASEID);
+        save.baseid = baseid;
+        save.homebaseid = parseInt(baseid, 10);
 
-      baseSave.baseid = baseid;
-      baseSave.homebaseid = parseInt(baseid, 10);
-
-      em.persist(baseSave);
-      await em.flush();
-    } catch (err) {
-      if (!(err instanceof UniqueConstraintViolationException)) throw err;
-    }
-
-    const mainSave = await em.findOneOrFail(Save, { userid: user.userid, type: BaseType.MAIN });
-
+        const [award] = await tx.execute<{ starting_balance: number }[]>(`
+          UPDATE bym.shiny_signup_award SET claimed_at = clock_timestamp()
+          WHERE player_id = ? AND claimed_at IS NULL RETURNING starting_balance
+        `, [owner.userid]);
+        if (award) save.credits = award.starting_balance;
+        tx.persist(save);
+      }
+      owner.save = save;
+      return save;
+    });
     user.save = mainSave;
-    em.persist(user);
-    await em.flush();
-
     return mainSave;
   };
 

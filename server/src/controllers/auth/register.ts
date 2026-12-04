@@ -8,6 +8,7 @@ import { logger } from "../../utils/logger.js";
 import { Status } from "../../enums/StatusCodes.js";
 import { UserRegistrationSchema } from "../../schemas/AuthSchemas.js";
 import { fetchAvatarUrl } from "../../services/discord/fetchDiscordAvatar.js";
+import { reserveSignupShiny } from "../../services/launcher/moderationShiny.js";
 import type { GameLanguage } from "../../config/GameLanguages.js";
 import type z from "zod";
 
@@ -48,18 +49,19 @@ export const registerUser = async (registeredUser: z.output<typeof UserRegistrat
 
   const hash = await bcrypt.hash(registeredUser.password!, 10);
 
-  // Create new user record
-  const user = postgres.em.create(User, {
-    username: registeredUser.username,
-    email: registeredUser.email,
-    ...(gameLanguage && { game_language: gameLanguage }),
-    pic_square: fetchAvatarUrl(),
-    legacy_email_sessions_disabled: true,
-    password: hash,
+  const user = await postgres.em.transactional(async (em) => {
+    const account = em.create(User, {
+      username: registeredUser.username,
+      email: registeredUser.email,
+      ...(gameLanguage && { game_language: gameLanguage }),
+      pic_square: fetchAvatarUrl(),
+      legacy_email_sessions_disabled: true,
+      password: hash,
+    });
+    await em.persist(account).flush();
+    await reserveSignupShiny(em, account.userid);
+    return account;
   });
-
-  postgres.em.persist(user);
-  await postgres.em.flush();
   logger.info(
     `User ${user.username} registered successfully | ID: ${user.userid} | Email: ${user.email} | IP Address: ${ip}`
   );

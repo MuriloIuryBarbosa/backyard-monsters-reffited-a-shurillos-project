@@ -14,7 +14,7 @@ Também é possível jogar pelo navegador na [página do servidor](https://vps75
 
 ### Atualizações do launcher
 
-O launcher consulta a versão estável deste repositório quando você o abre e antes de iniciar uma nova sessão em **Jogar no Flash**. Quando encontra uma versão mais recente, baixa o instalador, verifica a versão e o SHA-256 informado pelo GitHub e atualiza o launcher e o cliente do jogo. A versão instalada continua disponível se o GitHub estiver inacessível ou se a atualização falhar.
+O launcher mostra **Buscando atualizações** enquanto consulta a versão estável deste repositório na abertura. Ele também verifica a disponibilidade antes de iniciar uma sessão em **Jogar no Flash**. Quando encontra uma versão mais recente, baixa o instalador, verifica a versão e o SHA-256 informado pelo GitHub e atualiza o launcher e o cliente do jogo. A versão instalada continua disponível se o GitHub estiver inacessível ou se a atualização falhar.
 
 A atualização automática está disponível a partir da versão **1.3.0**. Quem usa uma versão anterior precisa instalar a versão atual pelo link acima uma vez.
 
@@ -29,6 +29,8 @@ A atualização automática está disponível a partir da versão **1.3.0**. Que
 ## Moderação
 
 O launcher exibe **Moderação** para as contas com esse papel. O painel permite consultar contas, quintais e presentes, arquivar ou restaurar contas, ajustar Shiny e configurar a Caçada ao Krallen. Só moderadores com permissão de gestão de papéis podem conceder ou retirar a moderação de outra conta.
+
+Em **Moderação → Distribuir Shiny**, a promoção de cadastro define o saldo inicial, o período e um limite opcional para as primeiras contas. O padrão do formulário é 5.000 Shiny. O servidor reserva o saldo no cadastro elegível e o coloca no primeiro quintal principal do jogador. Para eventos, o envio em massa seleciona quintais principais salvos no intervalo informado. O painel exibe a prévia, pede confirmação e registra quantas contas receberam o crédito.
 
 Em **Caçada ao Krallen**, a moderação pode definir a abertura do evento, os mapas elegíveis, o nível mínimo do Centro da Cidade e as metas de saque. Alterações nas regras entram em vigor na rodada seguinte.
 

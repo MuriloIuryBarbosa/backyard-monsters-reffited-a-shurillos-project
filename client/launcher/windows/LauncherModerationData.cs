@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -13,19 +14,23 @@ internal sealed partial class LauncherForm
     private Button databasePrevious, databaseNext;
     private DatabaseView databaseView;
     private int databasePage = 1;
+    private enum ModerationSection { Players, Overview, Yards, Gifts, Events, Shiny }
+    private readonly Dictionary<ModerationSection, Button> moderationSections = new Dictionary<ModerationSection, Button>();
 
     private void BuildModerationDatabase()
     {
         var sections = Flow(false);
-        sections.Controls.Add(AsyncButton("Gerenciar jogadores", async () =>
+        sections.WrapContents = true;
+        AddModerationSection(sections, ModerationSection.Players, "Jogadores", async () =>
         {
             ShowModerationPlayers();
             await LoadPlayers();
-        }));
-        sections.Controls.Add(AsyncButton("Visão do banco", () => LoadDatabase(DatabaseView.Overview, 1)));
-        sections.Controls.Add(AsyncButton("Quintais", () => LoadDatabase(DatabaseView.Yards, 1)));
-        sections.Controls.Add(AsyncButton("Presentes", () => LoadDatabase(DatabaseView.Gifts, 1)));
-        sections.Controls.Add(AsyncButton("Caçada ao Krallen", LoadModerationEvents));
+        });
+        AddModerationSection(sections, ModerationSection.Shiny, "Distribuir Shiny", LoadModerationShiny);
+        AddModerationSection(sections, ModerationSection.Events, "Caçada ao Krallen", LoadModerationEvents);
+        AddModerationSection(sections, ModerationSection.Overview, "Visão do banco", () => LoadDatabase(DatabaseView.Overview, 1));
+        AddModerationSection(sections, ModerationSection.Yards, "Quintais", () => LoadDatabase(DatabaseView.Yards, 1));
+        AddModerationSection(sections, ModerationSection.Gifts, "Presentes", () => LoadDatabase(DatabaseView.Gifts, 1));
 
         var tools = Flow(false);
         tools.Controls.Add(Caption("Dados da VPS"));
@@ -41,6 +46,8 @@ internal sealed partial class LauncherForm
         content.Controls.Add(databasePanel);
         BuildModerationEvents();
         content.Controls.Add(eventsPanel);
+        BuildModerationShiny();
+        content.Controls.Add(shinyPanel);
         var layout = new TableLayoutPanel { ColumnCount = 1, RowCount = 2, Dock = DockStyle.Fill };
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 54));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -50,12 +57,28 @@ internal sealed partial class LauncherForm
         ShowModerationPlayers();
     }
 
+    private void AddModerationSection(FlowLayoutPanel sections, ModerationSection section, string text, Func<Task> open)
+    {
+        var button = AsyncButton(text, open);
+        moderationSections.Add(section, button);
+        sections.Controls.Add(button);
+    }
+
+    private void ShowModerationSurface(Panel panel, ModerationSection section)
+    {
+        foreach (var item in moderationSections) LauncherTheme.Navigation(item.Value, item.Key == section);
+        modPlayers.Visible = panel == modPlayers;
+        databasePanel.Visible = panel == databasePanel;
+        eventsPanel.Visible = panel == eventsPanel;
+        shinyPanel.Visible = panel == shinyPanel;
+        panel.BringToFront();
+    }
+
     private void ShowModerationPlayers()
     {
         ClearModerationDatabase();
         ClearModerationEvents();
-        modPlayers.Visible = true;
-        modPlayers.BringToFront();
+        ShowModerationSurface(modPlayers, ModerationSection.Players);
     }
 
     private void ClearModerationDatabase()
@@ -128,10 +151,9 @@ internal sealed partial class LauncherForm
         databaseNext.Enabled = more;
         databasePageLabel.Text = "Página " + number;
         databaseRows.ClearSelection();
-        ClearModerationEvents();
-        modPlayers.Visible = false;
-        databasePanel.Visible = true;
-        databasePanel.BringToFront();
+        var section = view == DatabaseView.Yards ? ModerationSection.Yards
+            : view == DatabaseView.Gifts ? ModerationSection.Gifts : ModerationSection.Overview;
+        ShowModerationSurface(databasePanel, section);
         Note(databaseRows.Rows.Count == 0 ? "Nenhum registro nesta página." : "");
     }
 

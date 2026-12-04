@@ -34,6 +34,10 @@ import {
   moderationEvents, updateEventSettingsSchema, updateModerationEventSettings,
 } from "./services/launcher/moderationEvents.js";
 import { launcherPlayerProfile } from "./services/launcher/playerProfile.js";
+import {
+  applyShinyDistribution, moderationShiny, previewShinyDistribution, shinyDistributionSchema,
+  signupPromotionSchema, updateSignupPromotion,
+} from "./services/launcher/moderationShiny.js";
 import { logger } from "./utils/logger.js";
 
 const website = new Router({ prefix: "/account" });
@@ -282,6 +286,23 @@ website.get("/moderation/events", websiteAuth, moderatorOnly, publicReadLimiter,
 website.patch("/moderation/events", sameOrigin, websiteAuth, moderatorOnly, async (ctx) => {
   await updateModerationEventSettings(ctx.authUser.userid, updateEventSettingsSchema.parse(ctx.request.body));
   ctx.status = Status.NO_CONTENT;
+});
+
+website.get("/moderation/shiny", websiteAuth, moderatorOnly, publicReadLimiter, async (ctx) => {
+  ctx.body = await moderationShiny(ctx.authUser.userid);
+});
+
+website.patch("/moderation/shiny/signup", sameOrigin, websiteAuth, moderatorOnly, async (ctx) => {
+  await updateSignupPromotion(ctx.authUser.userid, signupPromotionSchema.parse(ctx.request.body));
+  ctx.status = Status.NO_CONTENT;
+});
+
+website.post("/moderation/shiny/distributions", sameOrigin, websiteAuth, moderatorOnly, async (ctx) => {
+  ctx.body = await previewShinyDistribution(ctx.authUser.userid, shinyDistributionSchema.parse(ctx.request.body));
+});
+
+website.post("/moderation/shiny/distributions/:id/apply", sameOrigin, websiteAuth, moderatorOnly, async (ctx) => {
+  ctx.body = await applyShinyDistribution(ctx.authUser.userid, z.uuid().parse(ctx.params.id));
 });
 
 website.get("/players", websiteAuth, moderatorOnly, async (ctx) => {

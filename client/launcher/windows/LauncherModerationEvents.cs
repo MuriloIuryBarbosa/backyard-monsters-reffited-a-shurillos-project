@@ -38,10 +38,7 @@ internal sealed partial class LauncherForm
         eventStatus.Text = status + "  ·  Fim da rodada " + EventDate(events.roundEnd)
             + (events.pendingRules != null ? "  ·  Novas regras programadas" : "");
         eventRows.ClearSelection();
-        ClearModerationDatabase();
-        modPlayers.Visible = false;
-        eventsPanel.Visible = true;
-        eventsPanel.BringToFront();
+        ShowModerationSurface(eventsPanel, ModerationSection.Events);
         Note(eventRows.Rows.Count == 0 ? "Ainda não há saques registrados nesta rodada." : "");
     }
 

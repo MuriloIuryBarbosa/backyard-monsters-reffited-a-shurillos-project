@@ -7,6 +7,10 @@ internal sealed partial class LauncherForm
     private const int AccountCardWidth = 278;
     private readonly Panel workspace = new Panel { Dock = DockStyle.Fill };
     private readonly Panel home = new Panel { Dock = DockStyle.Fill };
+    private readonly Panel startupUpdate = new Panel { Dock = DockStyle.Fill, Visible = false, BackColor = LauncherTheme.Canvas };
+    private readonly Label startupUpdateTitle = new Label { AutoSize = true, Text = "Buscando atualizações…" };
+    private readonly Label startupUpdateDetail = Caption("Consultando a versão publicada no GitHub.");
+    private readonly ProgressBar startupUpdateProgress = new ProgressBar { Width = 335, Height = 7, Style = ProgressBarStyle.Marquee };
     private readonly Label section = new Label { AutoSize = true };
     private readonly FlowLayoutPanel registrationPanel = Flow(true);
     private readonly TextBox registerName = new TextBox { AccessibleName = "Nome do jogador", MaxLength = 12 };
@@ -168,6 +172,7 @@ internal sealed partial class LauncherForm
         header.Controls.Add(server);
         workspace.Margin = new Padding(24, 0, 24, 0);
         workspace.Controls.AddRange(new Control[] { home, accountTab, friendsTab, rankingTab, newsTab, shopTab, modTab });
+        workspace.Controls.Add(BuildStartupUpdate());
         BuildHome();
         frame.Controls.Add(header, 0, 0);
         frame.Controls.Add(workspace, 0, 1);
@@ -182,6 +187,34 @@ internal sealed partial class LauncherForm
         });
         frame.Controls.Add(footer, 0, 2);
         return frame;
+    }
+
+    private Control BuildStartupUpdate()
+    {
+        var centering = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 1 };
+        centering.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        centering.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        var card = Flow(true);
+        card.Dock = DockStyle.None;
+        card.Anchor = AnchorStyles.None;
+        card.AutoSize = true;
+        card.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        card.BackColor = LauncherTheme.Surface;
+        card.Padding = new Padding(26, 22, 26, 24);
+        card.Controls.Add(new LauncherMark());
+        var brand = Caption("QUINTAL DOS MONSTROS");
+        brand.ForeColor = LauncherTheme.Accent;
+        brand.Font = LauncherTheme.Strong;
+        card.Controls.Add(brand);
+        startupUpdateTitle.ForeColor = LauncherTheme.Paper;
+        startupUpdateTitle.Font = LauncherTheme.Heading;
+        card.Controls.Add(startupUpdateTitle);
+        card.Controls.Add(startupUpdateDetail);
+        startupUpdateProgress.Margin = new Padding(3, 12, 0, 0);
+        card.Controls.Add(startupUpdateProgress);
+        centering.Controls.Add(card, 0, 0);
+        startupUpdate.Controls.Add(centering);
+        return startupUpdate;
     }
 
     private void BuildHome()

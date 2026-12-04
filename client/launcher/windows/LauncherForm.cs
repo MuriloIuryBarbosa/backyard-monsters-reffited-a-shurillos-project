@@ -72,7 +72,7 @@ internal sealed partial class LauncherForm : Form
         BuildShell();
         SetAccount(null);
         Note("");
-        Shown += async delegate { await Perform(async () => { await UpdateLauncher(); }); };
+        Shown += async delegate { await Perform(ShowStartupUpdate); };
     }
 
     private void BuildLogin()
@@ -155,6 +155,7 @@ internal sealed partial class LauncherForm : Form
         {
             ClearModerationDatabase();
             ClearModerationEvents();
+            ClearModerationShiny();
         }
         ShowView(home, homeNav);
         if (user == null)
@@ -531,13 +532,27 @@ internal sealed partial class LauncherForm : Form
         }
     }
 
+    private async Task ShowStartupUpdate()
+    {
+        startupUpdate.Visible = true;
+        startupUpdate.BringToFront();
+        try { await UpdateLauncher(); }
+        finally { if (!IsDisposed) startupUpdate.Visible = false; }
+    }
+
     private async Task<bool> UpdateLauncher()
     {
         bool found = false;
         bool installed = await LauncherUpdater.CheckAndInstall(version =>
         {
             found = true;
-            if (!IsDisposed) Note("Instalando o launcher " + version + "…");
+            if (IsDisposed) return;
+            if (startupUpdate.Visible)
+            {
+                startupUpdateTitle.Text = "Atualizando o launcher…";
+                startupUpdateDetail.Text = "Baixando e instalando a versão " + version + ".";
+            }
+            Note("Atualizando o launcher " + version + "…");
         }, closing.Token);
         if (!IsDisposed)
         {
