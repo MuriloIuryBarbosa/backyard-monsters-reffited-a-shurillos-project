@@ -2300,12 +2300,8 @@ package {
                     if (this._type != 14 && this._countdownUpgrade.Get() > 60 * 60 * 2 && TUTORIAL._stage > 200) {
                         if (!GLOBAL._promptedInvite && BASE._credits.Get() < 40 && GLOBAL._canInvite && GLOBAL._friendCount == 0) {
                             GetFriends = function():void {
-                                if (BYMDevConfig.instance.USE_CLIENT_WITH_CALLBACK) {
-                                    GLOBAL.CallJSWithClient("cc.showFeedDialog", "callbackgift", ["invite"]);
-                                }
-                                else {
-                                    GLOBAL.CallJS("cc.showFeedDialog", ["invite", "callbackgift"]);
-                                }
+                                POPUPS.Next();
+                                POPUPS.DisplayInviteSelect();
                             };
                             GLOBAL._promptedInvite = true;
                             popupMC = new popup_helpme();

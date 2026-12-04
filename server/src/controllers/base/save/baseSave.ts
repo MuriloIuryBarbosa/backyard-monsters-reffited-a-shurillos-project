@@ -16,6 +16,7 @@ import { permissionErr, saveFailureErr } from "../../../errors/errors.js";
 import { attackLootHandler } from "./handlers/attackLootHandler.js";
 import { krallenHandler } from "./handlers/krallenHandler.js";
 import { addKrallenLoot } from "../../../services/events/krallen/krallenLoot.js";
+import { getEventSettings } from "../../../services/events/eventSettings.js";
 import { defenderLootHandler } from "./handlers/defenderLootHandler.js";
 import { monsterUpdateHandler } from "./handlers/monsterUpdateHandler.js";
 import { validateSave } from "../../../scripts/anticheat/anticheat.js";
@@ -205,7 +206,9 @@ export const baseSave: KoaController = async (ctx) => {
       attackLootHandler(saveData.attackloot, userSave);
     }
 
-    addKrallenLoot(userSave, saveData);
+    if (saveData.lootreport && saveData.attackid && !saveData.lootreport.isInferno) {
+      addKrallenLoot(userSave, saveData, await getEventSettings());
+    }
 
     if (saveData.resources) {
       const lootTarget = outpostOwnerSave ?? baseSave;

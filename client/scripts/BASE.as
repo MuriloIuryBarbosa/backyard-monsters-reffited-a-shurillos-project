@@ -5120,7 +5120,6 @@ package {
                         // while only incrementing _buildingCount by 1 after Setup() is called.
                         // 
                         // later on, building data assignment logic should be standardized/rewritten so IDs are not set manually like this.
-                        // See Pull Request: https://github.com/bym-refitted/backyard-monsters-refitted/pull/189
                         // "id": BASE._buildingCount++
                         "id": (BASE._buildingCount + 1)
                     };

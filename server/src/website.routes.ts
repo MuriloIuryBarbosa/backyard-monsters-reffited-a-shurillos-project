@@ -1,8 +1,10 @@
 import Router from "@koa/router";
-import { LockMode, type FilterQuery } from "@mikro-orm/core";
+import { LockMode, UniqueConstraintViolationException, type FilterQuery } from "@mikro-orm/core";
+import bcrypt from "bcrypt";
 import type { Context, Next } from "koa";
 import z from "zod";
 import { clients } from "./chat/chatState.js";
+import { chatTokenKey } from "./chat/chatChannels.js";
 import { gameLoginResponse, issueSessionToken, login } from "./controllers/auth/login.js";
 import { logout } from "./controllers/auth/logout.js";
 import { registerUser } from "./controllers/auth/register.js";
@@ -21,12 +23,17 @@ import { SessionType } from "./enums/SessionType.js";
 import { Status } from "./enums/StatusCodes.js";
 import { authenticateSession, verifyAccountStatus } from "./middleware/auth.js";
 import { ClientSafeError } from "./middleware/clientSafeError.js";
-import { friendRequestLimiter, giftLimiter, loginLimiter, publicReadLimiter, registerLimiter, searchPlayersLimiter } from "./middleware/rateLimiters.js";
-import { UserLoginSchema, UserRegistrationSchema } from "./schemas/AuthSchemas.js";
+import { changeCredentialsLimiter, friendInboxLimiter, friendRequestLimiter, giftLimiter, loginLimiter, publicReadLimiter, registerLimiter, searchPlayersLimiter } from "./middleware/rateLimiters.js";
+import { ChangeCredentialsSchema, UserLoginSchema, UserRegistrationSchema } from "./schemas/AuthSchemas.js";
 import { SearchPlayersSchema } from "./schemas/FriendSchemas.js";
-import { postgres } from "./server.js";
-import { searchPlayers } from "./services/friends/friendList.js";
+import { postgres, redis } from "./server.js";
+import { getFriendList, searchPlayers } from "./services/friends/friendList.js";
 import { launcherOverview, launcherRanking } from "./services/launcher/community.js";
+import { moderationDatabaseOverview, moderationGifts, moderationYards } from "./services/launcher/moderationData.js";
+import {
+  moderationEvents, updateEventSettingsSchema, updateModerationEventSettings,
+} from "./services/launcher/moderationEvents.js";
+import { launcherPlayerProfile } from "./services/launcher/playerProfile.js";
 import { logger } from "./utils/logger.js";
 
 const website = new Router({ prefix: "/account" });
@@ -79,6 +86,7 @@ const canManageRoles = (user: User) =>
 const identity = (user: User) => ({
   id: user.userid,
   username: user.username,
+  email: user.email,
   role: user.server_role,
   canManageRoles: canManageRoles(user),
   language: user.game_language,
@@ -170,6 +178,40 @@ website.patch("/preferences", sameOrigin, websiteAuth, async (ctx) => {
   ctx.body = { user: identity(ctx.authUser) };
 });
 
+website.patch("/credentials", sameOrigin, websiteAuth, changeCredentialsLimiter, async (ctx) => {
+  const input = ChangeCredentialsSchema.parse(ctx.request.body);
+  const { userid, website_session_version: sessionVersion } = ctx.authUser;
+  try {
+    await postgres.em.transactional(async (em) => {
+      const user = await em.findOne(User, { userid }, { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true });
+      if (!user || user.banned || user.archived_at || user.website_session_version !== sessionVersion)
+        fail(Status.UNAUTHORIZED, "Entre novamente antes de alterar a conta.");
+      if (!(await bcrypt.compare(input.currentPassword, user.password)))
+        fail(Status.FORBIDDEN, "A senha atual está incorreta.");
+
+      if (input.change === "email") {
+        if (input.email === user.email) fail(Status.BAD_REQUEST, "Informe um e-mail diferente do atual.");
+        user.email = input.email;
+      } else {
+        if (input.password === input.currentPassword) fail(Status.BAD_REQUEST, "Escolha uma senha diferente da atual.");
+        user.password = await bcrypt.hash(input.password, 10);
+      }
+      user.resetToken = "";
+      user.legacy_email_sessions_disabled = true;
+      user.website_session_version++;
+      await em.flush();
+    });
+  } catch (error) {
+    if (input.change === "email" && error instanceof UniqueConstraintViolationException)
+      fail(Status.CONFLICT, "Esse e-mail já está em uso.");
+    throw error;
+  }
+  clients.get(userid)?.ws.close();
+  await redis.del(chatTokenKey(userid)).catch(() => logger.warn("Could not clear the chat session for user {userid}", { userid }));
+  ctx.cookies.set(SESSION_COOKIE, null, cookieOptions(ctx));
+  ctx.status = Status.NO_CONTENT;
+});
+
 website.post("/game", sameOrigin, websiteAuth, async (ctx) => {
   const user = ctx.authUser;
   if (process.env.ENV === Env.PROD && requireDiscord && !user.discord_verified) {
@@ -189,6 +231,10 @@ website.post("/logout", sameOrigin, websiteAuth, async (ctx) => {
 });
 
 website.get("/friends", websiteAuth, getFriends);
+website.get("/friends/incoming", websiteAuth, friendInboxLimiter, async (ctx) => {
+  const { incoming } = await getFriendList(ctx.authUser, true);
+  ctx.body = { incoming };
+});
 website.get("/friends/search", websiteAuth, searchPlayersLimiter, async (ctx) => {
   const input = SearchPlayersSchema.safeParse(ctx.query);
   if (!input.success) fail(Status.BAD_REQUEST, "Digite de 2 a 30 caracteres do nome do jogador.");
@@ -206,10 +252,36 @@ website.get("/overview", websiteAuth, publicReadLimiter, async (ctx) => {
 website.get("/ranking", websiteAuth, publicReadLimiter, async (ctx) => {
   ctx.body = await launcherRanking(rankingPage.parse(ctx.query.page));
 });
+website.get("/profiles/:id", websiteAuth, publicReadLimiter, async (ctx) => {
+  const profile = await launcherPlayerProfile(ctx.authUser, playerId.parse(ctx.params.id));
+  if (!profile) fail(Status.NOT_FOUND, "Perfil indisponível.");
+  ctx.body = profile;
+});
 website.get("/news", websiteAuth, publicReadLimiter, async (ctx) => {
   const news = launcherNews.parse(await launcherNewsFile.json());
   news.articles.sort((a, b) => b.publishedOn.localeCompare(a.publishedOn));
   ctx.body = news;
+});
+
+website.get("/moderation/database", websiteAuth, moderatorOnly, publicReadLimiter, async (ctx) => {
+  ctx.body = await moderationDatabaseOverview();
+});
+
+website.get("/moderation/database/yards", websiteAuth, moderatorOnly, publicReadLimiter, async (ctx) => {
+  ctx.body = await moderationYards(rankingPage.parse(ctx.query.page));
+});
+
+website.get("/moderation/database/gifts", websiteAuth, moderatorOnly, publicReadLimiter, async (ctx) => {
+  ctx.body = await moderationGifts(rankingPage.parse(ctx.query.page));
+});
+
+website.get("/moderation/events", websiteAuth, moderatorOnly, publicReadLimiter, async (ctx) => {
+  ctx.body = await moderationEvents();
+});
+
+website.patch("/moderation/events", sameOrigin, websiteAuth, moderatorOnly, async (ctx) => {
+  await updateModerationEventSettings(ctx.authUser.userid, updateEventSettingsSchema.parse(ctx.request.body));
+  ctx.status = Status.NO_CONTENT;
 });
 
 website.get("/players", websiteAuth, moderatorOnly, async (ctx) => {

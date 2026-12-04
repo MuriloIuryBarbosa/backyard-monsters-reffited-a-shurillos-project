@@ -17,7 +17,7 @@ import { mapSaveData } from "../../../services/base/mapSaveData.js";
 import { getAllianceData } from "../../../services/alliance/allianceData.js";
 import { runningPowerups } from "../../../services/alliance/powerups.js";
 import { visibleCredits } from "../../../services/user/shinyLock.js";
-import { isInKrallenMapRoom } from "../../../services/events/krallen/krallenRound.js";
+import { getEventSettings } from "../../../services/events/eventSettings.js";
 import { isEventBase, loadEventBase } from "../../../services/events/replayable/eventBases.js";
 
 const UpdateSavedSchema = z.object({
@@ -38,6 +38,7 @@ const UpdateSavedSchema = z.object({
 export const updateSaved: KoaController = async (ctx) => {
   const user: User = ctx.authUser;
   await postgres.em.populate(user, ["save"]);
+  const eventSettings = await getEventSettings();
 
   const userSave = user.save!;
   const worldid = user.save?.worldid;
@@ -47,7 +48,7 @@ export const updateSaved: KoaController = async (ctx) => {
 
   switch (type) {
     case BaseMode.BUILD:
-      baseSave = await baseModeBuild(user, baseid);
+      baseSave = await baseModeBuild(user, baseid, eventSettings.schedule);
       redis.setex(`last-seen:main:${user.userid}`, 120, getCurrentDateTime().toString());
       break;
 
@@ -77,13 +78,12 @@ export const updateSaved: KoaController = async (ctx) => {
   filteredSave.savetime = savetime;
   filteredSave.id = savetime;
 
-  const flags = getFlags();
+  const flags = getFlags(eventSettings, user, savetime);
   flags.discordOldEnough = Number(ctx.meetsDiscordAgeCheck);
 
   const townHall = extractTownHall(userSave.buildingdata || {});
   flags.maproom2 = userSave.mr2upgraded || (townHall && townHall.l >= 6) ? 1 : 0;
   flags.mr2upgraded = userSave.mr2upgraded ? 1 : 0;
-  flags.krallen = isInKrallenMapRoom(userSave) ? 1 : 0;
 
   const credits = visibleCredits(user, userSave.credits);
 

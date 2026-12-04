@@ -12,7 +12,7 @@ import {
   tokenAuthFailureErr,
 } from "../../errors/errors.js";
 import { logger } from "../../utils/logger.js";
-import { sessionTokenKey, type JwtClaims, verifyJwtToken } from "../../middleware/auth.js";
+import { sessionMatchesAccount, sessionTokenKey, type JwtClaims, verifyJwtToken } from "../../middleware/auth.js";
 import { Status } from "../../enums/StatusCodes.js";
 import { UserLoginSchema } from "../../schemas/AuthSchemas.js";
 import { Env } from "../../enums/Env.js";
@@ -49,8 +49,7 @@ const authenticateWithToken = async (token: string) => {
 
   const userRecord = await postgres.em.findOne(User, { email: user.email });
   if (!userRecord) throw emailPasswordErr();
-  if (user.sessionType === SessionType.WEBSITE &&
-      (user.websiteSessionVersion ?? 0) !== userRecord.website_session_version) throw tokenAuthFailureErr();
+  if (!sessionMatchesAccount(user, userRecord)) throw tokenAuthFailureErr();
 
   const sessionId = user.sessionId;
 
@@ -94,10 +93,11 @@ export const issueSessionToken = async (
     {
       user: {
         email: user.email,
+        userid: user.userid,
         discordId: process.env.ENV === Env.PROD ? user.discord_id : undefined,
         sessionType,
         sessionId,
-        ...((sessionType === SessionType.WEBSITE || websiteSessionId) && { websiteSessionVersion: user.website_session_version }),
+        websiteSessionVersion: user.website_session_version,
         ...(websiteSessionId && { websiteSessionId }),
       },
     } satisfies JwtClaims,

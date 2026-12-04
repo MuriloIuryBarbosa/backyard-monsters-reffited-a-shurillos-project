@@ -1,15 +1,13 @@
 import {
-  KRALLEN_AWARD_THRESHOLD,
-  KRALLEN_KEPT_UPGRADE_THRESHOLD,
-  KRALLEN_MAP_ROOMS,
-  KRALLEN_MIN_TOWN_HALL,
   KRALLEN_ROUND_DAYS,
   KRALLEN_ROUND_END_WEEKDAY,
   KRALLEN_TIME_ZONE,
-  KRALLEN_UPGRADE_THRESHOLD,
   KRALLEN_WINS_TO_KEEP,
+  krallenRulesAt,
+  type KrallenRules,
+  type ScheduledKrallenRules,
 } from "../../../config/KrallenConfig.js";
-import { Save } from "../../../database/models/save.model.js";
+import type { Save } from "../../../database/models/save.model.js";
 import {
   KrallenStoredSchema,
   type KrallenData,
@@ -18,6 +16,7 @@ import {
 import { dateToEpoch, epochToDate } from "../../../utils/epochDate.js";
 import { extractTownHall } from "../../../utils/extractTownHall.js";
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
+import type { EventSettings } from "../eventSettings.js";
 
 type KrallenStreak = Pick<KrallenStoredData, "wins">;
 
@@ -55,7 +54,10 @@ export const getRoundEnd = (now: number = getCurrentDateTime()) => {
  * @param {Save} save - The player's main yard
  * @returns {boolean} Whether the player's Map Room takes part
  */
-export const isInKrallenMapRoom = (save: Save) => KRALLEN_MAP_ROOMS.includes(save.mapversion);
+export const isInKrallenMapRoom = (save: Save, rules: KrallenRules) => rules.mapRooms.includes(save.mapversion);
+
+export const isKrallenOpen = (settings: EventSettings, now: number) =>
+  settings.krallenEnabled && now >= settings.krallenStartAt;
 
 /**
  * Checks whether a player's main yard can take part in Hunt for Krallen.
@@ -63,14 +65,14 @@ export const isInKrallenMapRoom = (save: Save) => KRALLEN_MAP_ROOMS.includes(sav
  * @param {Save} save - The player's main yard
  * @returns {boolean} Whether the player qualifies
  */
-export const isKrallenEligible = (save: Save) => {
-  if (!isInKrallenMapRoom(save)) return false;
+export const isKrallenEligible = (save: Save, rules: KrallenRules) => {
+  if (!isInKrallenMapRoom(save, rules)) return false;
 
   const townHall = extractTownHall(save.buildingdata ?? {});
 
   if (!townHall) return false;
 
-  return townHall.l >= KRALLEN_MIN_TOWN_HALL;
+  return townHall.l >= rules.minTownHall;
 };
 
 /**
@@ -86,14 +88,14 @@ export const isKrallenEligible = (save: Save) => {
  * @param {number} loot - The loot gathered in the round
  * @returns {{ tier: number; wins: number }} The tier and wins after the round
  */
-const settleRound = (round: KrallenStreak, loot: number) => {
+const settleRound = (round: KrallenStreak, loot: number, rules: KrallenRules) => {
   const { wins } = round;
 
   const ownsForGood = wins >= KRALLEN_WINS_TO_KEEP;
-  const hasWon = loot >= KRALLEN_AWARD_THRESHOLD;
+  const hasWon = loot >= rules.award;
 
   if (hasWon) {
-    const upgradeTarget = ownsForGood ? KRALLEN_KEPT_UPGRADE_THRESHOLD : KRALLEN_UPGRADE_THRESHOLD;
+    const upgradeTarget = ownsForGood ? rules.upgrade - rules.award : rules.upgrade;
     const isUpgraded = loot >= upgradeTarget;
 
     const wonRound = { wins: wins + 1, tier: isUpgraded ? TIER_UPGRADED : TIER_KRALLEN };
@@ -121,7 +123,7 @@ const settleRound = (round: KrallenStreak, loot: number) => {
  * @param {number} now - The current time, in seconds
  * @returns {KrallenStoredData} The data for the current round
  */
-export const getCurrentRound = (save: Save, now: number = getCurrentDateTime()): KrallenStoredData => {
+export const getCurrentRound = (save: Pick<Save, "krallen">, schedule: ScheduledKrallenRules[], now = getCurrentDateTime()): KrallenStoredData => {
   const savedRound = KrallenStoredSchema.parse(save.krallen ?? {});
   const roundEnd = getRoundEnd(now);
 
@@ -133,12 +135,13 @@ export const getCurrentRound = (save: Save, now: number = getCurrentDateTime()):
   const hasSavedRound = savedRound.roundEnd > 0;
   if (!hasSavedRound) return newRound;
 
-  const settledRound = settleRound(savedRound, savedRound.loot);
+  const endedRules = krallenRulesAt(schedule, savedRound.roundEnd - 1);
+  const settledRound = settleRound(savedRound, savedRound.loot, endedRules);
 
   const nextRoundEnd = savedRound.roundEnd + KRALLEN_ROUND_DAYS * SECONDS_PER_DAY;
   const hasMissedRounds = nextRoundEnd < roundEnd;
 
-  const settled = hasMissedRounds ? settleRound(settledRound, 0) : settledRound;
+  const settled = hasMissedRounds ? settleRound(settledRound, 0, endedRules) : settledRound;
 
   return { ...newRound, ...settled, endedRoundLoot: savedRound.loot, endedRoundTier: savedRound.tier };
 };
@@ -151,10 +154,10 @@ export const getCurrentRound = (save: Save, now: number = getCurrentDateTime()):
  * @param {number} now - The current time, in seconds
  * @returns {KrallenData | null} The progress, or null when the player doesn't qualify
  */
-export const getKrallenData = (save: Save, now: number = getCurrentDateTime()): KrallenData | null => {
-  if (!isKrallenEligible(save)) return null;
+export const getKrallenData = (save: Save, settings: EventSettings, now = getCurrentDateTime()): KrallenData | null => {
+  if (!isKrallenOpen(settings, now) || !isKrallenEligible(save, krallenRulesAt(settings.schedule, now))) return null;
 
-  const { tier, wins, loot, lastShownTier, roundEnd } = getCurrentRound(save, now);
+  const { tier, wins, loot, lastShownTier, roundEnd } = getCurrentRound(save, settings.schedule, now);
   const countdown = roundEnd - now;
 
   return { tier, wins, loot, countdown, lastShownTier };

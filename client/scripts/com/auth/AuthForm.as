@@ -276,7 +276,7 @@ package com.auth {
                 descFormat.color = LIGHT_GRAY;
                 descFormat.align = TextFormatAlign.CENTER;
                 loadingDesc.defaultTextFormat = descFormat;
-                loadingDesc.htmlText = "<font color='#ffffff'>Taking a while? Check our </font><font color='#00CDB8'><u>#server-status</u></font><font color='#ffffff'> on Discord.</font>";
+                loadingDesc.text = KEYS.Get("auth_wait");
                 loadingDesc.width = contentWidth;
                 loadingDesc.height = 28;
                 loadingDesc.x = 0;
@@ -285,8 +285,6 @@ package com.auth {
                 loadingDesc.embedFonts = true;
                 loadingDesc.antiAliasType = AntiAliasType.ADVANCED;
                 loadingDesc.autoSize = TextFieldAutoSize.NONE;
-                mousePointerCursor(loadingDesc);
-                loadingDesc.addEventListener(MouseEvent.CLICK, DiscordLink);
                 loadingContainer.addChild(loadingDesc);
             }
 
@@ -337,9 +335,6 @@ package com.auth {
             loadingContainer.y = 200;
         }
 
-        public static function DiscordLink(param1:Event = null):void {
-            GLOBAL.gotoURL("https://discord.gg/bymrefitted");
-        }
 
         private function HeaderTitle():void {
             var navWidth:Number = 800;

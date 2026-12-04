@@ -1,8 +1,8 @@
 import { User } from "../../database/models/user.model.js";
 import { postgres } from "../../server.js";
 import { logger } from "../../utils/logger.js";
+import { publicServerUrl } from "../../config/publicServerUrl.js";
 
-export const BYMR_CDN = "https://cdn.bymrefitted.com";
 export const DISCORD_CDN = "https://cdn.discordapp.com";
 
 const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -61,5 +61,5 @@ export const fetchAvatarUrl = (discordId?: string | null, avatarHash?: string | 
   if (discordId && avatarHash)
     return `${DISCORD_CDN}/avatars/${discordId}/${avatarHash}.png?size=64`;
   
-  return `${BYMR_CDN}/assets/bym-refitted-assets/placeholder.jpg`;
+  return new URL("/assets/bym-refitted-assets/placeholder.jpg", publicServerUrl()).href;
 };

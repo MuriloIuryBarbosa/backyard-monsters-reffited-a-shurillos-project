@@ -5,28 +5,45 @@ using System.IO.Compression;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Threading;
 using System.Windows.Forms;
 
 internal static class Setup
 {
     private const string Launcher = "Quintal dos Monstros.exe";
     private const string Shortcut = "Quintal dos Monstros.lnk";
-    private static readonly string[] Files = { Launcher, "QuintalDosMonstros.swf", "FlashPlayer.exe", "LICENSE.txt" };
+    private static readonly string[] Files = { Launcher, "QuintalDosMonstros.swf", "FlashPlayer.exe", "LICENSE.txt", "NOTICE.txt" };
 
     [STAThread]
-    private static int Main()
+    private static int Main(string[] args)
     {
+        bool automatic = args.Length == 1 && args[0] == "--update";
+        if (args.Length > 0 && !automatic) return 1;
         Application.EnableVisualStyles();
-        if (MessageBox.Show("Instalar o Quintal dos Monstros para este usuário?",
+        if (!automatic && MessageBox.Show("Instalar o Quintal dos Monstros para este usuário?",
             "Instalação do Quintal dos Monstros", MessageBoxButtons.OKCancel,
             MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.OK) return 0;
 
         try
         {
-            string directory = Install(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
-            string target = Path.Combine(directory, Launcher);
-            CreateShortcut(Environment.GetFolderPath(Environment.SpecialFolder.Programs), target, directory);
-            CreateShortcut(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), target, directory);
+            string directory;
+            string target;
+            using (var installation = new Mutex(false, @"Local\QuintalDosMonstros.Install"))
+            {
+                try
+                {
+                    if (!installation.WaitOne(TimeSpan.FromSeconds(30))) return 1;
+                }
+                catch (AbandonedMutexException) { }
+                try
+                {
+                    directory = Install(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+                    target = Path.Combine(directory, Launcher);
+                    CreateShortcut(Environment.GetFolderPath(Environment.SpecialFolder.Programs), target, directory);
+                    CreateShortcut(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), target, directory);
+                }
+                finally { installation.ReleaseMutex(); }
+            }
             using (Process.Start(new ProcessStartInfo(target)
             {
                 WorkingDirectory = directory, UseShellExecute = false, CreateNoWindow = true
@@ -35,8 +52,9 @@ internal static class Setup
         }
         catch (Exception error)
         {
-            MessageBox.Show("Não foi possível concluir a instalação." + Environment.NewLine + error.Message,
-                "Quintal dos Monstros", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            if (!automatic)
+                MessageBox.Show("Não foi possível concluir a instalação." + Environment.NewLine + error.Message,
+                    "Quintal dos Monstros", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
     }

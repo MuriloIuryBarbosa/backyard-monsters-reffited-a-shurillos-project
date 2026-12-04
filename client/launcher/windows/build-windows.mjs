@@ -1,6 +1,7 @@
 import { copyFile, mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { prepareQuestCatalog } from "./quest-catalog.mjs";
 
 const [flexPath, javaPath, playerGlobalPath] = process.argv.slice(2);
 if (process.platform !== "win32" || !flexPath || !javaPath || !playerGlobalPath) {
@@ -63,22 +64,32 @@ await run([
   "client/scripts/GAME.as",
 ], { ...process.env, PLAYERGLOBAL_HOME: resolve(playerGlobalPath) });
 
+const missionAssets = join(work, "mission-assets");
+await prepareQuestCatalog(root, missionAssets);
+const missionArchive = join(work, "mission-assets.zip");
+await run(["tar.exe", "-a", "-cf", missionArchive, "-C", missionAssets, "catalog.json", "images"]);
+
 const csc = join(process.env.WINDIR ?? "C:\\Windows", "Microsoft.NET", "Framework64", "v4.0.30319", "csc.exe");
 const windowsFlags = [csc, "/nologo", "/target:winexe", "/platform:anycpu", "/optimize+", "/codepage:65001",
   "/reference:System.Windows.Forms.dll", "/win32icon:" + join(source, "launcher.ico")];
 const launcher = "Quintal dos Monstros.exe";
 await run([
   ...windowsFlags, "/reference:System.Drawing.dll", "/reference:System.Net.Http.dll", "/reference:System.Web.Extensions.dll",
+  "/reference:System.IO.Compression.dll",
   "/resource:" + join(source, "fortaleza.png") + ",fortaleza.png",
+  "/resource:" + missionArchive + ",mission-assets.zip",
   "/out:" + join(work, launcher), buildInfo,
-  ...["AbrirJogo.cs", "AccountApi.cs", "FlashHandoff.cs", "LauncherForm.cs", "LauncherShell.cs", "LauncherTheme.cs", "LauncherCommunity.cs"]
+  ...["AbrirJogo.cs", "AccountApi.cs", "FlashHandoff.cs", "FlashChatRelay.cs", "LauncherForm.cs", "LauncherShell.cs", "LauncherTheme.cs",
+      "LauncherCommunity.cs", "LauncherAccount.cs", "LauncherModerationData.cs", "LauncherFriendNotifications.cs",
+      "LauncherProfiles.cs", "LauncherModerationEvents.cs", "LauncherUpdater.cs"]
     .map(file => join(source, file)),
 ]);
 
 await copyFile(join(root, "client", "archived", "flashplayers", "flashplayer.exe"), join(work, "FlashPlayer.exe"));
 await copyFile(join(root, "LICENSE"), join(work, "LICENSE.txt"));
+await copyFile(join(root, "NOTICE.txt"), join(work, "NOTICE.txt"));
 const payload = join(work, "payload.zip");
-await run(["tar.exe", "-a", "-cf", payload, "-C", work, launcher, movie, "FlashPlayer.exe", "LICENSE.txt"]);
+await run(["tar.exe", "-a", "-cf", payload, "-C", work, launcher, movie, "FlashPlayer.exe", "LICENSE.txt", "NOTICE.txt"]);
 
 const installer = join(output, `Quintal-dos-Monstros-Setup-v${version}.exe`);
 await run([

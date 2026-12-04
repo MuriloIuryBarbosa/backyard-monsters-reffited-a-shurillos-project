@@ -1,0 +1,7 @@
+Quintal dos Monstros
+
+Aviso de direitos autorais preservado do código de origem:
+
+Backyard Monsters preservation project.
+Copyright (C) 2025 | The Backyard Monsters Refitted team
+See the GNU General Public License <https://www.gnu.org/licenses/>.

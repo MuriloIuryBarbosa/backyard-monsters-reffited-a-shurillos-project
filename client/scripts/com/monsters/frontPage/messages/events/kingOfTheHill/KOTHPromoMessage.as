@@ -2,8 +2,7 @@ package com.monsters.frontPage.messages.events.kingOfTheHill {
     import com.monsters.frontPage.messages.KeywordMessage;
     import com.monsters.frontPage.messages.Message;
     import com.monsters.maproom_manager.MapRoomManager;
-    import flash.net.URLRequest;
-    import flash.net.navigateToURL;
+
 
     public class KOTHPromoMessage extends Message {
 
@@ -33,7 +32,7 @@ package com.monsters.frontPage.messages.events.kingOfTheHill {
         }
 
         private function rsvp():void {
-            navigateToURL(new URLRequest(this._EVENT_PAGE_URL));
+            GLOBAL.gotoURL(this._EVENT_PAGE_URL);
         }
 
         protected function upgradeMapRoom():void {

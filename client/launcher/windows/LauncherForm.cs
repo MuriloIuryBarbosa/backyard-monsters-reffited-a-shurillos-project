@@ -5,6 +5,7 @@ using System.Drawing;
 using System.IO;
 using System.Net;
 using System.Net.Http;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -19,9 +20,11 @@ internal sealed partial class LauncherForm : Form
     private readonly ComboBox language = Choices(Languages);
     private readonly Panel friendsTab = new Panel { Dock = DockStyle.Fill };
     private readonly Panel modTab = new Panel { Dock = DockStyle.Fill };
+    private readonly Panel modPlayers = new Panel { Dock = DockStyle.Fill };
     private readonly FlowLayoutPanel loginPanel = Flow(true);
     private readonly FlowLayoutPanel signedInPanel = Flow(true);
     private readonly Label identity = Caption("");
+    private enum FriendView { Friends, Incoming, Outgoing, Search }
     private readonly ComboBox friendGroup = Choices("Amigos", "Recebidos", "Enviados", "Busca");
     private readonly TextBox friendSearch = new TextBox { Width = 205, MaxLength = 30 };
     private readonly DataGridView friendRows = LauncherTheme.PlayerList("Jogador", "Nível", "Presença", "Vínculo", "Presente");
@@ -30,6 +33,7 @@ internal sealed partial class LauncherForm : Form
     private readonly DataGridView playerRows = LauncherTheme.PlayerList("Jogador", "Conta", "Shiny");
     private readonly Label pageLabel = Caption("");
     private readonly Dictionary<string, Guid> pendingShiny = new Dictionary<string, Guid>();
+    private readonly CancellationTokenSource closing = new CancellationTokenSource();
     private AccountApi api = new AccountApi();
     private Button signInButton;
     private Button roleChangeButton;
@@ -37,6 +41,7 @@ internal sealed partial class LauncherForm : Form
     private Process flash;
     private FlashHandoff activeHandoff;
     private bool busy;
+    private FriendView? queuedFriendsView;
     private string searchedFriend = "";
     private string searchedPlayer = "";
     private int page = 1;
@@ -58,12 +63,15 @@ internal sealed partial class LauncherForm : Form
         BuildLogin();
         BuildRegistration();
         BuildAccount();
+        BuildAccountSettings();
+        BuildShinyShop();
         BuildFriends();
         BuildModeration();
         BuildCommunity();
         BuildShell();
         SetAccount(null);
         Note("");
+        Shown += async delegate { await Perform(async () => { await UpdateLauncher(); }); };
     }
 
     private void BuildLogin()
@@ -115,18 +123,9 @@ internal sealed partial class LauncherForm : Form
         identity.ForeColor = LauncherTheme.Accent;
         identity.MaximumSize = new Size(258, 0);
         signedInPanel.Controls.Add(identity);
-        signedInPanel.Controls.Add(Caption("Idioma do jogo"));
-        language.Width = 258;
-        language.AccessibleName = "Idioma do jogo";
-        signedInPanel.Controls.Add(language);
-        var save = AsyncButton("Salvar idioma", async delegate
-        {
-            var result = await api.Send<AuthResponse>("PATCH", "preferences", new { language = (string)language.SelectedItem });
-            account = result.user;
-            Note("Preferência de idioma salva na conta.");
-        });
-        CardButton(save, new Padding(0, 14, 0, 8));
-        signedInPanel.Controls.Add(save);
+        var manage = Button("Gerenciar conta", OpenAccountSettings);
+        CardButton(manage, new Padding(0, 14, 0, 8));
+        signedInPanel.Controls.Add(manage);
     }
 
     private async Task SignOut()
@@ -148,6 +147,13 @@ internal sealed partial class LauncherForm : Form
         playButton.Visible = user != null;
         SetNavigationVisibility(user != null);
         roleChangeButton.Visible = CanManageRoles;
+        RefreshAccountSettings();
+        SetFriendNotifications(user != null);
+        if (!Moderator)
+        {
+            ClearModerationDatabase();
+            ClearModerationEvents();
+        }
         ShowView(home, homeNav);
         if (user == null)
         {
@@ -160,16 +166,14 @@ internal sealed partial class LauncherForm : Form
             modSearch.Clear();
             searchedFriend = "";
             searchedPlayer = "";
-            friendGroup.SelectedIndex = 0;
+            friendGroup.SelectedIndex = (int)FriendView.Friends;
+            queuedFriendsView = null;
             playerState.SelectedIndex = 0;
             page = 1;
             pages = 1;
             return;
         }
-        bool moderator = user.role == "moderator";
-        identity.Text = user.username + (moderator ? "  ·  Moderação" : "  ·  Jogador");
-        language.SelectedItem = user.language;
-        if (language.SelectedIndex < 0) language.SelectedIndex = 0;
+        identity.Text = user.username + (Moderator ? "  ·  Moderação" : "  ·  Jogador");
     }
 
     private void BuildFriends()
@@ -184,13 +188,14 @@ internal sealed partial class LauncherForm : Form
             string term = friendSearch.Text.Trim();
             if (term.Length < 2) { Note("Digite pelo menos dois caracteres.", true); return; }
             searchedFriend = term;
-            friendGroup.SelectedIndex = 3;
+            friendGroup.SelectedIndex = (int)FriendView.Search;
             await LoadFriends();
         }));
         toolbar.Controls.Add(AsyncButton("Atualizar", LoadFriends));
         friendGroup.SelectedIndexChanged += async delegate { if (account != null && !busy) await Perform(LoadFriends); };
 
         var actions = Flow(false);
+        actions.Controls.Add(AsyncButton("Ver perfil", ViewSelectedFriendProfile));
         actions.Controls.Add(AsyncButton("Adicionar", () => ChangeFriend("request")));
         actions.Controls.Add(AsyncButton("Aceitar", () => ChangeFriend("accept")));
         actions.Controls.Add(AsyncButton("Recusar", () => ChangeFriend("decline")));
@@ -201,26 +206,37 @@ internal sealed partial class LauncherForm : Form
 
     private async Task LoadFriends()
     {
-        int group = friendGroup.SelectedIndex;
+        var group = (FriendView)friendGroup.SelectedIndex;
         FriendPlayer[] entries;
-        string type = "";
-        if (group == 3)
+        if (group == FriendView.Search)
         {
             friendRows.Rows.Clear();
             if (searchedFriend.Length == 0) { Note("Digite um nome para buscar."); return; }
             var result = await api.Send<FriendSearch>("GET", "friends/search?search=" + Uri.EscapeDataString(searchedFriend));
             entries = result.players;
         }
+        else if (group == FriendView.Incoming)
+        {
+            entries = await ReadIncomingRequests(false);
+            if (entries == null) return;
+        }
         else
         {
             var result = await api.Send<FriendList>("GET", "friends");
-            entries = group == 1 ? result.incoming : group == 2 ? result.outgoing : result.friends;
-            type = group == 1 ? "pending_incoming" : group == 2 ? "pending_outgoing" : "friends";
+            entries = group == FriendView.Outgoing ? result.outgoing : result.friends;
         }
+        RenderFriends(entries, group);
+        Note(friendRows.Rows.Count == 0 ? "Nenhum jogador nesta lista." : "");
+    }
+
+    private void RenderFriends(FriendPlayer[] entries, FriendView group)
+    {
+        string type = group == FriendView.Incoming ? "pending_incoming" :
+            group == FriendView.Outgoing ? "pending_outgoing" : "friends";
         friendRows.Rows.Clear();
         foreach (FriendPlayer player in entries ?? new FriendPlayer[0])
         {
-            if (group != 3) player.relation = type;
+            if (group != FriendView.Search) player.relation = type;
             string relation = player.relation == "friends" ? "Amigo" :
                 player.relation == "pending_incoming" ? "Pedido recebido" :
                 player.relation == "pending_outgoing" ? "Pedido enviado" : "Disponível";
@@ -228,7 +244,6 @@ internal sealed partial class LauncherForm : Form
                 player.online ? "Online" : "Offline", relation, GiftStatus(player));
         }
         friendRows.ClearSelection();
-        Note(friendRows.Rows.Count == 0 ? "Nenhum jogador nesta lista." : "");
     }
 
     private async Task ChangeFriend(string action)
@@ -254,6 +269,12 @@ internal sealed partial class LauncherForm : Form
         { Note("Já existe um vínculo ou pedido para esse jogador.", true); return; }
 
         await api.Send<object>("POST", "friends/" + path, body);
+        if (action == "accept" || action == "decline")
+        {
+            incomingFriendsRequest++;
+            pendingFriendRequests.Remove(player.request_id.Value);
+            UpdateIncomingFriendsNotice();
+        }
         await LoadFriends();
         Note("Lista de amigos atualizada.");
     }
@@ -269,7 +290,7 @@ internal sealed partial class LauncherForm : Form
     private async Task SendGift()
     {
         var player = Selected<FriendPlayer>(friendRows);
-        if (friendGroup.SelectedIndex != 0 || player == null)
+        if ((FriendView)friendGroup.SelectedIndex != FriendView.Friends || player == null)
         {
             Note("Selecione um jogador na lista de amizades aceitas.", true);
             return;
@@ -309,7 +330,7 @@ internal sealed partial class LauncherForm : Form
         playerState.SelectedIndexChanged += async delegate
         {
             page = 1;
-            if (account != null && !busy && currentView == modTab) await Perform(LoadPlayers);
+            if (Moderator && !busy && currentView == modTab && modPlayers.Visible) await Perform(LoadPlayers);
         };
         var actions = Flow(false);
         actions.Controls.Add(AsyncButton("Anterior", async delegate { if (page > 1) { page--; await LoadPlayers(); } }));
@@ -319,7 +340,8 @@ internal sealed partial class LauncherForm : Form
         actions.Controls.Add(AsyncButton("Arquivar / restaurar", ChangeArchive));
         roleChangeButton = AsyncButton("Alterar papel", ChangePlayerRole);
         actions.Controls.Add(roleChangeButton);
-        modTab.Controls.Add(Table(toolbar, playerRows, actions));
+        modPlayers.Controls.Add(Table(toolbar, playerRows, actions));
+        BuildModerationDatabase();
     }
 
     private bool Moderator { get { return account != null && account.role == "moderator"; } }
@@ -456,7 +478,9 @@ internal sealed partial class LauncherForm : Form
             Note("Já existe uma janela do jogo aberta. Feche-a antes de iniciar outra sessão.");
             return;
         }
+        if (await UpdateLauncher() || IsDisposed) return;
         if (flash != null) { flash.Dispose(); flash = null; }
+        if (activeHandoff != null) { activeHandoff.Dispose(); activeHandoff = null; }
         string player = Path.Combine(directory, "FlashPlayer.exe");
         string movie = Path.Combine(directory, "QuintalDosMonstros.swf");
         if (!File.Exists(player) || !File.Exists(movie))
@@ -465,36 +489,98 @@ internal sealed partial class LauncherForm : Form
             return;
         }
 
+        FlashHandoff handoff = null;
+        bool delivered = false;
         try
         {
-            using (var handoff = new FlashHandoff(movie))
+            handoff = new FlashHandoff(movie, invite => ShowFriendsFromFlash(handoff, invite));
+            activeHandoff = handoff;
+            Note("Preparando a sessão do jogo…");
+            byte[] session = await api.CreateGameSession(account.id);
+            try
             {
-                activeHandoff = handoff;
-                Note("Preparando a sessão do jogo…");
-                byte[] session = await api.CreateGameSession(account.id);
-                try
+                if (IsDisposed) return;
+                flash = Process.Start(new ProcessStartInfo
                 {
-                    if (IsDisposed) return;
-                    flash = Process.Start(new ProcessStartInfo
-                    {
-                        FileName = player, Arguments = "\"" + handoff.MovieUrl + "\"", WorkingDirectory = directory,
-                        UseShellExecute = false, CreateNoWindow = true
-                    });
-                    flash.Exited += delegate { handoff.Dispose(); };
-                    flash.EnableRaisingEvents = true;
-                    bool delivered = await handoff.Deliver(session);
-                    if (!IsDisposed)
-                    {
-                        Note(delivered ? "Sessão enviada ao Flash. O jogo está carregando." :
-                            "O Flash não recebeu a sessão. Feche a janela do jogo e tente novamente.", !delivered);
-                    }
+                    FileName = player, Arguments = "\"" + handoff.MovieUrl + "\"", WorkingDirectory = directory,
+                    UseShellExecute = false, CreateNoWindow = true
+                });
+                flash.Exited += delegate { handoff.Dispose(); };
+                flash.EnableRaisingEvents = true;
+                delivered = await handoff.Deliver(session);
+                if (!IsDisposed)
+                {
+                    Note(delivered ? "Sessão enviada ao Flash. O jogo está carregando." :
+                        "O Flash não recebeu a sessão. Feche a janela do jogo e tente novamente.", !delivered);
                 }
-                finally { Array.Clear(session, 0, session.Length); }
             }
+            finally { Array.Clear(session, 0, session.Length); }
         }
         catch (System.ComponentModel.Win32Exception error) { Note("Não foi possível abrir o Flash Player: " + error.Message, true); }
         catch (InvalidDataException error) { Note(error.Message, true); }
-        finally { activeHandoff = null; }
+        finally
+        {
+            if (!delivered && handoff != null)
+            {
+                handoff.Dispose();
+                activeHandoff = null;
+            }
+        }
+    }
+
+    private async Task<bool> UpdateLauncher()
+    {
+        bool found = false;
+        bool installed = await LauncherUpdater.CheckAndInstall(version =>
+        {
+            found = true;
+            if (!IsDisposed) Note("Instalando o launcher " + version + "…");
+        }, closing.Token);
+        if (!IsDisposed)
+        {
+            if (installed) Close();
+            else if (found) Note("A atualização falhou. A versão instalada continua disponível.", true);
+        }
+        return installed;
+    }
+
+    private void ShowFriendsFromFlash(FlashHandoff handoff, bool invite)
+    {
+        try
+        {
+            BeginInvoke(new Action(async () =>
+            {
+                if (IsDisposed || account == null || activeHandoff != handoff) return;
+                if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Maximized;
+                Activate();
+                var view = invite ? FriendView.Search : FriendView.Friends;
+                if (busy)
+                {
+                    queuedFriendsView = view;
+                    return;
+                }
+                await Perform(() => OpenFriendsView(view));
+            }));
+        }
+        catch (InvalidOperationException) { }
+    }
+
+    private async Task OpenFriendsView(FriendView view)
+    {
+        if (account == null) return;
+        ShowView(friendsTab, friendsNav);
+        friendGroup.SelectedIndex = (int)view;
+        if (view == FriendView.Search)
+        {
+            searchedFriend = "";
+            friendSearch.Clear();
+            BeginInvoke(new Action(() =>
+            {
+                if (!IsDisposed && currentView == friendsTab && (FriendView)friendGroup.SelectedIndex == FriendView.Search)
+                    friendSearch.Focus();
+            }));
+        }
+        await LoadFriends();
     }
 
     private void OpenSite(string section)
@@ -510,6 +596,7 @@ internal sealed partial class LauncherForm : Form
         playButton.Enabled = registrationPanel.Enabled = false;
         SetNavigationEnabled(false);
         loginPanel.Enabled = signedInPanel.Enabled = friendsTab.Enabled = modTab.Enabled = false;
+        accountTab.Enabled = false;
         UseWaitCursor = true;
         try { await action(); }
         catch (AccountApiException error)
@@ -527,16 +614,26 @@ internal sealed partial class LauncherForm : Form
                 playButton.Enabled = registrationPanel.Enabled = true;
                 SetNavigationEnabled(true);
                 loginPanel.Enabled = signedInPanel.Enabled = friendsTab.Enabled = modTab.Enabled = true;
+                accountTab.Enabled = true;
                 UseWaitCursor = false;
             }
             busy = false;
+        }
+        if (queuedFriendsView.HasValue && account != null && !IsDisposed)
+        {
+            var view = queuedFriendsView.Value;
+            queuedFriendsView = null;
+            await Perform(() => OpenFriendsView(view));
         }
     }
 
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
+        closing.Cancel();
+        closing.Dispose();
         if (activeHandoff != null) activeHandoff.Dispose();
         overviewTimer.Dispose();
+        incomingFriendsTimer.Dispose();
         api.Dispose();
         if (flash != null) flash.Dispose();
         base.OnFormClosed(e);

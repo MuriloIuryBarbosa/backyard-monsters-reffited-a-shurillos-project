@@ -10,10 +10,16 @@ package {
     import flash.display.MovieClip;
     import flash.display.StageDisplayState;
     import flash.events.Event;
+    import flash.events.IOErrorEvent;
     import flash.events.MouseEvent;
     import flash.events.TimerEvent;
     import flash.external.ExternalInterface;
     import flash.geom.Point;
+    import flash.net.URLLoader;
+    import flash.net.URLRequest;
+    import flash.net.URLRequestMethod;
+    import flash.net.URLVariables;
+    import flash.events.SecurityErrorEvent;
     import flash.text.TextFieldAutoSize;
     import flash.utils.Timer;
     import gs.TweenLite;
@@ -23,10 +29,6 @@ package {
         public static const k_TOP_LEFT:int = 1;
 
         public static const k_CENTER:int = 2;
-
-        private static const k_DISCORD_INVITE_URL:String = "https://discord.gg/bymrefitted";
-
-        private static const k_FRIENDS_PAGE_URL:String = "https://bymrefitted.com/friends";
 
         private static var _popups:Object;
 
@@ -490,14 +492,7 @@ package {
         }
 
         public static function DisplayGiftSelect(param1:MouseEvent = null):void {
-            // Comment: the original code below was for Facebook gifts, which are no longer supported.
-            // AddBG();
-            // if (BYMDevConfig.instance.USE_CLIENT_WITH_CALLBACK) {
-            // GLOBAL.CallJSWithClient("cc.showFeedDialog", "callbackgift", ["gift"]);
-            // }
-            // else {
-            // GLOBAL.CallJS("cc.showFeedDialog", ["gift", "callbackgift"]);
-            // }
+            OpenFriendsPage(false);
             LOGGER.Stat([20, 1]);
         }
 
@@ -512,34 +507,36 @@ package {
             POPUPS.Push(new GIFTPOPUP());
         }
 
-        /** Sends the player to our Discord, where shiny and events are discussed. */
-        public static function OpenDiscord():void {
-            GLOBAL.gotoURL(k_DISCORD_INVITE_URL);
-            POPUPS.Next();
-        }
-
-        /** Sends the player to the friends page, which is where friendships live. */
-        public static function OpenFriendsPage():void {
+        public static function OpenFriendsPage(closePopup:Boolean = true, invite:Boolean = false):void {
+            if (closePopup) POPUPS.Next();
             if (GAME.webClient && ExternalInterface.available) {
-                ExternalInterface.call("bymrOpenFriends");
+                ExternalInterface.call("bymrOpenFriends", invite);
+            }
+            else if (GAME.launcherBootstrapUrl) {
+                var request:URLRequest = new URLRequest(GAME.launcherBootstrapUrl.replace(/session$/, invite ? "invite" : "friends"));
+                request.method = URLRequestMethod.POST;
+                request.data = new URLVariables("action=open");
+                var loader:URLLoader = new URLLoader();
+                loader.addEventListener(IOErrorEvent.IO_ERROR, ShowLauncherFriendsHint);
+                loader.addEventListener(SecurityErrorEvent.SECURITY_ERROR, ShowLauncherFriendsHint);
+                try {
+                    loader.load(request);
+                }
+                catch (error:SecurityError) {
+                    ShowLauncherFriendsHint();
+                }
             }
             else {
-                GLOBAL.gotoURL(k_FRIENDS_PAGE_URL);
+                ShowLauncherFriendsHint();
             }
-            POPUPS.Next();
+        }
+
+        private static function ShowLauncherFriendsHint(event:Event = null):void {
+            GLOBAL.Message(KEYS.Get("pop_gift_launcher_hint"));
         }
 
         public static function DisplayInviteSelect(param1:MouseEvent = null):void {
-            GLOBAL.gotoURL(k_DISCORD_INVITE_URL);
-
-            // Comment: the original code below was for Facebook invites, which are no longer supported.
-            // AddBG();
-            // if (BYMDevConfig.instance.USE_CLIENT_WITH_CALLBACK) {
-            // GLOBAL.CallJSWithClient("cc.showFeedDialog", "callbackgift", ["invite"]);
-            // }
-            // else {
-            // GLOBAL.CallJS("cc.showFeedDialog", ["invite", "callbackgift"]);
-            // }
+            OpenFriendsPage(false, true);
             LOGGER.Stat([21, 1]);
         }
 

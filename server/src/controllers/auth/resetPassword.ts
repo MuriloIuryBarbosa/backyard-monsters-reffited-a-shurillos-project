@@ -29,6 +29,7 @@ export const resetPassword: KoaController = async (ctx) => {
   const updated = await postgres.em.nativeUpdate(User, { userid: user.userid, resetToken: token }, {
     password: hash,
     resetToken: "",
+    legacy_email_sessions_disabled: true,
     website_session_version: raw("website_session_version + 1"),
   });
   if (updated !== 1) throw authFailureErr();

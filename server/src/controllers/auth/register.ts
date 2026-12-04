@@ -7,7 +7,7 @@ import { emailUniqueErr, usernameUniqueErr } from "../../errors/errors.js";
 import { logger } from "../../utils/logger.js";
 import { Status } from "../../enums/StatusCodes.js";
 import { UserRegistrationSchema } from "../../schemas/AuthSchemas.js";
-import { BYMR_CDN } from "../../services/discord/fetchDiscordAvatar.js";
+import { fetchAvatarUrl } from "../../services/discord/fetchDiscordAvatar.js";
 import type { GameLanguage } from "../../config/GameLanguages.js";
 import type z from "zod";
 
@@ -53,7 +53,8 @@ export const registerUser = async (registeredUser: z.output<typeof UserRegistrat
     username: registeredUser.username,
     email: registeredUser.email,
     ...(gameLanguage && { game_language: gameLanguage }),
-    pic_square: `${BYMR_CDN}/assets/bym-refitted-assets/placeholder.jpg`,
+    pic_square: fetchAvatarUrl(),
+    legacy_email_sessions_disabled: true,
     password: hash,
   });
 

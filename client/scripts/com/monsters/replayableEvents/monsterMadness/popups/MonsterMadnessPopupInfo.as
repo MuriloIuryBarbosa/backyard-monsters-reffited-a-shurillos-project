@@ -11,8 +11,7 @@ package com.monsters.replayableEvents.monsterMadness.popups {
     import flash.events.NetStatusEvent;
     import flash.media.Video;
     import flash.net.NetStream;
-    import flash.net.URLRequest;
-    import flash.net.navigateToURL;
+
 
     public class MonsterMadnessPopupInfo extends EventDispatcher {
 
@@ -144,7 +143,7 @@ package com.monsters.replayableEvents.monsterMadness.popups {
         private function onClickRSVPButton(param1:MouseEvent):void {
             this.close();
             param1.target.removeEventListener(MouseEvent.CLICK, this.onClickRSVPButton);
-            navigateToURL(new URLRequest(this._RSVP_URL));
+            GLOBAL.gotoURL(this._RSVP_URL);
         }
 
         protected function setupMapButtton(param1:Button):void {

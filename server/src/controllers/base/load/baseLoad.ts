@@ -37,7 +37,8 @@ import { takeBaseUpdates } from "../../../services/base/baseUpdates.js";
 import { RESOURCE_KEYS } from "../../../services/base/updateResources.js";
 import { mapSaveData } from "../../../services/base/mapSaveData.js";
 import { ownedResourceOutposts, overworldResourcesWithCapacity } from "../../../services/base/overworldStorage.js";
-import { getKrallenData, isInKrallenMapRoom } from "../../../services/events/krallen/krallenRound.js";
+import { getKrallenData } from "../../../services/events/krallen/krallenRound.js";
+import { getEventSettings } from "../../../services/events/eventSettings.js";
 import { clearExpiredStoreItems } from "../../../services/base/clearExpiredStoreItems.js";
 import { extractTownHall } from "../../../utils/extractTownHall.js";
 import { getChatChannel, getOrCreateChatToken } from "../../../chat/chatChannels.js";
@@ -68,12 +69,14 @@ export const baseLoad: KoaController = async (ctx) => {
   const { baseid, type, mapversion, attackData, attackcost } = BaseLoadSchema.parse(ctx.request.body);
 
   await postgres.em.populate(user, INFERNO_SAVE_MODES.has(type) ? ["save", "infernosave"] : ["save"]);
+  const eventSettings = await getEventSettings();
+  const eventTime = getCurrentDateTime();
 
   let baseSave: Save | null = null;
 
   switch (type) {
     case BaseMode.BUILD:
-      baseSave = await baseModeBuild(user, baseid);
+      baseSave = await baseModeBuild(user, baseid, eventSettings.schedule);
       redis.setex(`last-seen:main:${user.userid}`, 120, getCurrentDateTime().toString());
       break;
 
@@ -184,19 +187,18 @@ export const baseLoad: KoaController = async (ctx) => {
   const filteredSave = await mapSaveData(baseSave, user);
 
   if (type === BaseMode.BUILD && isOwner && baseSave.type === BaseType.MAIN) {
-    filteredSave.krallen = getKrallenData(baseSave);
+    filteredSave.krallen = getKrallenData(baseSave, eventSettings, eventTime);
   }
   
   const isTutorialEnabled = devConfig.skipTutorial ? 205 : filteredSave.tutorialstage;
 
-  const flags = getFlags();
+  const flags = getFlags(eventSettings, user, eventTime);
   flags.discordOldEnough = Number(ctx.meetsDiscordAgeCheck);
 
   const townHall = extractTownHall(userSave.buildingdata || {});
 
   flags.maproom2 = userSave.mr2upgraded || (townHall && townHall.l >= 6) ? 1 : 0;
   flags.mr2upgraded = userSave.mr2upgraded ? 1 : 0;
-  flags.krallen = isInKrallenMapRoom(userSave) ? 1 : 0;
 
   let totalResourceRate = 0;
   let totalResourceCapacity = 0;

@@ -15,11 +15,15 @@ internal sealed class FlashHandoff : IDisposable
     private readonly string route;
     private readonly string host;
     private readonly string movie;
+    private readonly Action<bool> openFriends;
+    private readonly FlashChatRelay chat = new FlashChatRelay(AccountApi.Server);
+    private readonly TaskCompletionSource<bool> delivered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
     private int stopped;
 
-    internal FlashHandoff(string movie)
+    internal FlashHandoff(string movie, Action<bool> openFriends)
     {
         this.movie = movie;
+        this.openFriends = openFriends;
         byte[] nonce = new byte[24];
         using (var random = RandomNumberGenerator.Create()) random.GetBytes(nonce);
         route = "/" + BitConverter.ToString(nonce).Replace("-", "").ToLowerInvariant() + "/";
@@ -29,23 +33,33 @@ internal sealed class FlashHandoff : IDisposable
 
     internal string MovieUrl { get { return "http://" + host + route + "QuintalDosMonstros.swf"; } }
 
-    // Only the game session reaches this listener. The website cookie and password stay in the panel.
-    internal async Task<bool> Deliver(byte[] session)
+    // The website cookie and password stay in the panel. The game can use its own session and chat.
+    internal Task<bool> Deliver(byte[] session)
     {
-        using (var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(35)))
-        using (deadline.Token.Register(Dispose))
-            return await Task.Run(() => Serve(session)).ConfigureAwait(false);
+        Task.Run(() =>
+        {
+            try { Serve(session); }
+            finally { Dispose(); }
+        });
+        return WaitForSession();
     }
 
-    private bool Serve(byte[] session)
+    private async Task<bool> WaitForSession()
+    {
+        using (var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(35)))
+        using (deadline.Token.Register(() => { if (delivered.TrySetResult(false)) Dispose(); }))
+            return await delivered.Task.ConfigureAwait(false);
+    }
+
+    private void Serve(byte[] session)
     {
         bool movieSent = false;
         while (Volatile.Read(ref stopped) == 0)
         {
             TcpClient client;
             try { client = listener.AcceptTcpClient(); }
-            catch (SocketException) { if (Volatile.Read(ref stopped) != 0) return false; throw; }
-            catch (InvalidOperationException) { if (Volatile.Read(ref stopped) != 0) return false; throw; }
+            catch (SocketException) { if (Volatile.Read(ref stopped) != 0) return; throw; }
+            catch (InvalidOperationException) { if (Volatile.Read(ref stopped) != 0) return; throw; }
             using (client)
             {
                 client.ReceiveTimeout = 2000;
@@ -54,8 +68,10 @@ internal sealed class FlashHandoff : IDisposable
                 {
                     try
                     {
-                        string path = ReadPath(stream);
-                        if (path == route + "QuintalDosMonstros.swf")
+                        string method;
+                        byte[] body;
+                        string path = ReadPath(stream, out method, out body);
+                        if (method == "GET" && path == route + "QuintalDosMonstros.swf")
                         {
                             using (var file = File.OpenRead(movie))
                             {
@@ -64,11 +80,29 @@ internal sealed class FlashHandoff : IDisposable
                             }
                             movieSent = true;
                         }
-                        else if (movieSent && path == route + "session" && Volatile.Read(ref stopped) == 0)
+                        else if (movieSent && session != null && method == "GET" && path == route + "session")
                         {
                             WriteHeaders(stream, "200 OK", "application/json", session.Length);
                             stream.Write(session, 0, session.Length);
-                            return true;
+                            session = null;
+                            delivered.TrySetResult(true);
+                        }
+                        else if (movieSent && session == null && method == "POST" &&
+                            (path == route + "friends" || path == route + "invite"))
+                        {
+                            WriteHeaders(stream, "200 OK", "text/plain", 2);
+                            stream.WriteByte((byte)'O');
+                            stream.WriteByte((byte)'K');
+                            openFriends(path == route + "invite");
+                        }
+                        else if (movieSent && session == null && method == "POST" && path == route + "chat")
+                        {
+                            byte[] response;
+                            try { response = chat.Exchange(body); }
+                            catch (ArgumentException) { WriteHeaders(stream, "400 Bad Request", "text/plain", 0); continue; }
+                            catch (InvalidOperationException) { WriteHeaders(stream, "400 Bad Request", "text/plain", 0); continue; }
+                            WriteHeaders(stream, "200 OK", "application/json", response.Length);
+                            stream.Write(response, 0, response.Length);
                         }
                         else
                         {
@@ -79,11 +113,12 @@ internal sealed class FlashHandoff : IDisposable
                 }
             }
         }
-        return false;
     }
 
-    private string ReadPath(NetworkStream stream)
+    private string ReadPath(NetworkStream stream, out string method, out byte[] body)
     {
+        method = null;
+        body = null;
         var header = new StringBuilder();
         var elapsed = Stopwatch.StartNew();
         while (header.Length < 8192 && elapsed.ElapsedMilliseconds < 2000)
@@ -97,14 +132,33 @@ internal sealed class FlashHandoff : IDisposable
 
             string[] lines = header.ToString().Split(new[] { "\r\n" }, StringSplitOptions.None);
             string[] request = lines[0].Split(' ');
-            if (request.Length != 3 || request[0] != "GET" || !request[2].StartsWith("HTTP/1.", StringComparison.Ordinal))
+            if (request.Length != 3 || !request[2].StartsWith("HTTP/1.", StringComparison.Ordinal))
                 return null;
+            bool localHost = false;
+            int bodyLength = 0;
             foreach (string line in lines)
             {
                 if (line.StartsWith("Host:", StringComparison.OrdinalIgnoreCase) && line.Substring(5).Trim() == host)
-                    return request[1];
+                    localHost = true;
+                if (line.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase) &&
+                    !int.TryParse(line.Substring(15).Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out bodyLength))
+                {
+                    return null;
+                }
             }
-            return null;
+            int maxBodyLength = request[1] == route + "chat" ? 16384 : 1024;
+            if (!localHost || bodyLength > maxBodyLength) return null;
+            body = new byte[bodyLength];
+            int received = 0;
+            while (received < bodyLength)
+            {
+                if (elapsed.ElapsedMilliseconds >= 2000) return null;
+                int count = stream.Read(body, received, bodyLength - received);
+                if (count == 0) return null;
+                received += count;
+            }
+            method = request[0];
+            return request[1];
         }
         return null;
     }
@@ -119,6 +173,11 @@ internal sealed class FlashHandoff : IDisposable
 
     public void Dispose()
     {
-        if (Interlocked.Exchange(ref stopped, 1) == 0) listener.Stop();
+        if (Interlocked.Exchange(ref stopped, 1) == 0)
+        {
+            listener.Stop();
+            chat.Dispose();
+            delivered.TrySetResult(false);
+        }
     }
 }

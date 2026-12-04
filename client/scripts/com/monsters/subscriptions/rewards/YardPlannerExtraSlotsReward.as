@@ -16,7 +16,9 @@ package com.monsters.subscriptions.rewards {
         }
 
         override protected function onApplication():void {
-            BasePlanner.slots = SubscriptionHandler.isEnabledForAll ? 10 : BasePlanner.DEFAULT_NUMBER_OF_SLOTS;
+            var allowed:int = SubscriptionHandler.instance.isSubscriptionActive ? 10 : BasePlanner.DEFAULT_NUMBER_OF_SLOTS;
+            BasePlanner.maxNumberOfSlots = allowed;
+            BasePlanner.slots = allowed;
         }
 
         override public function reset():void {
@@ -24,6 +26,7 @@ package com.monsters.subscriptions.rewards {
         }
 
         override public function removed():void {
+            BasePlanner.maxNumberOfSlots = BasePlanner.DEFAULT_NUMBER_OF_SLOTS;
             BasePlanner.slots = BasePlanner.DEFAULT_NUMBER_OF_SLOTS;
         }
     }

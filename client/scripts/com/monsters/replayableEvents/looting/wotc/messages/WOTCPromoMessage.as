@@ -3,8 +3,7 @@ package com.monsters.replayableEvents.looting.wotc.messages {
     import com.monsters.replayableEvents.ReplayableEventHandler;
     import com.monsters.replayableEvents.looting.wotc.WrathOfTheChampion;
     import flash.events.MouseEvent;
-    import flash.net.URLRequest;
-    import flash.net.navigateToURL;
+
 
     public class WOTCPromoMessage extends KeywordMessage {
 
@@ -27,7 +26,7 @@ package com.monsters.replayableEvents.looting.wotc.messages {
         }
 
         private function goToEventPage():void {
-            navigateToURL(new URLRequest(WrathOfTheChampion.EVENT_PAGE_URL));
+            GLOBAL.gotoURL(WrathOfTheChampion.EVENT_PAGE_URL);
         }
 
         private function optInForEventEmails():void {

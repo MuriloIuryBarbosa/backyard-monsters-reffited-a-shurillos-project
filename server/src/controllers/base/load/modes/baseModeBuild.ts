@@ -5,6 +5,7 @@ import { BaseMode } from "../../../../enums/Base.js";
 import { logger } from "../../../../utils/logger.js";
 import { balancedReward } from "../../../../services/base/balancedReward.js";
 import { settleKrallen } from "../../../../services/events/krallen/krallenSettlement.js";
+import type { ScheduledKrallenRules } from "../../../../config/KrallenConfig.js";
 import { resetInvasionWaves } from "../../../../services/events/wmi/invasionUtils.js";
 import { isAttackActive } from "../../../../services/base/isAttackActive.js";
 import { baseUnderAttackErr, permissionErr } from "../../../../errors/errors.js";
@@ -19,7 +20,7 @@ import { baseUnderAttackErr, permissionErr } from "../../../../errors/errors.js"
  * @param {string} baseid - The base identifier for the requested save.
  * @returns {Promise<Save | null>} The user's save object or null if not found.
  */
-export const baseModeBuild = async (user: User, baseid: string) => {
+export const baseModeBuild = async (user: User, baseid: string, schedule: ScheduledKrallenRules[]) => {
   const userSave = user.save;
 
   // If no user save is found, setup MR1 & create a default save for the user.
@@ -34,7 +35,7 @@ export const baseModeBuild = async (user: User, baseid: string) => {
 
     await balancedReward(userSave);
 
-    settleKrallen(userSave);
+    settleKrallen(userSave, schedule);
 
     if (userSave.stats?.other) resetInvasionWaves(userSave.stats.other);
 

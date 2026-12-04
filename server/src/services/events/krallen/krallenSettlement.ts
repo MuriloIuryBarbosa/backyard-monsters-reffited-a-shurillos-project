@@ -1,4 +1,4 @@
-import { KRALLEN_CHAMPION_TYPE, KRALLEN_MAX_LEVEL } from "../../../config/KrallenConfig.js";
+import { KRALLEN_CHAMPION_TYPE, KRALLEN_MAX_LEVEL, type ScheduledKrallenRules } from "../../../config/KrallenConfig.js";
 import { Save } from "../../../database/models/save.model.js";
 import { Reward } from "../../../enums/Rewards.js";
 import type { KrallenStoredData } from "../../../schemas/KrallenSchema.js";
@@ -86,10 +86,10 @@ const setRoundEndStats = (save: Save, round: KrallenStoredData) => {
  * @param {Save} save - The player's main yard
  * @param {number} now - The current time, in seconds
  */
-export const settleKrallen = (save: Save, now = getCurrentDateTime()) => {
+export const settleKrallen = (save: Save, schedule: ScheduledKrallenRules[], now = getCurrentDateTime()) => {
   if (!save.krallen) return;
 
-  const round = getCurrentRound(save, now);
+  const round = getCurrentRound(save, schedule, now);
 
   setRoundEndStats(save, round);
 

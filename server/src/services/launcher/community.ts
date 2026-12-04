@@ -34,14 +34,14 @@ export const launcherOverview = async () => {
   return overview;
 };
 
-type RankingRow = { username: string; points: string; basevalue: string };
+type RankingRow = { id: number; username: string; points: string; basevalue: string };
 
 export const launcherRanking = async (page: number) => {
   const offset = (page - 1) * rankingPageSize;
   // Level thresholds increase with empire points. Sort by those points before
   // paginating, then use the same level calculation as the game for display.
   const rows = await postgres.em.getConnection().execute<RankingRow[]>(`
-    SELECT u.username, s.points, s.basevalue
+    SELECT u.userid AS id, u.username, s.points, s.basevalue
     FROM bym."user" u
     JOIN bym.save s ON s.basesaveid = u.save_basesaveid AND s.type = ?
     WHERE u.archived_at IS NULL AND NOT u.banned
@@ -57,6 +57,7 @@ export const launcherRanking = async (page: number) => {
     hasMore: rows.length > rankingPageSize,
     players: rows.slice(0, rankingPageSize).map((row, index) => ({
       position: offset + index + 1,
+      id: row.id,
       username: row.username,
       level: calculateBaseLevel(row.points, row.basevalue),
     })),

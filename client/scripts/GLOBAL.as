@@ -1970,6 +1970,11 @@ package {
         }
 
         public static function gotoURL(param1:String, param2:URLVariables = null, param3:Boolean = true, param4:Array = null):void {
+            if (!serverUrl) return;
+            const gameOrigin:String = serverUrl.replace(/\/+$/, "") + "/";
+            if (!param1 || !/^https?:\/\//i.test(gameOrigin) || param1.indexOf(gameOrigin) != 0) {
+                return;
+            }
             var _loc5_:String = null;
             var _loc6_:URLVariables = new URLVariables();
             var _loc7_:URLRequest = new URLRequest(param1);

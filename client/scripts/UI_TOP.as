@@ -1166,7 +1166,7 @@ package {
                     BUY.Offers("daily");
                 }
                 else if (label == "earn") {
-                    POPUPS.OpenDiscord();
+                    GLOBAL.Message(KEYS.Get("discord_earn"));
                 }
             };
         }

@@ -85,6 +85,7 @@ public sealed class PlayerAccount
 {
     public int id { get; set; }
     public string username { get; set; }
+    public string email { get; set; }
     public string role { get; set; }
     public bool canManageRoles { get; set; }
     public string language { get; set; }
@@ -123,6 +124,7 @@ public sealed class RankingPage
 public sealed class RankedPlayer
 {
     public int position { get; set; }
+    public int id { get; set; }
     public string username { get; set; }
     public int level { get; set; }
 }

@@ -6,7 +6,7 @@ const secure = !process.env.SMTP_SECURE
   ? smtpPort === 465
   : process.env.SMTP_SECURE === "true";
 
-export const mailFrom = process.env.SMTP_FROM || "Backyard Monsters Refitted <info@bymrefitted.com>";
+export const mailFrom = process.env.SMTP_FROM || process.env.SMTP_USER || "Quintal dos Monstros <no-reply@localhost>";
 
 /** SMTP transporter configuration */
 export const transporter = nodemailer.createTransport({

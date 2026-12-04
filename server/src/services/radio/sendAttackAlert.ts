@@ -98,8 +98,8 @@ export const sendAttackAlert = async (attacker: User, defender: User, save: Save
     const attackerName = Bun.escapeHTML(attacker.username);
     const baseName = attackDetails(save);
     
-    const playLink = process.env.WEB_URL || publicServerUrl();
-    const cdnUrl = process.env.CDN_URL || publicServerUrl();
+    const cdnUrl = publicServerUrl();
+    const playLink = new URL("/play/", cdnUrl).href;
     const unsubscribe = unsubscribeLink(defender.userid);
 
     const template = await Bun.file(TEMPLATE_PATH).text();

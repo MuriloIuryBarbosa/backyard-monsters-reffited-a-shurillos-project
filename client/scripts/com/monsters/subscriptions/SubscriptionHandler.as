@@ -1,10 +1,4 @@
 package com.monsters.subscriptions {
-    import com.cc.tests.ABTest;
-    import com.monsters.baseplanner.BasePlanner;
-    import com.monsters.frontPage.FrontPageHandler;
-    import com.monsters.frontPage.FrontPageLibrary;
-    import com.monsters.frontPage.messages.promotions.Promo01DaveClub;
-    import com.monsters.frontPage.messages.promotions.Promo02DaveClub;
     import com.monsters.interfaces.IHandler;
     import com.monsters.rewarding.Reward;
     import com.monsters.rewarding.RewardHandler;
@@ -13,7 +7,6 @@ package com.monsters.subscriptions {
     import com.monsters.subscriptions.rewards.GoldenDAVEReward;
     import com.monsters.subscriptions.rewards.ImprovedHCCReward;
     import com.monsters.subscriptions.rewards.YardPlannerExtraSlotsReward;
-    import com.monsters.subscriptions.ui.SubscriptionJoinPopup;
     import com.monsters.subscriptions.ui.SubscriptionResourceIcon;
     import com.monsters.subscriptions.ui.controlPanel.SubscriptionControlPanelPopup;
     import flash.events.Event;
@@ -47,8 +40,6 @@ package com.monsters.subscriptions {
 
         private var _service:SubscriptionService;
 
-        private var _subscriptionID:Number;
-
         public function SubscriptionHandler() {
             this._rewardIDs = Vector.<String>([ImprovedHCCReward.ID, DAVEStatueReward.ID, GoldenDAVEReward.ID, ExtraTilesReward.ID, YardPlannerExtraSlotsReward.ID]);
             super();
@@ -63,7 +54,7 @@ package com.monsters.subscriptions {
         }
 
         public static function get isEnabledForAll():Boolean {
-            return GLOBAL._flags["subscriptions"] > 0 && GLOBAL._flags["subscriptions_ab"] == 0;
+            return GLOBAL._flags["dave_club_enabled"] > 0;
         }
 
         public static function setRenewalDateDEBUG(param1:uint):void {
@@ -81,8 +72,8 @@ package com.monsters.subscriptions {
         }
 
         public function get isSubscriptionActive():Boolean {
-            // return Boolean(this._renewalDate) || Boolean(this._expirationDate);
-            return true;
+            return SubscriptionHandler.isEnabledForAll &&
+                (GLOBAL._flags["dave_club_for_all"] > 0 || this.expirationDate > 0);
         }
 
         public function get renewalDate():uint {
@@ -90,19 +81,17 @@ package com.monsters.subscriptions {
         }
 
         public function get expirationDate():uint {
-            return this._expirationDate;
+            return uint(GLOBAL._flags["dave_club_until"]);
         }
 
         public function get service():SubscriptionService {
             return _instance._service;
         }
 
-        private function specialUser():Boolean {
-            return ignoreAB || (LOGIN._playerID == 12467111 || LOGIN._playerID == 3099454);
-        }
-
         public function initialize(param1:Object = null):void {
-            if (!SubscriptionHandler.isEnabledForAll && !ABTest.isInTestGroup("davesclub108", 64) && !this.specialUser() || !GLOBAL.isAtHome() || !GLOBAL._flags["subscriptions"] || GLOBAL.isNoob()) {
+            if (!GLOBAL.isAtHome()) return;
+            if (!SubscriptionHandler.isEnabledForAll) {
+                this.updateRewards();
                 return;
             }
             this.unlockTeaserInformation();
@@ -112,7 +101,6 @@ package com.monsters.subscriptions {
         }
 
         protected function recievedSubscriptionData(param1:SubscriptionStatusEvent):void {
-            this._subscriptionID = param1.subscriptionID;
             this._renewalDate = param1.renewalDate;
             this._expirationDate = param1.expirationDate;
             this.updateSubscriptionStatus();
@@ -120,36 +108,13 @@ package com.monsters.subscriptions {
 
         private function updateSubscriptionStatus():void {
             this.updateRewards();
-            this._icon.update(this.isSubscriptionActive);
-            var _loc1_:Promo01DaveClub = FrontPageLibrary.getMessageByName(Promo01DaveClub.NAME) as Promo01DaveClub;
-            var _loc2_:Promo02DaveClub = FrontPageLibrary.getMessageByName(Promo02DaveClub.NAME) as Promo02DaveClub;
-            if (_loc1_ && !ABTest.isInTestGroup("davesclub108", 64) && !this.isSubscriptionActive) {
-                _loc1_.canBeShown = true;
-            }
-            else if (_loc2_ && ABTest.isInTestGroup("davesclub108", 64) && SubscriptionHandler.isEnabledForAll) {
-                _loc2_.canBeShown = true;
-            }
-            if (!_loc1_ && !_loc2_) {
-                return;
-            }
-            if (FrontPageHandler.hasBeenSetupThisSession == false) {
-                return;
-            }
-            if (FrontPageHandler.hasBeenSeenThisSession == false || FrontPageHandler.isVisible) {
-                FrontPageHandler.showPopup(true);
-            }
-            else if (POPUPS.hasPopupsOpen()) {
-                FrontPageHandler.refresh();
-            }
+            if (this._icon) this._icon.update(this.isSubscriptionActive);
         }
 
         private function unlockTeaserInformation():void {
             var _loc1_:DAVEStatueReward = RewardHandler.instance.getRewardByID(DAVEStatueReward.ID) as DAVEStatueReward;
             if (_loc1_ == null || _loc1_.hasBeenApplied == false) {
                 DAVEStatueReward.unlockTeaserInformation(this.showPromoPopup);
-            }
-            if (SubscriptionHandler.isEnabledForAll) {
-                BasePlanner.maxNumberOfSlots = 10;
             }
         }
 
@@ -160,21 +125,13 @@ package com.monsters.subscriptions {
         }
 
         protected function clickedIcon(param1:Event):void {
-            if (this.isSubscriptionActive) {
-                this.showControlPanel();
-            }
-            else {
-                GLOBAL.Message(KEYS.Get("disabled_daveclub"));
-            }
+            this.showPromoPopup();
         }
 
         private function showControlPanel():void {
             var _loc1_:SubscriptionControlPanelPopup = new SubscriptionControlPanelPopup();
             POPUPS.Push(_loc1_);
             _loc1_.addEventListener(Event.CLOSE, this.clickedClosePanel);
-            _loc1_.addEventListener(CHANGE, this.clickedChange);
-            _loc1_.addEventListener(CANCEL, this.clickedCancel);
-            _loc1_.addEventListener(REACTIVATE, this.clickedReactivate);
             _loc1_.addEventListener(SubscriptionControlPanelPopup.PLACE_DAVE_STATUE, this.clickedPlace);
             _loc1_.addEventListener(SubscriptionControlPanelPopup.REMOVE_DAVE_STATUE, this.clickedRemove);
             _loc1_.addEventListener(SubscriptionControlPanelPopup.SAVE, this.clickedSave);
@@ -183,25 +140,10 @@ package com.monsters.subscriptions {
         protected function clickedClosePanel(param1:Event):void {
             var _loc2_:SubscriptionControlPanelPopup = param1.target as SubscriptionControlPanelPopup;
             _loc2_.removeEventListener(Event.CLOSE, this.clickedClosePanel);
-            _loc2_.removeEventListener(CHANGE, this.clickedChange);
-            _loc2_.removeEventListener(CANCEL, this.clickedCancel);
-            _loc2_.removeEventListener(REACTIVATE, this.clickedReactivate);
             _loc2_.removeEventListener(SubscriptionControlPanelPopup.PLACE_DAVE_STATUE, this.clickedPlace);
             _loc2_.removeEventListener(SubscriptionControlPanelPopup.REMOVE_DAVE_STATUE, this.clickedRemove);
             _loc2_.removeEventListener(SubscriptionControlPanelPopup.SAVE, this.clickedSave);
             POPUPS.Next();
-        }
-
-        protected function clickedReactivate(param1:Event):void {
-            this._service.reactivateSubscription(this._subscriptionID);
-        }
-
-        protected function clickedChange(param1:Event):void {
-            this._service.changeSubscription(this._subscriptionID);
-        }
-
-        protected function clickedCancel(param1:Event):void {
-            this._service.cancelSubscription(this._subscriptionID);
         }
 
         protected function clickedPlace(param1:Event):void {
@@ -244,26 +186,12 @@ package com.monsters.subscriptions {
 
         public function showPromoPopup():void {
             if (this.isSubscriptionActive) {
-                var _loc1_:SubscriptionJoinPopup = new SubscriptionJoinPopup();
-                POPUPS.Push(_loc1_);
-                _loc1_.addEventListener(JOIN, this.clickedJoin);
-                _loc1_.addEventListener(Event.CLOSE, this.clickedClose);
+                this.updateRewards();
+                this.showControlPanel();
             }
             else {
                 GLOBAL.Message(KEYS.Get("disabled_daveclub"));
             }
-        }
-
-        protected function clickedJoin(param1:Event):void {
-            this._service.startSubscription();
-            this.clickedClose(param1);
-        }
-
-        protected function clickedClose(param1:Event):void {
-            var _loc2_:SubscriptionJoinPopup = param1.target as SubscriptionJoinPopup;
-            _loc2_.removeEventListener(JOIN, this.clickedJoin);
-            _loc2_.removeEventListener(Event.CLOSE, this.clickedClose);
-            POPUPS.Next();
         }
 
         private function updateRewards():void {
@@ -284,14 +212,10 @@ package com.monsters.subscriptions {
         }
 
         public function importData(param1:Object):void {
-            this._renewalDate = GLOBAL.StatGet("renewal");
-            this._expirationDate = GLOBAL.StatGet("expiration");
-            this.updateRewards();
+            if (GLOBAL.isAtHome()) this.updateSubscriptionStatus();
         }
 
         public function exportData():Object {
-            GLOBAL.StatSet("renewal", this._renewalDate, false);
-            GLOBAL.StatSet("expiration", this._expirationDate, false);
             return null;
         }
     }

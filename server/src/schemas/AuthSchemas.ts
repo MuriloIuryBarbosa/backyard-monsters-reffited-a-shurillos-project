@@ -114,3 +114,16 @@ export const ResetPasswordSchema = z.object({
 export const ForgotPasswordSchema = z.object({
   email: emailSchema,
 });
+
+export const ChangeCredentialsSchema = z.discriminatedUnion("change", [
+  z.strictObject({
+    change: z.literal("email"),
+    currentPassword: z.string().trim().min(1).max(256),
+    email: emailSchema.max(254),
+  }),
+  z.strictObject({
+    change: z.literal("password"),
+    currentPassword: z.string().trim().min(1).max(256),
+    password: newPasswordSchema,
+  }),
+]);

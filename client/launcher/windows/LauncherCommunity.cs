@@ -32,6 +32,7 @@ internal sealed partial class LauncherForm
         var toolbar = Flow(false);
         toolbar.Controls.Add(Caption("Nível do quintal principal"));
         toolbar.Controls.Add(AsyncButton("Atualizar", () => LoadRanking(rankingPage)));
+        toolbar.Controls.Add(AsyncButton("Ver perfil", ViewSelectedRankingProfile));
         var pagination = Flow(false);
         rankPrevious = AsyncButton("Anterior", () => LoadRanking(rankingPage - 1));
         rankNext = AsyncButton("Próxima", () => LoadRanking(rankingPage + 1));

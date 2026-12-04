@@ -11,8 +11,8 @@
 #   BASE_URL=http://<your server's public IP or domain>
 #   CHAT_WS_HOST=<your server's public IP or domain>:3010
 #
-# Optional: BYMR_VERSION (image tag: latest, edge, or a release such as 1.8.7-beta), ENV,
-# API_PORT, CHAT_WS_PORT, CDN_URL, SERVER_URL, USE_VERSION_MANAGEMENT, SESSION_LIFETIME, WEB_URL,
+# Optional: BYMR_IMAGE (full image reference), BYMR_VERSION (tag, defaults to edge), ENV,
+# API_PORT, CHAT_WS_PORT, CDN_URL, SERVER_URL, USE_VERSION_MANAGEMENT, SESSION_LIFETIME,
 # DISCORD_TOKEN, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD.
 #
 # ENV=local (the default) skips JWT signature checks, so treat it as a private server.
@@ -27,7 +27,7 @@ networks:
   bymr:
 
 x-server: &server
-  image: ghcr.io/bym-refitted/bymr-server:${BYMR_VERSION:-latest}
+  image: ${BYMR_IMAGE:-ghcr.io/muriloiurybarbosa/bymr-server:${BYMR_VERSION:-edge}}
   networks:
     - bymr
   environment:
@@ -47,7 +47,6 @@ x-server: &server
     USE_VERSION_MANAGEMENT: ${USE_VERSION_MANAGEMENT:-disabled}
     CHAT_WS_PORT: ${CHAT_WS_PORT:-3010}
     CHAT_WS_HOST: ${CHAT_WS_HOST:?Set CHAT_WS_HOST in .env to your server's public address and chat port}
-    WEB_URL: ${WEB_URL:-}
     DISCORD_TOKEN: ${DISCORD_TOKEN:-}
     SMTP_HOST: ${SMTP_HOST:-}
     SMTP_PORT: ${SMTP_PORT:-}

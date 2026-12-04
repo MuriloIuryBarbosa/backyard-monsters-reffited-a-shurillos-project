@@ -15,6 +15,7 @@ internal sealed partial class LauncherForm
     private Button homeNav;
     private Button friendsNav;
     private Button modNav;
+    private Button accountNav, shopNav;
     private Button[] navigation;
     private Button playButton;
     private Button registerButton;
@@ -72,8 +73,11 @@ internal sealed partial class LauncherForm
         {
             if (!Moderator) return;
             ShowView(modTab, modNav);
+            ShowModerationPlayers();
             await LoadPlayers();
         });
+        accountNav = Button("Minha conta", OpenAccountSettings);
+        shopNav = Button("Loja de Shiny", () => ShowView(shopTab, shopNav));
         rankingNav = AsyncButton("Ranking", async delegate
         {
             ShowView(rankingTab, rankingNav);
@@ -84,7 +88,14 @@ internal sealed partial class LauncherForm
             ShowView(newsTab, newsNav);
             await LoadNews();
         });
-        navigation = new[] { homeNav, friendsNav, rankingNav, newsNav, modNav };
+        navigation = new[] { homeNav, accountNav, friendsNav, rankingNav, newsNav, shopNav, modNav };
+        sidebarIdentity.Width = 141;
+        sidebarIdentity.AutoEllipsis = true;
+        sidebarIdentity.AutoSize = false;
+        sidebarIdentity.Height = 33;
+        sidebarIdentity.Font = LauncherTheme.Strong;
+        sidebarIdentity.ForeColor = LauncherTheme.Accent;
+        menu.Controls.Add(sidebarIdentity);
         foreach (Button button in navigation)
         {
             SidebarButton(button);
@@ -136,6 +147,7 @@ internal sealed partial class LauncherForm
         foreach (var item in navigation) item.Enabled = enabled;
         logoffButton.Enabled = enabled;
         rankingTab.Enabled = newsTab.Enabled = enabled;
+        incomingFriendsNotice.Enabled = enabled;
     }
 
     private Control BuildWorkspace()
@@ -159,11 +171,14 @@ internal sealed partial class LauncherForm
         header.Controls.Add(serverCounters);
         header.Controls.Add(server);
         workspace.Margin = new Padding(24, 0, 24, 0);
-        workspace.Controls.AddRange(new Control[] { home, friendsTab, rankingTab, newsTab, modTab });
+        workspace.Controls.AddRange(new Control[] { home, accountTab, friendsTab, rankingTab, newsTab, shopTab, modTab });
         BuildHome();
         frame.Controls.Add(header, 0, 0);
         frame.Controls.Add(workspace, 0, 1);
-        frame.Controls.Add(status, 0, 2);
+        var footer = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
+        footer.Controls.Add(status);
+        footer.Controls.Add(BuildIncomingFriendsNotice());
+        frame.Controls.Add(footer, 0, 2);
         return frame;
     }
 
@@ -268,7 +283,7 @@ internal sealed partial class LauncherForm
     private void ShowView(Panel view, Button selected)
     {
         currentView = view;
-        section.Text = selected.Text;
+        section.Text = view == friendsTab ? "Amigos" : selected.Text;
         foreach (Button button in navigation)
             LauncherTheme.Navigation(button, button == selected);
         foreach (Control panel in workspace.Controls) panel.Visible = panel == view;

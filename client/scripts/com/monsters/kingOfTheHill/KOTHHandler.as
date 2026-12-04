@@ -77,7 +77,9 @@ package com.monsters.kingOfTheHill {
             }
             this._lootThresholds.length = 0;
             if (this.hasWonPermanantly) {
-                this._lootThresholds.push(GLOBAL._flags["krallen_special1_award_threshold"] - GLOBAL._flags["krallen_award_threshold"]);
+                var award:Number = Number(GLOBAL._flags["krallen_award_threshold"]);
+                var upgrade:Number = Number(GLOBAL._flags["krallen_special1_award_threshold"]);
+                this._lootThresholds.push(Math.max(award, upgrade - award));
             }
             else {
                 this._lootThresholds.push(GLOBAL._flags["krallen_special1_award_threshold"]);
@@ -264,7 +266,8 @@ package com.monsters.kingOfTheHill {
         }
 
         public function get doesQualify():Boolean {
-            return TUTORIAL.hasFinished && Boolean(GLOBAL.townHall) && GLOBAL.townHall._lvl.Get() >= 6;
+            var minimum:int = GLOBAL._flags["krallen_min_town_hall"] ? int(GLOBAL._flags["krallen_min_town_hall"]) : 6;
+            return TUTORIAL.hasFinished && Boolean(GLOBAL.townHall) && GLOBAL.townHall._lvl.Get() >= minimum;
         }
 
         public function exportData():Object {

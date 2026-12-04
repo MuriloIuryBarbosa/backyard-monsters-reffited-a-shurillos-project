@@ -3,8 +3,7 @@ package com.monsters.frontPage.messages.events.brukkargWar {
     import com.monsters.replayableEvents.ReplayableEventHandler;
     import com.monsters.replayableEvents.ReplayableEventLibrary;
     import flash.events.MouseEvent;
-    import flash.net.URLRequest;
-    import flash.net.navigateToURL;
+
 
     public class BrukkargWarPromoMessage extends KeywordMessage {
 
@@ -33,7 +32,7 @@ package com.monsters.frontPage.messages.events.brukkargWar {
         }
 
         private function goToEventPage():void {
-            navigateToURL(new URLRequest(k_BRUKKARG_EVENT_PAGE_URL));
+            GLOBAL.gotoURL(k_BRUKKARG_EVENT_PAGE_URL);
         }
 
         private function optInForEventEmails():void {

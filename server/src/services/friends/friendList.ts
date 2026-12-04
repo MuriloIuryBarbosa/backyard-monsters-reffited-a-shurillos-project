@@ -220,9 +220,10 @@ export const getFriendIds = async (userId: number, candidateIds?: number[]): Pro
  * player, and requests the player is waiting on. Newest first.
  *
  * @param {User} user - The player whose lists are being read.
- * @returns {Promise<FriendList>} The three lists.
+ * @param {boolean} incomingOnly - Read only pending requests addressed to this player.
+ * @returns {Promise<FriendList>} The requested lists.
  */
-export const getFriendList = async (user: User): Promise<FriendList> => {
+export const getFriendList = async (user: User, incomingOnly = false): Promise<FriendList> => {
   const selfId = user.userid;
 
   const friendships = await postgres.em
@@ -247,7 +248,9 @@ export const getFriendList = async (user: User): Promise<FriendList> => {
       "recSave.points as recipient_points",
       "recSave.basevalue as recipient_basevalue",
     ])
-    .where({ $or: [{ requester: selfId }, { recipient: selfId }] })
+    .where(incomingOnly
+      ? { recipient: selfId, status: FriendshipStatus.PENDING }
+      : { $or: [{ requester: selfId }, { recipient: selfId }] })
     .orderBy({ created_at: QueryOrder.DESC })
     .execute<FriendshipRow[]>("all");
 

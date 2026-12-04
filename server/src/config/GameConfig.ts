@@ -2,7 +2,6 @@ import { Env } from "../enums/Env.js";
 import { MessageType } from "../enums/MessageType.js";
 
 /** Visit our Wiki to get more information on each flag.
- * Wiki: https://github.com/bym-refitted/backyard-monsters-refitted/wiki/Dev-Settings-%E2%80%90-Configuration
  */
 export const devConfig = {
   /*

@@ -25,3 +25,17 @@ export const KRALLEN_WINS_TO_KEEP = 5;
 export const KRALLEN_MAX_LEVEL = 5;
 
 export const KRALLEN_CHAMPION_TYPE = 5;
+
+export const DEFAULT_KRALLEN_RULES = {
+  minTownHall: KRALLEN_MIN_TOWN_HALL,
+  mapRooms: KRALLEN_MAP_ROOMS,
+  award: KRALLEN_AWARD_THRESHOLD,
+  upgrade: KRALLEN_UPGRADE_THRESHOLD,
+};
+
+export type KrallenRules = typeof DEFAULT_KRALLEN_RULES;
+
+export type ScheduledKrallenRules = { effectiveAt: number; rules: KrallenRules };
+
+export const krallenRulesAt = (schedule: ScheduledKrallenRules[], at: number): KrallenRules =>
+  schedule.findLast((entry) => entry.effectiveAt <= at)?.rules ?? DEFAULT_KRALLEN_RULES;

@@ -1,5 +1,5 @@
 import { createFriendsView } from "./friends.js";
-import { showGameEntry, startGame, stopGame } from "./play/play.js?v=4";
+import { showGameEntry, startGame, stopGame } from "./play/play.js?v=6";
 
 const find = (selector) => document.querySelector(selector);
 const loginForm = find("#login");
@@ -104,7 +104,10 @@ async function showAccountView() {
     else link.removeAttribute("aria-current");
   }
   if (!accountUser) return;
-  if (current === "#amigos") await friendsView.refresh();
+  if (current === "#amigos") {
+    focusInvitationSearch();
+    await friendsView.refresh();
+  }
   if (current === "#moderacao") await loadPlayers();
 }
 
@@ -113,7 +116,18 @@ function showError(error) {
   feedback(error.message, true);
 }
 
-window.bymrOpenFriends = () => { location.hash = "amigos"; };
+let focusFriendName = false;
+function focusInvitationSearch() {
+  if (!focusFriendName) return;
+  focusFriendName = false;
+  find("#friend-name").focus();
+}
+
+window.bymrOpenFriends = (invite = false) => {
+  focusFriendName = invite === true;
+  if (location.hash === "#amigos") focusInvitationSearch();
+  else location.hash = "amigos";
+};
 
 function button(label, fn, { disabled = false, danger = false } = {}) {
   const element = document.createElement("button");

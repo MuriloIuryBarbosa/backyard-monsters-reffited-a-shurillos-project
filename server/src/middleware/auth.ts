@@ -16,6 +16,7 @@ import { logger } from "../utils/logger.js";
 export interface JwtClaims {
   user: {
     email: string;
+    userid?: number;
     discordId: string | null | undefined;
     sessionType: SessionType;
     sessionId?: string;
@@ -42,6 +43,15 @@ export const sessionTokenKey = (sessionType: SessionType, email: string, session
   sessionType === SessionType.GAME
     ? `user-token:${SessionType.GAME}:${email}`
     : `user-token:${sessionType}:${email}:${sessionId}`;
+
+export const sessionMatchesAccount = (claims: JwtClaims["user"], user: User): boolean => {
+  if (claims.userid !== undefined)
+    return claims.userid === user.userid && claims.websiteSessionVersion === user.website_session_version;
+  // Preserve sessions that predate the account ID until the account sets new credentials.
+  if (user.legacy_email_sessions_disabled) return false;
+  return (claims.sessionType !== SessionType.WEBSITE && !claims.websiteSessionId) ||
+    (claims.websiteSessionVersion ?? 0) === user.website_session_version;
+};
 
 /**
  * Middleware to enforce authentication for protected routes.
@@ -78,12 +88,8 @@ export const authenticateSession = async (ctx: Context, token: string) => {
 
   const user = await postgres.em.findOne(User, { email });
 
-  if (!user || user.banned || user.archived_at) throw authFailureErr();
+  if (!user || user.banned || user.archived_at || !sessionMatchesAccount(decodedToken.user, user)) throw authFailureErr();
   const websiteSessionId = decodedToken.user.websiteSessionId;
-  if ((sessionType === SessionType.WEBSITE || websiteSessionId) &&
-      (decodedToken.user.websiteSessionVersion ?? 0) !== user.website_session_version) {
-    throw authFailureErr();
-  }
   if (websiteSessionId && !(await redis.exists(sessionTokenKey(SessionType.WEBSITE, email, websiteSessionId)))) {
     throw authFailureErr();
   }
@@ -128,6 +134,7 @@ export const verifyJwtToken = (token: string): AuthTokenPayload => {
     return {
       user: {
         email: decoded.user?.email,
+        userid: decoded.user.userid,
         discordId: null,
         meetsDiscordAgeCheck: true,
         sessionType: decoded.user?.sessionType,

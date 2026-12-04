@@ -45,7 +45,6 @@ services:
       PORT: 3001
       BASE_URL: ${PUBLIC_URL:-https://${GAME_DOMAIN:?Set the game domain}}
       SERVER_URL: ${PUBLIC_URL:-https://${GAME_DOMAIN:?Set the game domain}}
-      WEB_URL: ${PUBLIC_URL:-https://${GAME_DOMAIN:?Set the game domain}}
       PROXY_IP_HEADER: X-Forwarded-For
       SECRET_KEY: ${SECRET_KEY:?Set a random session secret}
       SESSION_LIFETIME: ${SESSION_LIFETIME:-30d}

@@ -22,21 +22,16 @@ export const forgotPassword: KoaController = async (ctx) => {
     user.resetToken = token;
     await postgres.em.flush();
 
-    const serverUrl = publicServerUrl();
-    const configuredWebsite = process.env.WEB_URL;
-    const externalRecovery = ctx.path !== "/account/forgot-password" && configuredWebsite &&
-      new URL(configuredWebsite).origin !== serverUrl;
-    const resetLink = externalRecovery
-      ? new URL("/reset-password", configuredWebsite)
-      : new URL("/reset-password/", serverUrl);
-    if (externalRecovery) resetLink.searchParams.set("token", token);
-    else resetLink.hash = new URLSearchParams({ token }).toString();
+    const origin = publicServerUrl();
+    const resetLink = new URL("/reset-password/", origin);
+    resetLink.hash = new URLSearchParams({ token }).toString();
     void template.text().then((html) => transporter.sendMail({
       from: mailFrom,
       to: email,
       subject: "Password reset request | BYM Refitted",
       text: `Reset your password using this link within 20 minutes: ${resetLink.href}`,
-      html: html.replace("{{resetLink}}", Bun.escapeHTML(resetLink.href)),
+      html: html.replace("{{resetLink}}", Bun.escapeHTML(resetLink.href))
+        .replaceAll("{{cdnUrl}}", origin),
     })).catch((error) => logger.error(`Password reset email failed for user ${user.userid}: ${error}`));
   }
 

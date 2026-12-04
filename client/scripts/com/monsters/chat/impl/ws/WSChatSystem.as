@@ -21,6 +21,7 @@ package com.monsters.chat.impl.ws {
 
     public class WSChatSystem extends EventDispatcher implements IChatSystem {
         private var _ws:WebSocket;
+        private var _launcherChat:LauncherChatTransport;
         private var _host:String;
         private var _port:int;
         private var _connected:Boolean = false;
@@ -48,12 +49,12 @@ package com.monsters.chat.impl.ws {
                 ExternalInterface.addCallback("bymrChatClose", onBrowserClose);
                 ExternalInterface.call("bymrChatConnect", _port);
             }
+            else if (GAME.launcherBootstrapUrl) {
+                disconnect();
+                _launcherChat = new LauncherChatTransport(GAME.launcherBootstrapUrl, onConnected, receiveMessage, onBrowserClose);
+                _launcherChat.connect();
+            }
             else {
-                // A launcher client outside Docker cannot use a service name like "web".
-                if (GAME.launcherBootstrapUrl && _host != "localhost" && _host.indexOf(".") == -1) {
-                    onBrowserClose("no public chat address is configured");
-                    return false;
-                }
                 _ws = new WebSocket("ws://" + _host + ":" + _port + "/", "http://" + _host);
                 _ws.addEventListener(WebSocketEvent.OPEN, onWsOpen);
                 _ws.addEventListener(WebSocketEvent.MESSAGE, onWsMessage);
@@ -83,6 +84,10 @@ package com.monsters.chat.impl.ws {
             }
             if (GAME.webClient && ExternalInterface.available) {
                 ExternalInterface.call("bymrChatDisconnect");
+            }
+            if (_launcherChat) {
+                _launcherChat.disconnect();
+                _launcherChat = null;
             }
             if (_ws) {
                 _ws.close();
@@ -370,6 +375,9 @@ package com.monsters.chat.impl.ws {
             var payload:String = JSON.stringify(obj);
             if (GAME.webClient && ExternalInterface.available) {
                 ExternalInterface.call("bymrChatSend", payload);
+            }
+            else if (_launcherChat) {
+                _launcherChat.send(payload);
             }
             else if (_ws) {
                 _ws.sendUTF(payload);

@@ -55,6 +55,9 @@ export class User {
   @Property({ type: "number", default: 0 })
   website_session_version: Opt<number> = 0;
 
+  @Property({ type: "boolean", default: false })
+  legacy_email_sessions_disabled: Opt<boolean> = false;
+
   @Property({ type: "string", default: DEFAULT_GAME_LANGUAGE })
   game_language: Opt<GameLanguage> = DEFAULT_GAME_LANGUAGE;
 

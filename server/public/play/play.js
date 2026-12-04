@@ -174,7 +174,7 @@ export async function startGame({ requestPlayer, unauthorized }) {
     });
     const gameScale = fitStage();
     await player.ruffle().load({
-      url: location.origin + "/play/game.swf?v=4",
+      url: location.origin + "/play/game.swf?v=7",
       parameters: { serverUrl: location.origin + "/", webClient: "true", language, player: JSON.stringify(info), gameScale },
       allowScriptAccess: true,
       autoplay: "on",

@@ -17,6 +17,24 @@ import type { Context } from "koa";
  */
 const byUser = (prefixKey: string) => async (ctx: Context) => `${prefixKey}|${ctx.authUser?.userid ?? ctx.ip}`;
 
+export const friendInboxLimiter = RateLimit.middleware({
+  interval: { min: 1 },
+  max: 30,
+  prefixKey: "friend-inbox",
+  keyGenerator: byUser("friend-inbox"),
+});
+
+export const changeCredentialsLimiter = RateLimit.middleware({
+  interval: { min: 15 },
+  max: 8,
+  prefixKey: "change-credentials",
+  keyGenerator: byUser("change-credentials"),
+  handler: async (ctx: Context) => {
+    ctx.status = Status.TOO_MANY_REQUESTS;
+    ctx.body = { error: "Muitas tentativas. Aguarde antes de tentar novamente." };
+  },
+});
+
 /**
  * Rate limit for MR2 getarea - 120 requests per minute per user.
  */

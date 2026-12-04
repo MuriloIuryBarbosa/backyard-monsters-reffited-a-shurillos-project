@@ -5,8 +5,7 @@ package com.monsters.replayableEvents.attacking.hellRaisers.messages {
     import com.monsters.frontPage.messages.promotions.Maproom3OptInPopup;
     import com.monsters.maproom_manager.MapRoomManager;
     import com.monsters.replayableEvents.attacking.hellRaisers.HellRaisers;
-    import flash.net.URLRequest;
-    import flash.net.navigateToURL;
+
 
     public class HellRaisersPromoMessage extends Message {
 
@@ -37,7 +36,7 @@ package com.monsters.replayableEvents.attacking.hellRaisers.messages {
         }
 
         private function RSVP():void {
-            navigateToURL(new URLRequest(HellRaisers.k_eventPage));
+            GLOBAL.gotoURL(HellRaisers.k_eventPage);
         }
     }
 }

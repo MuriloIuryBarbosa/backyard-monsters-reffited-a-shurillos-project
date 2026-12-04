@@ -1,18 +1,21 @@
 import { devConfig } from "../config/GameConfig.js";
 import { getInvasionFlags } from "../services/events/wmi/getInvasionFlags.js";
 import { getReplayableEventFlags } from "../services/events/calendar/getReplayableEventFlags.js";
+import type { User } from "../database/models/user.model.js";
+import type { EventSettings } from "../services/events/eventSettings.js";
+import { isInKrallenMapRoom, isKrallenOpen } from "../services/events/krallen/krallenRound.js";
+import { getCurrentDateTime } from "../utils/getCurrentDateTime.js";
 import {
-  KRALLEN_AWARD_THRESHOLD,
   KRALLEN_ROUND_DAYS,
   KRALLEN_SPECIAL2_THRESHOLD,
-  KRALLEN_UPGRADE_THRESHOLD,
+  krallenRulesAt,
 } from "../config/KrallenConfig.js";
 
 /**
  * Configuration flags for game settings.
  * These flags are used to enable/disable features in game.
  */
-export const getFlags = () => ({
+const getDefaultFlags = () => ({
   // Platforms:
   viximo: 0,
   kongregate: 0,
@@ -73,14 +76,6 @@ export const getFlags = () => ({
   autoban_validate_fail: 0,
   autoban_client: 0,
   yp_version: 2,
-  krallen: 1,
-  subscriptions: 1,
-  subscriptions_ab: 0,
-  subscriptions_ab_admin: 0,
-  krallen_duration: KRALLEN_ROUND_DAYS,
-  krallen_award_threshold: KRALLEN_AWARD_THRESHOLD,
-  krallen_special1_award_threshold: KRALLEN_UPGRADE_THRESHOLD,
-  krallen_special2_award_threshold: KRALLEN_SPECIAL2_THRESHOLD,
   saveicon: 1,
   event3start: 1364313600,
   event3end: 1364832000,
@@ -91,3 +86,23 @@ export const getFlags = () => ({
   topup_gifts: 1,
   gamedebug: 1,
 });
+
+export const getFlags = (settings: EventSettings, user: Pick<User, "save">, now = getCurrentDateTime()) => {
+  const rules = krallenRulesAt(settings.schedule, now);
+  return {
+    ...getDefaultFlags(),
+    krallen: Number(isKrallenOpen(settings, now) && !!user.save && isInKrallenMapRoom(user.save, rules)),
+    krallen_min_town_hall: rules.minTownHall,
+    krallen_duration: KRALLEN_ROUND_DAYS,
+    krallen_award_threshold: rules.award,
+    krallen_special1_award_threshold: rules.upgrade,
+    krallen_special2_award_threshold: KRALLEN_SPECIAL2_THRESHOLD,
+    subscriptions: 1,
+    subscriptions_ab: 0,
+    subscriptions_ab_admin: 0,
+    dave_club_enabled: 1,
+    dave_club_for_all: 1,
+    // Launcher 1.2.1 treats any positive date as active. Its client accepts a uint.
+    dave_club_until: 0xffffffff,
+  };
+};
