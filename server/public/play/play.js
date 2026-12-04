@@ -1,3 +1,5 @@
+import { GRAPHICS_PROFILES, stageLayout } from "./graphics.js";
+
 const game = document.querySelector("#game");
 const stage = document.querySelector("#game-stage");
 const message = document.querySelector("#game-message");
@@ -13,29 +15,19 @@ let chatSocket;
 let generation = 0;
 
 try {
-  if (localStorage.getItem(QUALITY_PREFERENCE) === "performance") quality.value = "performance";
+  const preference = localStorage.getItem(QUALITY_PREFERENCE);
+  if (Object.hasOwn(GRAPHICS_PROFILES, preference)) quality.value = preference;
 } catch {
   // The page can still run without local storage.
 }
 
+const graphicsProfile = () => GRAPHICS_PROFILES[quality.value] ?? GRAPHICS_PROFILES.balanced;
+
 function fitStage() {
   const { clientWidth: width, clientHeight: height } = game;
-  if (!width || !height) return;
-
-  const gameScale = Math.min(2, Math.max(1, 1 / window.devicePixelRatio));
-  const performanceScale = quality.value === "performance" ? Math.sqrt(width * height / 900_000) : 1;
-  const maxWidth = Math.round(1440 * gameScale);
-  const maxHeight = Math.round(1080 * gameScale);
-  const availableWidth = Math.min(width, maxWidth);
-  const availableHeight = Math.min(height, maxHeight);
-  const scale = Math.min(
-    availableWidth / (760 * gameScale),
-    availableHeight / (600 * gameScale),
-    Math.max(1, performanceScale),
-  );
-  const stageWidth = Math.round(availableWidth / scale);
-  const stageHeight = Math.round(availableHeight / scale);
-  const displayScale = Math.min(availableWidth / stageWidth, availableHeight / stageHeight);
+  const layout = stageLayout(width, height, window.devicePixelRatio, graphicsProfile());
+  if (!layout) return;
+  const { stageWidth, stageHeight, gameScale, displayScale } = layout;
   if (displayScale === 1) {
     stage.style.left = Math.round((width - stageWidth) / 2) + "px";
     stage.style.top = Math.round((height - stageHeight) / 2) + "px";
@@ -55,6 +47,7 @@ new ResizeObserver(fitStage).observe(game);
 window.addEventListener("resize", fitStage);
 quality.addEventListener("change", () => {
   fitStage();
+  player?.ruffle().callExternalInterface("bymrGameQuality", graphicsProfile().stageQuality);
   try {
     localStorage.setItem(QUALITY_PREFERENCE, quality.value);
   } catch {
@@ -173,14 +166,23 @@ export async function startGame({ requestPlayer, unauthorized }) {
       }
     });
     const gameScale = fitStage();
+    const { stageQuality } = graphicsProfile();
     await player.ruffle().load({
-      url: location.origin + "/play/game.swf?v=7",
-      parameters: { serverUrl: location.origin + "/", webClient: "true", language, player: JSON.stringify(info), gameScale },
+      url: location.origin + "/play/game.swf?v=8",
+      parameters: {
+        serverUrl: location.origin + "/", webClient: "true", language,
+        player: JSON.stringify(info), gameScale, gameQuality: stageQuality,
+      },
       allowScriptAccess: true,
       autoplay: "on",
+      quality: stageQuality,
       unmuteOverlay: "hidden",
     });
-    if (current === generation) message.hidden = true;
+    if (current === generation) {
+      const latestQuality = graphicsProfile().stageQuality;
+      if (latestQuality !== stageQuality) player.ruffle().callExternalInterface("bymrGameQuality", latestQuality);
+      message.hidden = true;
+    }
   } catch (error) {
     if (current !== generation) return;
     if (error.status === 401 && !(await unauthorized())) return;

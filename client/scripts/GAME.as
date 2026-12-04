@@ -189,10 +189,11 @@ package {
             stage.addEventListener(Event.RESIZE, GLOBAL.ResizeGame);
             stage.showDefaultContextMenu = false;
             if (webClient) {
-                stage.quality = StageQuality.BEST;
+                updateWebQuality(String(loaderParams.gameQuality));
                 updateWebScale(Number(loaderParams.gameScale) || 1);
                 if (ExternalInterface.available) {
                     ExternalInterface.addCallback("bymrGameScale", updateWebScale);
+                    ExternalInterface.addCallback("bymrGameQuality", updateWebQuality);
                 }
             }
             else {
@@ -209,6 +210,15 @@ package {
                 }
             }
             LOGIN.Login();
+        }
+
+        private function updateWebQuality(quality:String):void {
+            if (quality == StageQuality.BEST || quality == StageQuality.MEDIUM) {
+                stage.quality = quality;
+            }
+            else {
+                stage.quality = StageQuality.HIGH;
+            }
         }
 
         private function updateWebScale(scale:Number):void {
