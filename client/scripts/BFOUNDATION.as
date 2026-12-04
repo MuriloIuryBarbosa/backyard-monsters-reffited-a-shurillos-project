@@ -20,6 +20,7 @@ package {
     import com.monsters.monsters.components.CModifiableProperty;
     import com.monsters.pathing.PATHING;
     import com.monsters.rendering.RasterData;
+    import com.monsters.rendering.ShadowBitmap;
     import com.monsters.utils.ImageCallbackHelper;
     import com.monsters.utils.MovieClipUtils;
     import flash.display.Bitmap;
@@ -1107,7 +1108,9 @@ package {
                         this.m_shadowBMD = imageBitmapData;
                         if (!BYMConfig.instance.RENDERER_ON) {
                             (buildingAssetContainer = BuildingAssetContainer(this._mcBase)).Clear();
-                            (_loc17_ = buildingAssetContainer.addChild(new Bitmap(imageBitmapData, PixelSnapping.AUTO, GAME.webClient))).blendMode = BlendMode.MULTIPLY;
+                            var webShadow:BitmapData = GAME.webClient ? ShadowBitmap.forNormalBlend(imageBitmapData) : null;
+                            _loc17_ = buildingAssetContainer.addChild(new Bitmap(webShadow || imageBitmapData, PixelSnapping.AUTO, GAME.webClient));
+                            _loc17_.blendMode = webShadow ? BlendMode.NORMAL : BlendMode.MULTIPLY;
                             _loc17_.x = imageDataB[_IMAGE_NAMES[_RASTERDATA_SHADOW] + state][1].x;
                             _loc17_.y = imageDataB[_IMAGE_NAMES[_RASTERDATA_SHADOW] + state][1].y;
                         }
