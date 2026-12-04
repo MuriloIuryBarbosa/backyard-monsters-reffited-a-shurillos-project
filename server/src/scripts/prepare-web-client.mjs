@@ -1,5 +1,6 @@
-import { copyFile, mkdir, readdir } from "node:fs/promises";
+import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { limitRufflePixelRatio } from "./ruffle-pixel-ratio.mjs";
 
 const swf = process.argv[2]
   ? resolve(process.argv[2])
@@ -23,8 +24,11 @@ const runtimeFiles = (await readdir(runtime)).filter((name) =>
 );
 
 await mkdir(publicRuntime, { recursive: true });
-await Promise.all(runtimeFiles.map((name) =>
+const mainScript = "ruffle.js";
+const patched = limitRufflePixelRatio(await readFile(new URL(mainScript, runtime), "utf8"));
+await Promise.all(runtimeFiles.filter((name) => name !== mainScript).map((name) =>
   copyFile(new URL(name, runtime), new URL(name, publicRuntime))
 ));
+await writeFile(new URL(mainScript, publicRuntime), patched);
 await copyFile(swf, new URL("game.swf", play));
 console.log("Browser client prepared at /play/.");

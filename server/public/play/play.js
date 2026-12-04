@@ -1,4 +1,4 @@
-import { GRAPHICS_PROFILES, stageLayout } from "./graphics.js";
+import { GRAPHICS_PROFILES, stageLayout } from "./graphics.js?v=2";
 
 const game = document.querySelector("#game");
 const stage = document.querySelector("#game-stage");
@@ -25,7 +25,10 @@ const graphicsProfile = () => GRAPHICS_PROFILES[quality.value] ?? GRAPHICS_PROFI
 
 function fitStage() {
   const { clientWidth: width, clientHeight: height } = game;
-  const layout = stageLayout(width, height, window.devicePixelRatio, graphicsProfile());
+  const profile = graphicsProfile();
+  // The self-hosted Ruffle build reads this cap for both its canvas and pointer coordinates.
+  window.bymrRufflePixelRatioLimit = profile.pixelRatioLimit;
+  const layout = stageLayout(width, height, window.devicePixelRatio, profile);
   if (!layout) return;
   const { stageWidth, stageHeight, gameScale, displayScale } = layout;
   if (displayScale === 1) {
@@ -77,7 +80,7 @@ if (document.fullscreenEnabled && document.querySelector("#site").requestFullscr
 function loadEngine() {
   engine ??= new Promise((resolve, reject) => {
     const script = document.createElement("script");
-    script.src = "/play/ruffle/ruffle.js";
+    script.src = "/play/ruffle/ruffle.js?v=2";
     script.onload = resolve;
     script.onerror = () => {
       script.remove();
@@ -168,7 +171,7 @@ export async function startGame({ requestPlayer, unauthorized }) {
     const gameScale = fitStage();
     const { stageQuality } = graphicsProfile();
     await player.ruffle().load({
-      url: location.origin + "/play/game.swf?v=9",
+      url: location.origin + "/play/game.swf?v=10",
       parameters: {
         serverUrl: location.origin + "/", webClient: "true", language,
         player: JSON.stringify(info), gameScale, gameQuality: stageQuality,

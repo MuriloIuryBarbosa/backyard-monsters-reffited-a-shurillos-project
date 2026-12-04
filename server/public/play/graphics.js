@@ -1,13 +1,13 @@
 export const GRAPHICS_PROFILES = {
-  balanced: { pixelBudget: 1_200_000, stageQuality: "high" },
-  performance: { pixelBudget: 650_000, stageQuality: "medium" },
-  sharp: { pixelBudget: Infinity, stageQuality: "best" },
+  balanced: { pixelBudget: 1_200_000, pixelRatioLimit: 1, stageQuality: "high" },
+  performance: { pixelBudget: 650_000, pixelRatioLimit: 1, stageQuality: "medium" },
+  sharp: { pixelBudget: Infinity, pixelRatioLimit: Infinity, stageQuality: "best" },
 };
 
 export function stageLayout(width, height, devicePixelRatio, profile) {
   if (!width || !height) return;
 
-  const density = devicePixelRatio || 1;
+  const density = Math.min(devicePixelRatio || 1, profile.pixelRatioLimit);
   // Browser zoom below 100% still needs a larger logical stage to keep its controls legible.
   const gameScale = Math.min(2, Math.max(1, 1 / density));
   const availableWidth = Math.min(width, Math.round(1440 * gameScale));

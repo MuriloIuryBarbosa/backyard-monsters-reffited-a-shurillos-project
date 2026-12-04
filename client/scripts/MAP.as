@@ -335,7 +335,8 @@ package {
                         _loc3_ = _BGTILES.addChild(new Bitmap(_bmdTile));
                         _loc3_.x = _loc4_ * 998;
                         _loc3_.y = _loc5_ * 498;
-                        _loc3_.cacheAsBitmap = true;
+                        // Ruffle can reuse the tile's texture directly without caching each copy.
+                        _loc3_.cacheAsBitmap = !GAME.webClient;
                         _loc5_++;
                     }
                     _loc4_++;
@@ -494,17 +495,28 @@ package {
 
         public static function SortDepth(param1:Boolean = false, param2:Boolean = false):void {
             var _loc3_:DisplayObject = null;
-            var _loc6_:int = 0;
-            if (BYMConfig.instance.RENDERER_ON) {
+            if (BYMConfig.instance.RENDERER_ON || _BUILDINGTOPS.numChildren < 2) {
+                return;
+            }
+            // The camera moves the parent container, so panning usually leaves this order intact.
+            var previousDepth:Number = Number.NEGATIVE_INFINITY;
+            var index:int = 0;
+            for (; index < _BUILDINGTOPS.numChildren; ++index) {
+                var depth:Number = buildingDepth(_BUILDINGTOPS.getChildAt(index));
+                if (depth <= previousDepth) {
+                    break;
+                }
+                previousDepth = depth;
+            }
+            if (index == _BUILDINGTOPS.numChildren) {
                 return;
             }
             var _loc4_:Array = [];
             var _loc5_:int = _BUILDINGTOPS.numChildren - 1;
             while (_loc5_ >= 0) {
                 _loc3_ = _BUILDINGTOPS.getChildAt(_loc5_);
-                _loc6_ = _loc3_.height * 0.5;
                 _loc4_.push({
-                            "depth": (_loc3_.y + _loc6_) * 1000 + _loc3_.x,
+                            "depth": buildingDepth(_loc3_),
                             "mc": _loc3_
                         });
                 _loc5_--;
@@ -517,6 +529,10 @@ package {
                 }
                 _loc5_++;
             }
+        }
+
+        private static function buildingDepth(building:DisplayObject):Number {
+            return (building.y + int(building.height * 0.5)) * 1000 + building.x;
         }
 
         private static function onMouseScroll(param1:MouseEvent):void {
