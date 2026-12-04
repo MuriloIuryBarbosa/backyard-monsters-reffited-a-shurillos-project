@@ -4,7 +4,7 @@ const sections = {
   outgoing: ["#friend-outgoing", "#outgoing-count", "Nenhum pedido enviado."],
 };
 
-export function createFriendsView({ api, button, feedback, showError }) {
+export function createFriendsView({ api, button, feedback, showError, openProfile, updateInbox }) {
   const form = document.querySelector("#friend-search");
   const results = document.querySelector("#friend-results");
   let term = "";
@@ -57,12 +57,10 @@ export function createFriendsView({ api, button, feedback, showError }) {
     details.textContent = [level, player.online ? "Online" : "Offline", state].filter(Boolean).join(" · ");
     info.append(name, details);
     row.append(info);
-    if (actions.length) {
-      const controls = document.createElement("div");
-      controls.className = "row-actions";
-      controls.append(...actions);
-      row.append(controls);
-    }
+    const controls = document.createElement("div");
+    controls.className = "row-actions";
+    controls.append(button("Ver perfil", () => openProfile(player.user_id)), ...actions);
+    row.append(controls);
     list.append(row);
   }
 
@@ -78,6 +76,7 @@ export function createFriendsView({ api, button, feedback, showError }) {
     try {
       const data = await api("friends");
       if (pending !== listRequest) return;
+      updateInbox(data.incoming);
       for (const [group, [selector, count, emptyMessage]] of Object.entries(sections)) {
         const list = document.querySelector(selector);
         const players = data[group];
@@ -85,13 +84,18 @@ export function createFriendsView({ api, button, feedback, showError }) {
         list.replaceChildren();
         if (!players.length) empty(list, emptyMessage);
         for (const player of players) {
+          const cooling = player.gift_ready_at > Date.now() / 1000;
           const actions = group === "incoming" ? acceptOrDecline(player)
             : group === "outgoing" ? [cancelRequest(player)]
-            : [action("Remover amigo", "remove", target(player), player.username + " saiu da sua lista de amigos.", {
+            : [action("Enviar presente", "gift", target(player), "Presente enviado para " + player.username + ".", { disabled: cooling }),
+            action("Remover amigo", "remove", target(player), player.username + " saiu da sua lista de amigos.", {
               danger: true,
               confirm: "Remover " + player.username + " da sua lista de amigos?",
             })];
-          playerRow(list, player, actions);
+          const status = group === "friends" ? cooling
+            ? "Próximo presente em " + new Date(player.gift_ready_at * 1000).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })
+            : "Presente disponível" : "";
+          playerRow(list, player, actions, status);
         }
       }
     } catch (error) {

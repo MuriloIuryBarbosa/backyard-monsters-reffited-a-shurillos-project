@@ -1,5 +1,6 @@
 import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 // Some legacy definitions name art that is absent from the asset pack.
 // Use the corresponding building, resource, or creature art from the game.
@@ -53,7 +54,7 @@ function missionTitle(definition, strings, key, id) {
 }
 
 /** Package the symbols and illustrations from the same quest definitions as the SWF. */
-export async function prepareQuestCatalog(root, destination) {
+export async function prepareQuestCatalog(root, destination, { web = false } = {}) {
   const assets = join(root, "server", "public", "assets");
   const strings = await Bun.file(join(root, "server", "public", "gamestage", "assets", "portuguese.json")).json();
   const files = Array.from(new Bun.Glob("**/*").scanSync({ cwd: assets }))
@@ -61,7 +62,7 @@ export async function prepareQuestCatalog(root, destination) {
   const assetPaths = new Map(files.map(path => [path.toLowerCase(), path]));
   const generic = assetPaths.get("popups/completequest.png");
   if (!generic) throw new Error("Ilustração padrão das missões ausente.");
-  await mkdir(join(destination, "images"), { recursive: true });
+  if (!web) await mkdir(join(destination, "images"), { recursive: true });
 
   const catalog = [];
   const packaged = new Map();
@@ -80,20 +81,25 @@ export async function prepareQuestCatalog(root, destination) {
         ?? assetPaths.get(("popups/" + illustration).toLowerCase())
         ?? assetPaths.get(legacyArtwork[illustration.toLowerCase()]?.toLowerCase())
         ?? generic;
-      if (!packaged.has(image)) {
+      if (!web && !packaged.has(image)) {
         const file = (packaged.size + 1) + "-" + basename(image);
         await copyFile(join(assets, image), join(destination, "images", file));
         packaged.set(image, "images/" + file);
       }
-      entries.set(id, { id, region, title: missionTitle(definition, strings, name, id), image: packaged.get(image) });
+      entries.set(id, { id, region, title: missionTitle(definition, strings, name, id), image: web ? image : packaged.get(image) });
     }
     if (!entries.size) throw new Error("Nenhuma missão encontrada em " + path);
     catalog.push(...entries.values());
   }
   const fallbackImage = packaged.get(generic);
-  if (!fallbackImage) await copyFile(join(assets, generic), join(destination, "images", "mission.png"));
-  await writeFile(join(destination, "catalog.json"), JSON.stringify({
+  if (!web && !fallbackImage) await copyFile(join(assets, generic), join(destination, "images", "mission.png"));
+  await writeFile(join(destination, web ? "quest-catalog.json" : "catalog.json"), JSON.stringify({
     missions: catalog,
-    fallbackImage: fallbackImage ?? "images/mission.png",
-  }));
+    fallbackImage: web ? generic : fallbackImage ?? "images/mission.png",
+  }, null, web ? 2 : undefined) + (web ? "\n" : ""));
+}
+
+if (import.meta.main) {
+  const root = fileURLToPath(new URL("../../..", import.meta.url));
+  await prepareQuestCatalog(root, join(root, "server", "public"), { web: true });
 }

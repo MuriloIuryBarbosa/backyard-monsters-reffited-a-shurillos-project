@@ -1,0 +1,176 @@
+import { action, actions, card, dateTime, element, epoch, field, form, heading, localInput,
+  note, number, pageControls, stats, yardName } from "./panel-ui.js";
+
+async function database({ api, root }) {
+  const { accounts, yards, gifts } = await api("moderation/database");
+  root.replaceChildren(
+    heading("Dados da VPS"),
+    heading("Contas", "h3"), stats([["Cadastradas", accounts.registered], ["Moderadores", accounts.moderators],
+      ["Arquivadas", accounts.archived], ["Banidas", accounts.banned]]),
+    heading("Quintais", "h3"), stats([["Principais", yards.main], ["Postos avançados", yards.outposts], ["Inferno", yards.inferno]]),
+    heading("Presentes", "h3"), stats([["Enviados", gifts.sent], ["Resgatados", gifts.claimed]]),
+  );
+}
+
+function paginated(title, endpoint, empty, row) {
+  return async (context) => {
+    const { api, root, run } = context;
+    async function load(page = 1) {
+      const data = await api(endpoint + "?page=" + page);
+      root.replaceChildren(heading(title), action("Atualizar", run(() => load(page))),
+        ...(data.rows.length ? data.rows.map((entry) => row(entry, context, () => load(page))) : [note(empty)]),
+        pageControls(page, data.hasMore, run(load)));
+    }
+    await load();
+  };
+}
+
+const yards = paginated("Quintais da VPS", "moderation/database/yards", "Nenhum quintal encontrado.", (row) =>
+  card(heading(row.owner, "h3"), note(`#${row.id} · ${yardName(row.type)} · Nível ${row.level} · Mapa ${row.mapVersion}`),
+    note("Último salvamento · " + dateTime(row.savedAt))));
+
+const gifts = paginated("Presentes na VPS", "moderation/database/gifts", "Nenhum presente registrado.", (row) =>
+  card(heading(`${row.sender} enviou para ${row.recipient}`, "h3"), note(`#${row.id} · ${dateTime(row.sentAt)}`),
+    note(row.claimedAt ? "Resgatado em " + dateTime(row.claimedAt) : "Aguardando resgate")));
+
+const fans = paginated("Verificações Fan-Tástico", "moderation/fan-quest", "Nenhuma verificação pendente.",
+  (request, { api, run, feedback }, reload) =>
+    form([heading(`${request.player} · @${request.handle}`, "h3"),
+      field("Código recebido no TikTok", "text", "code", { maxLength: 36, minLength: 36, autocomplete: "off" })],
+    "Confirmar seguidor", run(async ({ code }) => {
+      if (!window.confirm(`@${request.handle} segue @shurillo e enviou este código?`)) return;
+      await api(`moderation/fan-quest/${request.id}/approve`, "POST", { code: code.trim() });
+      await reload();
+      feedback("Missão Fan-Tástico confirmada para " + request.player + ".");
+    })));
+
+async function krallen({ api, root, run, feedback }) {
+  const route = "moderation/events";
+  async function load() {
+    const { settings, roundEnd, currentRules, pendingRules, krallenOpen, scores } = await api(route);
+    const rules = pendingRules ?? currentRules;
+    root.replaceChildren(heading("Caçada ao Krallen"),
+      note(krallenOpen ? "Evento aberto" : "Evento fechado"),
+      note("A rodada atual termina em " + dateTime(roundEnd) + "."),
+      note(`Regra atual · Centro da Cidade ${currentRules.minTownHall} · Mapas ${currentRules.mapRooms.join(", ")} · Metas ${number(currentRules.award)} / ${number(currentRules.upgrade)}`),
+      note("As regras de saque e participação editadas valem a partir da próxima rodada."),
+      form([
+        field("Evento habilitado", "checkbox", "enabled", { checked: settings.krallenEnabled, required: false }),
+        field("Início do evento (horário local)", "datetime-local", "starts", { value: localInput(settings.krallenStartAt) }),
+        field("Centro da Cidade mínimo", "number", "level", { min: 1, max: 10, value: rules.minTownHall }),
+        ...[2, 3].map((map) => field("Mapa " + map, "checkbox", "map" + map, { required: false, checked: rules.mapRooms.includes(map) })),
+        field("Saque para desbloquear", "number", "award", { min: 1, max: 2147483646, value: rules.award }),
+        field("Saque para evoluir", "number", "upgrade", { min: 2, max: 2147483647, value: rules.upgrade }),
+      ], "Salvar configuração", run(async (data) => {
+        const mapRooms = [2, 3].filter((map) => data["map" + map]);
+        if (!mapRooms.length) throw new Error("Selecione ao menos um mapa.");
+        await api(route, "PATCH", {
+          revision: settings.revision, roundEnd, krallenEnabled: Boolean(data.enabled), krallenStartAt: epoch(data.starts),
+          rules: { minTownHall: Number(data.level), mapRooms, award: Number(data.award), upgrade: Number(data.upgrade) },
+        });
+        await load();
+        feedback("Configuração do Krallen atualizada.");
+      })),
+      action("Atualizar", run(load)), heading("Saque na rodada", "h3"),
+      ...(scores.length ? scores.map((score) => card(element("strong", {}, score.username),
+        note(`${number(score.loot)} recursos · ${number(score.wins)} vitórias`))) : [note("Nenhuma pontuação registrada.")]));
+  }
+  await load();
+}
+
+async function shiny({ api, root, run, feedback }) {
+  const route = "moderation/shiny";
+  async function load() {
+    const { promotion, pending, history } = await api(route);
+    const editable = promotion && !["ended", "stopped"].includes(promotion.state);
+    const revision = { id: promotion?.id ?? null, revision: promotion?.revision ?? 0 };
+    const now = Math.floor(Date.now() / 1000);
+    const states = { active: "Ativa", scheduled: "Agendada", full: "Limite atingido", ended: "Encerrada", stopped: "Interrompida" };
+    async function savePromotion(body) {
+      await api(route + "/signup", "PATCH", { ...revision, ...body });
+      await load();
+      feedback("Promoção atualizada.");
+    }
+    root.replaceChildren(heading("Distribuir Shiny"), heading("Promoção para novas contas", "h3"),
+      ...(promotion ? [note(`${states[promotion.state]} · ${number(promotion.awardedCount)} contas contempladas`)] : []),
+      form([
+        field("Início (horário local)", "datetime-local", "startsAt",
+          { value: localInput(editable ? promotion.startsAt : now), disabled: Boolean(editable && promotion.state !== "scheduled") }),
+        field("Término (horário local)", "datetime-local", "endsAt", { value: localInput(editable ? promotion.endsAt : now + 7 * 86400) }),
+        field("Shiny inicial", "number", "balance", { min: 1, max: 2147483647, value: editable ? promotion.startingBalance : 5000 }),
+        field("Limite de novas contas (opcional)", "number", "limit",
+          { min: 1, max: 2147483647, required: false, value: editable ? promotion.accountLimit ?? "" : "" }),
+      ], "Salvar promoção", run((data) => savePromotion({
+        action: "save", startsAt: data.startsAt ? epoch(data.startsAt) : Math.floor(promotion.startsAt),
+        endsAt: epoch(data.endsAt), startingBalance: Number(data.balance), accountLimit: data.limit ? Number(data.limit) : null,
+      }))),
+      ...(editable ? [action("Encerrar promoção", run(async () => {
+        if (window.confirm("Encerrar a promoção de cadastro?")) await savePromotion({ action: "stop" });
+      }))] : []),
+      heading("Envio em massa", "h3"),
+      form([
+        field("Nome do evento", "text", "eventName", { maxLength: 100 }),
+        field("Shiny por jogador", "number", "amount", { min: 1, max: 2147483647, value: pending?.amount ?? "" }),
+        field("Quintais ativos nos últimos dias", "number", "activeDays", { min: 1, max: 365, value: pending?.activeDays ?? 7 }),
+      ], "Gerar prévia", run(async ({ eventName, amount, activeDays }) => {
+        await api(route + "/distributions", "POST", { eventName, amount: Number(amount), activeDays: Number(activeDays) });
+        await load();
+      })),
+      ...(pending ? [card(heading(pending.eventName, "h3"),
+        note(`${number(pending.eligible)} destinatários · ${number(pending.amount)} Shiny por jogador`),
+        note("Prévia válida até " + dateTime(pending.expiresAt)),
+        action("Confirmar envio", run(async () => {
+          if (!window.confirm(`Creditar ${number(pending.amount)} Shiny para até ${number(pending.eligible)} contas?`)) return;
+          const applied = await api(route + "/distributions/" + pending.id + "/apply", "POST");
+          await load();
+          feedback(`Envio concluído para ${number(applied.applied)} jogadores.`);
+        }), { disabled: pending.eligible === 0, primary: true }))] : []),
+      heading("Histórico de envios", "h3"),
+      ...(history.length ? history.map((row) => card(element("strong", {}, row.eventName),
+        note(`${number(row.applied)} jogadores · ${number(row.amount)} Shiny por jogador · ${dateTime(row.appliedAt)}`)))
+        : [note("Nenhum envio em massa realizado.")]));
+  }
+  await load();
+}
+
+async function publications({ api, root, run, feedback }) {
+  const route = "moderation/news";
+  const fields = (title = "", body = "") => [
+    field("Título", "text", "title", { value: title, maxLength: 120 }),
+    element("label", {}, "Notícia", element("textarea", { name: "body", value: body, maxLength: 4000, required: true, rows: 5 })),
+  ];
+  async function load(page = 1) {
+    const { articles, hasMore } = await api(route + "?page=" + page);
+    root.replaceChildren(heading("Publicações do servidor"),
+      form([heading("Nova notícia", "h3"), ...fields()], "Criar rascunho", run(async (body) => {
+        await api(route, "POST", body);
+        await load();
+        feedback("Rascunho criado.");
+      })),
+      ...articles.map((entry) => {
+        const published = Boolean(entry.publishedOn);
+        const path = route + "/" + entry.id;
+        const change = published ? "withdraw" : "publish";
+        const label = published ? "Retirar publicação" : "Publicar";
+        return card(heading(entry.title, "h3"), note(published ? "Publicado em " + entry.publishedOn.split("-").reverse().join("/") : "Rascunho"),
+          ...(published ? [element("p", { className: "article-body" }, entry.body)]
+            : [form(fields(entry.title, entry.body), "Salvar edição", run(async (body) => {
+              await api(path, "PATCH", { ...body, action: "edit", revision: entry.revision });
+              await load(page);
+              feedback("Rascunho atualizado.");
+            }))]),
+          actions(action(label, run(async () => {
+            if (!window.confirm(label + " «" + entry.title + "»?")) return;
+            await api(path, "PATCH", { action: change, revision: entry.revision });
+            await load(page);
+            feedback(published ? "Notícia retirada." : "Notícia publicada.");
+          }))));
+      }),
+      pageControls(page, hasMore, run(load)));
+  }
+  await load();
+}
+
+export const moderationViews = {
+  vps: database, quintais: yards, presentes: gifts, krallen, shiny, noticias: publications, "fan-tastico": fans,
+};

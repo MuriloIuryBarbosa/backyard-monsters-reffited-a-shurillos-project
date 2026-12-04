@@ -1,5 +1,7 @@
-import { createFriendsView } from "./friends.js";
-import { showGameEntry, startGame, stopGame } from "./play/play.js?v=10";
+import { createFriendsView } from "./friends.js?v=2";
+import { showGameEntry, startGame, stopGame } from "./play/play.js?v=11";
+import { communityViews } from "./panel-community.js?v=1";
+import { moderationViews } from "./panel-moderation.js?v=1";
 
 const find = (selector) => document.querySelector(selector);
 const loginForm = find("#login");
@@ -18,16 +20,21 @@ let page = 1;
 let requestNumber = 0;
 let change;
 let accountUser;
-const friendsView = createFriendsView({ api, button, feedback, showError });
+let panelController;
+let inboxTimer;
+let inboxRequest;
+let pendingFriends = "";
+const openProfile = (id) => { location.hash = "perfil/" + id; };
+const friendsView = createFriendsView({ api, button, feedback, showError, openProfile, updateInbox });
 const accountChanges = "BroadcastChannel" in window ? new BroadcastChannel("bymr-account") : null;
 
 for (const select of document.querySelectorAll("[data-game-language]")) {
   select.append(find("#game-languages").content.cloneNode(true));
 }
 
-async function api(path, method = "GET", body) {
+async function api(path, method = "GET", body, signal) {
   const response = await fetch("/account/" + path, {
-    method,
+    method, signal,
     headers: body ? { "Content-Type": "application/json" } : undefined,
     body: body ? JSON.stringify(body) : undefined,
   });
@@ -55,17 +62,23 @@ async function renderSession(user, openGame = true) {
     page = 1;
     rows.replaceChildren();
     friendsView.reset();
+    panelController?.abort();
+    clearInterval(inboxTimer);
+    inboxRequest = undefined;
+    updateInbox([]);
     if (dialog.open) dialog.close();
   }
   accountUser = user;
   find("#guest").hidden = Boolean(user);
   find("#account").hidden = !user;
-  find("#game").hidden = !user;
-  find("#game-settings").hidden = !user;
+  find("#game-workspace").hidden = !user;
+  find("#panel-navigation").hidden = !user;
   find("#account-role").textContent = user?.role === "moderator" ? "Moderação" : "Jogador";
   find("#account-title").textContent = user?.username ?? "";
+  find("#account-email").textContent = user?.email ?? "";
   const playerName = find("#nav-player-name");
-  if (playerName) playerName.textContent = user?.username ?? "";
+  playerName.textContent = user?.username ?? "";
+  playerName.hidden = !user;
   (user ? find("#account-recovery") : find("#guest-recovery")).append(recoveryForm);
   if (user) preferencesForm.elements.language.value = user.language;
   if (accountChanged) {
@@ -73,6 +86,8 @@ async function renderSession(user, openGame = true) {
       const game = { requestPlayer: () => api("game", "POST"), unauthorized: () => syncSession(false) };
       if (openGame) void startGame(game);
       else showGameEntry(game);
+      inboxTimer = setInterval(refreshInbox, 15_000);
+      void refreshInbox();
     } else {
       stopGame();
     }
@@ -81,36 +96,116 @@ async function renderSession(user, openGame = true) {
 }
 
 async function showAccountView() {
-  const hash = location.hash;
+  ++requestNumber;
+  panelController?.abort();
+  const controller = panelController = new AbortController();
+  const [view, argument = ""] = location.hash.slice(1).split("/");
   const moderator = accountUser?.role === "moderator";
-  const recovery = hash === "#senha";
-  const current = accountUser && ["#conta", "#amigos", ...(moderator ? ["#moderacao"] : []), "#senha"].includes(hash) ? hash : "#jogo";
-  const open = Boolean(accountUser) && current !== "#jogo";
+  const recovery = view === "senha";
+  const standard = ["conta", "amigos", "senha"];
+  const current = accountUser && (standard.includes(view) || Object.hasOwn(communityViews, view) ||
+    (moderator && view === "moderacao")) ? view : "jogo";
+  const modView = Object.hasOwn(moderationViews, argument) ? argument : "jogadores";
   site.classList.toggle("playing", Boolean(accountUser));
-  site.classList.toggle("panel-open", open);
-  site.classList.toggle("wide-panel", current === "#moderacao");
-  find("#site-content").hidden = Boolean(accountUser) && !open;
-  find("#close-panel").hidden = !open;
-  find("#player-home").hidden = current !== "#conta";
-  find("#moderation").hidden = current !== "#moderacao";
-  find("#friends-panel").hidden = current !== "#amigos";
-  loginForm.hidden = recovery || hash === "#cadastro";
-  registerForm.hidden = hash !== "#cadastro";
+  find("#site-content").scrollTop = 0;
+  find("#player-home").hidden = current !== "conta";
+  find("#moderation").hidden = current !== "moderacao";
+  find("#friends-panel").hidden = current !== "amigos";
+  find("#mod-players").hidden = modView !== "jogadores";
+  const moderationHost = find("#moderation-panel");
+  const communityHost = find("#community-panel");
+  communityHost.hidden = !accountUser || !Object.hasOwn(communityViews, current);
+  moderationHost.hidden = current !== "moderacao" || modView === "jogadores";
+  communityHost.replaceChildren();
+  moderationHost.replaceChildren();
+  loginForm.hidden = recovery || view === "cadastro";
+  registerForm.hidden = view !== "cadastro";
   recoveryForm.hidden = !recovery;
   find("#recovery-back").href = accountUser ? "#conta" : "#jogo";
   find("#recovery-back").textContent = accountUser ? "Voltar à conta" : "Voltar ao login";
-  for (const [selector, view] of [["#nav-game", "#jogo"], ["#nav-friends", "#amigos"], ["#nav-account", "#conta"], ["#nav-moderation", "#moderacao"]]) {
-    const link = find(selector);
-    link.hidden = !accountUser || (view === "#moderacao" && !moderator);
-    if (view === current) link.setAttribute("aria-current", "page");
+  const navView = ["perfil", "credenciais", "fan-tastico", "senha"].includes(current) ? "conta" : current;
+  for (const link of document.querySelectorAll("[data-view]")) {
+    link.hidden = link.dataset.view === "moderacao" && !moderator;
+    if (link.dataset.view === navView) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  for (const link of document.querySelectorAll("[data-mod]")) {
+    if (link.dataset.mod === modView) link.setAttribute("aria-current", "true");
     else link.removeAttribute("aria-current");
   }
   if (!accountUser) return;
-  if (current === "#amigos") {
+  if (current === "amigos") {
     focusInvitationSearch();
     await friendsView.refresh();
+    return;
   }
-  if (current === "#moderacao") await loadPlayers();
+  if (current === "moderacao" && modView === "jogadores") {
+    await loadPlayers();
+    return;
+  }
+  const mount = current === "moderacao" ? moderationViews[modView] : communityViews[current];
+  if (!mount) return;
+  const host = current === "moderacao" ? moderationHost : communityHost;
+  const root = document.createElement("div");
+  root.className = "section-stack";
+  root.textContent = "Carregando…";
+  host.append(root);
+  const { signal } = controller;
+  const user = accountUser;
+  const run = (work) => async (...args) => {
+    if (signal.aborted) return;
+    try {
+      await work(...args);
+    } catch (error) {
+      if (!signal.aborted) showError(error);
+    }
+  };
+  await run(async () => {
+    try {
+      await mount({
+        root, run, user, argument, signal,
+        api: (path, method, body) => api(path, method, body, !method || method === "GET" ? signal : undefined),
+        feedback: (message) => { if (!signal.aborted) feedback(message); },
+        endCredentialSession: (kind, email) => { if (accountUser?.id === user.id) return endCredentialSession(kind, email); },
+      });
+    } catch (error) {
+      root.textContent = "Não foi possível abrir esta área.";
+      throw error;
+    }
+  })();
+}
+
+function updateInbox(requests) {
+  pendingFriends = requests.map((item) => item.request_id).sort().join(",");
+  const badge = find("#nav-friend-count");
+  badge.hidden = !requests.length;
+  badge.textContent = requests.length ? String(requests.length) : "";
+  badge.setAttribute("aria-label", requests.length + " pedidos de amizade");
+}
+
+async function refreshInbox() {
+  if (!accountUser || inboxRequest || document.hidden) return;
+  const current = inboxRequest = {};
+  try {
+    const { incoming } = await api("friends/incoming");
+    if (inboxRequest !== current) return;
+    const previous = pendingFriends;
+    updateInbox(incoming);
+    if (previous !== pendingFriends && location.hash === "#amigos") await friendsView.refresh();
+  } catch {
+    // Preserve the last confirmed count while the server is unavailable.
+  } finally {
+    if (inboxRequest === current) inboxRequest = undefined;
+  }
+}
+
+async function endCredentialSession(kind, newEmail) {
+  const email = newEmail || accountUser.email;
+  history.replaceState(null, "", "#jogo");
+  accountChanges?.postMessage("session");
+  await renderSession(null);
+  loginForm.elements.email.value = email;
+  feedback(kind === "email" ? "E-mail atualizado. Entre com o novo endereço." : "Senha atualizada. Entre novamente.");
 }
 
 function showError(error) {
@@ -168,6 +263,9 @@ function addPlayer(player, archived) {
     return;
   }
   actions.append(button("Ajustar Shiny", () => openChange("shiny", player), { disabled: player.credits === null }));
+  if (accountUser.canManageRoles && accountUser.id !== player.id && !player.roleProtected && !player.banned) {
+    actions.append(button("Alterar papel", () => openChange("role", player)));
+  }
   if (player.role !== "moderator") {
     actions.append(button("Arquivar", () => openChange("archive", player), { danger: true }));
   }
@@ -212,11 +310,13 @@ function openChange(action, player) {
   change = { action, player };
   changeForm.reset();
   const shiny = action === "shiny";
-  const label = shiny ? "Ajustar Shiny" : action === "archive" ? "Arquivar conta" : "Restaurar conta";
+  const label = { shiny: "Ajustar Shiny", archive: "Arquivar conta", restore: "Restaurar conta", role: "Alterar papel" }[action];
   find("#change-title").textContent = label;
   confirm.textContent = shiny ? "Aplicar ajuste" : label;
   find("#change-description").textContent = shiny
     ? player.username + " tem " + numbers.format(player.credits) + " Shiny."
+    : action === "role"
+      ? (player.role === "moderator" ? "Retirar a moderação de " : "Conceder moderação a ") + player.username + "?"
     : action === "archive"
       ? player.username + " perderá o acesso ao jogo. Você pode restaurar o cadastro na lista de contas arquivadas."
       : "A conta de " + player.username + " voltará para a lista de contas ativas.";
@@ -241,6 +341,10 @@ changeForm.addEventListener("submit", async (event) => {
       }
       const { credits } = await api(path + "/shiny", "PATCH", { delta, operationId: change.operationId });
       feedback("Saldo de " + player.username + " atualizado para " + numbers.format(credits) + " Shiny.");
+    } else if (action === "role") {
+      const role = player.role === "moderator" ? "player" : "moderator";
+      await api(path + "/role", "PATCH", { role, expectedRole: player.role });
+      feedback(role === "moderator" ? "Acesso à moderação concedido." : "Acesso à moderação retirado.");
     } else {
       await (action === "archive" ? api(path, "DELETE") : api(path + "/restore", "POST"));
       feedback(action === "archive" ? "Conta arquivada." : "Conta restaurada.");
@@ -332,6 +436,7 @@ filter.addEventListener("submit", (event) => {
 filter.elements.status.addEventListener("change", () => filter.requestSubmit());
 find("#previous").addEventListener("click", () => { --page; void loadPlayers(); });
 find("#next").addEventListener("click", () => { ++page; void loadPlayers(); });
+find("#own-profile").addEventListener("click", () => openProfile(accountUser.id));
 window.addEventListener("hashchange", () => {
   feedback();
   void showAccountView();

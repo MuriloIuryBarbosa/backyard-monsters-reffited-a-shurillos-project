@@ -58,14 +58,15 @@ quality.addEventListener("change", () => {
   }
 });
 
-if (document.fullscreenEnabled && document.querySelector("#site").requestFullscreen) {
+const gameWorkspace = document.querySelector("#game-workspace");
+if (document.fullscreenEnabled && gameWorkspace.requestFullscreen) {
   fullscreen.hidden = false;
   fullscreen.addEventListener("click", async () => {
     const note = document.querySelector("#fullscreen-status");
     note.hidden = true;
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
-      else await document.querySelector("#site").requestFullscreen();
+      else await gameWorkspace.requestFullscreen();
     } catch {
       note.textContent = "A tela cheia está indisponível.";
       note.hidden = false;

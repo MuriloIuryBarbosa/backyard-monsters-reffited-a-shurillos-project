@@ -1,0 +1,183 @@
+import { action, actions, card, choices, dateTime, element, field, form, heading, link, note,
+  number, pageControls, stats, yardName } from "./panel-ui.js";
+
+function articles(items) {
+  return items.length ? items.map((article) => card(
+    heading(article.title, "h3"), note(article.publishedOn.split("-").reverse().join("/")),
+    element("p", { className: "article-body" }, article.body),
+  )) : [note("Nenhuma notícia publicada.")];
+}
+
+async function home({ api, root, user, signal }) {
+  const counters = element("div", { "ariaLive": "off" });
+  async function update() {
+    const { registered, online } = await api("overview");
+    counters.replaceChildren(stats([["Cadastrados", registered], ["Jogadores online", online]]));
+  }
+  await update();
+  root.replaceChildren(
+    element("div", { className: "panel panel-card panel-hero" }, heading(user.username)),
+    heading("Servidor"), counters,
+    actions(link("Ver meu perfil", "#perfil/" + user.id), link("Notícias do servidor", "#noticias")),
+  );
+  refreshWhileOpen(signal, update);
+}
+
+function refreshWhileOpen(signal, update) {
+  if (signal.aborted) return;
+  const timer = setInterval(() => {
+    if (!document.hidden) void update().catch(() => {});
+  }, 30_000);
+  signal.addEventListener("abort", () => clearInterval(timer), { once: true });
+}
+
+async function news({ api, root, run, user, signal }) {
+  const feed = element("div", { className: "section-stack" });
+  let version;
+  async function load() {
+    const { articles: published } = await api("news");
+    const contents = JSON.stringify(published);
+    if (contents !== version) feed.replaceChildren(...articles(published));
+    version = contents;
+  }
+  await load();
+  root.replaceChildren(heading("Notícias"), actions(
+    action("Atualizar", run(load)),
+    ...(user.role === "moderator" ? [link("Gerenciar publicações", "#moderacao/noticias")] : []),
+  ), feed);
+  refreshWhileOpen(signal, load);
+}
+
+async function ranking({ api, run, root }) {
+  const categories = { level: "Nível", stolen: "Maior ladrão", lost: "Maior vítima" };
+  async function load(category, page = 1) {
+    const { players, hasMore } = await api(`ranking?type=${category}&page=${page}`);
+    root.replaceChildren(heading("Ranking"), choices(categories, category, run(load)),
+      ...(category === "level" ? [] : [note("Saques registrados em quintais de outros jogadores.")]),
+      ...(players.length ? players.map((player) => card(
+        element("strong", {}, `${player.position}. ${player.username}`),
+        note(category === "level" ? "Nível " + number(player.level) :
+          `${number(BigInt(player.resources))} recursos · ${number(player.attacks)} ataques`),
+        link("Ver perfil", "#perfil/" + player.id),
+      )) : [note("Nenhum resultado registrado.")]),
+      pageControls(page, hasMore, run((next) => load(category, next))));
+  }
+  await load("level");
+}
+
+async function attacks({ api, run, root }) {
+  const directions = { received: "Recebidos", sent: "Realizados" };
+  async function load(direction, page = 1) {
+    const result = await api(`attack-logs?direction=${direction}&page=${page}`);
+    root.replaceChildren(heading("Histórico de ataques"), choices(directions, direction, run(load)),
+      ...(result.attacks.length ? result.attacks.map((item) => {
+        const location = item.x !== null && item.y !== null ? ` · (${item.x}, ${item.y})` : "";
+        const details = item.loot ? element("details", {},
+          element("summary", {}, `${number(BigInt(item.loot.total))} recursos saqueados`),
+          element("ul", {}, ...(item.yardType === "inferno" ? ["Osso", "Carvão", "Enxofre", "Magma"]
+            : ["Gravetos", "Pedras", "Massinha", "Gooleca"]).map((label, i) =>
+            element("li", {}, `${label} · ${number(item.loot.resources[i])}`))),
+        ) : note("Sem saque registrado");
+        return card(heading(item.opponent || "Jogador", "h3"), note(yardName(item.yardType) + location),
+          note(dateTime(item.startedAt)), details);
+      }) : [note("Nenhum ataque nesta lista.")]),
+      pageControls(page, result.hasMore, run((next) => load(direction, next))));
+  }
+  await load("received");
+}
+
+let missionCatalog;
+async function profile({ api, root, argument, run, feedback }) {
+  if (!/^[1-9][0-9]{0,9}$/.test(argument)) throw new Error("Jogador inválido.");
+  const profile = await api("profiles/" + argument);
+  missionCatalog ??= fetch("/quest-catalog.json?v=1").then(async (response) => {
+    if (!response.ok) throw new Error();
+    return await response.json();
+  }).catch(() => {
+    missionCatalog = undefined;
+    return {};
+  });
+  const { missions = [], fallbackImage = "popups/completequest.png" } = await missionCatalog;
+  const byId = new Map(missions.map((item) => [item.region + "/" + item.id, item]));
+  const location = profile.location;
+  root.replaceChildren(heading(profile.username), note(
+    [profile.level ? "Nível " + profile.level : "Sem quintal", profile.moderator ? "Moderação" : ""].filter(Boolean).join(" · ")),
+    card(heading("Localização do quintal", "h3"), ...(location ? [
+      note(`Mapa ${location.mapVersion} · ${location.world} · (${location.x}, ${location.y})`),
+      ...(navigator.clipboard ? [action("Copiar coordenadas", run(async () => {
+        await navigator.clipboard.writeText(location.x + ", " + location.y);
+        feedback("Coordenadas copiadas.");
+      }))] : []),
+    ] : [note(!profile.level ? "O jogador ainda precisa criar o quintal."
+      : profile.locationShared ? "O quintal ainda está sem coordenadas no mapa mundial."
+        : "As coordenadas do quintal são compartilhadas com amigos.")])),
+    heading("Missões concluídas", "h3"));
+  for (const [region, label] of [["surface", "Superfície"], ["inferno", "Inferno"]]) {
+    const entries = profile.missions.filter((item) => item.region === region);
+    if (!entries.length) continue;
+    root.append(note(label), element("div", { className: "mission-list" }, ...entries.map((item) => {
+      const mission = byId.get(item.region + "/" + item.id);
+      const artwork = (mission?.image ?? fallbackImage).split("/").map(encodeURIComponent).join("/");
+      return element("div", { className: "panel panel-card mission-card" },
+        element("img", { src: "/assets/" + artwork, alt: "", loading: "lazy", width: 48, height: 48 }),
+        element("strong", {}, mission?.title ?? "Missão " + item.id),
+        note(item.claimed ? "Recompensa recebida" : "Recompensa disponível"));
+    })));
+  }
+  if (!profile.missions.length) root.append(note("Nenhuma missão concluída."));
+}
+
+async function fanQuest({ api, root, run, feedback }) {
+  async function render() {
+    const state = await api("fan-quest");
+    root.replaceChildren(heading("Fan-Tástico"), link("Voltar à conta", "#conta"));
+    if (state.status === "completed") {
+      root.append(card(note("Missão concluída. Reabra o jogo para atualizar a lista de missões.")));
+      return;
+    }
+    root.append(note("Siga @shurillo no TikTok. Envie o código por mensagem direta e, após a confirmação, receba 50 Shiny."),
+      element("a", { className: "button", href: "https://www.tiktok.com/@shurillo", target: "_blank", rel: "noopener noreferrer" }, "Abrir perfil no TikTok"),
+      form([field("Seu @ no TikTok", "text", "handle", { maxLength: 25, value: state.handle ?? "" })],
+        state.code ? "Salvar outro @" : "Gerar código", run(async ({ handle }) => {
+          await api("fan-quest", "PUT", { handle });
+          await render();
+        })));
+    if (state.code) root.append(card(
+      note("Envie este código por mensagem direta ao @shurillo."),
+      field("Código de verificação", "text", "code", { readOnly: true, value: state.code }),
+      ...(navigator.clipboard ? [action("Copiar código", run(async () => {
+        await navigator.clipboard.writeText(state.code);
+        feedback("Código copiado.");
+      }))] : [])));
+  }
+  await render();
+}
+
+function credentials({ api, root, run, endCredentialSession }) {
+  const current = () => field("Senha atual", "password", "currentPassword", { autocomplete: "current-password", maxLength: 256 });
+  const submit = (change) => run(async (data) => {
+    if (change === "password" && data.password !== data.confirmation) throw new Error("As novas senhas precisam ser iguais.");
+    if (!window.confirm("Esta alteração encerra as sessões da conta. Salve o quintal antes de continuar.")) return;
+    delete data.confirmation;
+    await api("credentials", "PATCH", { ...data, change });
+    await endCredentialSession(change, data.email);
+  });
+  root.replaceChildren(heading("E-mail e senha"), link("Voltar à conta", "#conta"),
+    form([heading("Alterar e-mail", "h3"), field("Novo e-mail", "email", "email", { maxLength: 254 }), current()],
+      "Atualizar e-mail", submit("email")),
+    form([heading("Alterar senha", "h3"), current(),
+      field("Nova senha", "password", "password", { autocomplete: "new-password", minLength: 8, maxLength: 72 }),
+      field("Confirme a nova senha", "password", "confirmation", { autocomplete: "new-password", minLength: 8, maxLength: 72 })],
+    "Atualizar senha", submit("password")));
+}
+
+function shop({ root }) {
+  root.replaceChildren(heading("Loja de Shiny"), note("Compras em breve."),
+    ...[100, 500, 1200, 2500].map((amount) => card(heading(number(amount) + " Shiny", "h3"),
+      action("Comprar", () => {}, { disabled: true }))));
+}
+
+export const communityViews = {
+  jogo: home, ranking, ataques: attacks, noticias: news, perfil: profile,
+  "fan-tastico": fanQuest, credenciais: credentials, loja: shop,
+};

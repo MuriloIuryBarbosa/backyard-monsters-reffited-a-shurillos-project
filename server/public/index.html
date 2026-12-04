@@ -7,8 +7,8 @@
     <title>Quintal dos Monstros</title>
     <link rel="icon" href="/brand/quintal.ico" sizes="any" />
     <link rel="stylesheet" href="/main.css?v=4" />
-    <link rel="stylesheet" href="/play/play.css?v=5" />
-    <script src="/account.js?v=10" type="module"></script>
+    <link rel="stylesheet" href="/play/play.css?v=6" />
+    <script src="/account.js?v=11" type="module"></script>
   </head>
   <body id="site">
     <header class="masthead">
@@ -16,36 +16,43 @@
         <span class="brand-mark" aria-hidden="true">Q</span>
         <span>Quintal dos Monstros</span>
       </a>
-      <nav aria-label="Servidor">
-        <a id="nav-game" class="button subtle" href="#jogo" hidden>Jogar</a>
-        <a id="nav-friends" class="button subtle" href="#amigos" hidden>Amigos</a>
-        <a id="nav-account" class="button subtle" href="#conta" hidden>Conta <span id="nav-player-name"></span></a>
-        <a id="nav-moderation" class="button subtle" href="#moderacao" hidden>Moderação</a>
-      </nav>
-      <nav id="game-settings" aria-label="Opções do jogo" hidden>
-        <label class="graphics-quality">
-          Qualidade
-          <select id="graphics-quality">
-            <option value="performance" selected>Desempenho</option>
-            <option value="balanced">Equilibrada</option>
-            <option value="sharp">Nítida</option>
-          </select>
-        </label>
-        <button class="button" id="fullscreen" type="button" title="Pressione Esc para sair da tela cheia" hidden>Tela cheia</button>
-      </nav>
+      <span id="nav-player-name" hidden></span>
     </header>
 
     <main>
-      <section id="game" aria-label="Área do jogo" hidden>
-        <div id="game-stage"></div>
-        <div id="game-message">
-          <p id="status" role="status">Carregando o jogo…</p>
-          <button id="retry-game" class="button" type="button" hidden>Abrir o jogo</button>
+      <section id="game-workspace" aria-label="Jogo" hidden>
+        <header id="game-settings" aria-label="Opções do jogo">
+          <strong>Seu quintal</strong>
+          <label class="graphics-quality">
+            Qualidade
+            <select id="graphics-quality">
+              <option value="performance" selected>Desempenho</option>
+              <option value="balanced">Equilibrada</option>
+              <option value="sharp">Nítida</option>
+            </select>
+          </label>
+          <button class="button" id="fullscreen" type="button" title="Pressione Esc para sair da tela cheia" hidden>Tela cheia</button>
+        </header>
+        <div id="game" aria-label="Área do jogo">
+          <div id="game-stage"></div>
+          <div id="game-message">
+            <p id="status" role="status">Carregando o jogo…</p>
+            <button id="retry-game" class="button" type="button" hidden>Abrir o jogo</button>
+          </div>
+          <p id="fullscreen-status" class="feedback" role="status" hidden></p>
         </div>
-        <p id="fullscreen-status" class="feedback" role="status" hidden></p>
       </section>
       <div id="site-content">
-      <a id="close-panel" class="button subtle" href="#jogo" hidden>Voltar ao jogo</a>
+      <nav id="panel-navigation" aria-label="Servidor" hidden>
+        <a class="button subtle" href="#jogo" data-view="jogo">Início</a>
+        <a class="button subtle" href="#amigos" data-view="amigos">Amigos <span id="nav-friend-count" class="count-badge" aria-live="polite" hidden></span></a>
+        <a class="button subtle" href="#ranking" data-view="ranking">Ranking</a>
+        <a class="button subtle" href="#ataques" data-view="ataques">Ataques</a>
+        <a class="button subtle" href="#noticias" data-view="noticias">Notícias</a>
+        <a class="button subtle" href="#conta" data-view="conta">Minha conta</a>
+        <a class="button subtle" href="#loja" data-view="loja">Loja de Shiny</a>
+        <a class="button subtle" href="#moderacao" data-view="moderacao" hidden>Moderação</a>
+      </nav>
       <p id="feedback" class="feedback" role="status" hidden></p>
       <noscript><p>Ative o JavaScript para entrar na sua conta.</p></noscript>
       <section id="guest" class="login-layout" aria-labelledby="login-title" hidden>
@@ -86,9 +93,16 @@
       </section>
 
       <section id="account" aria-label="Painel do servidor" hidden>
+        <section id="community-panel" aria-live="polite" hidden></section>
         <section id="player-home" class="panel player-home" aria-labelledby="account-title" hidden>
           <h2 id="account-title"></h2>
           <p id="account-role" class="secondary"></p>
+          <p id="account-email" class="secondary"></p>
+          <div class="row-actions account-tools">
+            <button id="own-profile" class="button" type="button">Meu perfil</button>
+            <a href="#fan-tastico" class="button">Fan-Tástico</a>
+            <a href="#credenciais" class="button">E-mail e senha</a>
+          </div>
           <form id="preferences">
             <label for="account-language">Idioma do jogo</label>
             <select id="account-language" name="language" data-game-language required></select>
@@ -132,7 +146,20 @@
             </section>
           </div>
         </section>
-        <section id="moderation" class="panel moderation" aria-labelledby="players-title" hidden>
+        <section id="moderation" aria-labelledby="moderation-title" hidden>
+          <h2 id="moderation-title">Moderação</h2>
+          <nav class="panel-tabs" aria-label="Seções de moderação">
+            <a class="button subtle" href="#moderacao" data-mod="jogadores">Jogadores</a>
+            <a class="button subtle" href="#moderacao/vps" data-mod="vps">Dados da VPS</a>
+            <a class="button subtle" href="#moderacao/quintais" data-mod="quintais">Quintais</a>
+            <a class="button subtle" href="#moderacao/presentes" data-mod="presentes">Presentes</a>
+            <a class="button subtle" href="#moderacao/krallen" data-mod="krallen">Krallen</a>
+            <a class="button subtle" href="#moderacao/shiny" data-mod="shiny">Distribuir Shiny</a>
+            <a class="button subtle" href="#moderacao/noticias" data-mod="noticias">Publicações</a>
+            <a class="button subtle" href="#moderacao/fan-tastico" data-mod="fan-tastico">Fan-Tástico</a>
+          </nav>
+          <div id="moderation-panel" hidden></div>
+          <section id="mod-players" class="panel moderation" aria-labelledby="players-title">
           <div class="panel-heading">
             <div>
               <h2 id="players-title">Jogadores</h2>
@@ -166,6 +193,7 @@
             <span id="page-number"></span>
             <button id="next" class="button" type="button">Próxima</button>
           </div>
+          </section>
         </section>
       </section>
       <form id="recovery" class="panel login-form" hidden>

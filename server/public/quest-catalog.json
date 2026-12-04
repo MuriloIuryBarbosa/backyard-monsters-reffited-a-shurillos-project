@@ -1,0 +1,743 @@
+{
+  "missions": [
+    {
+      "id": "C0",
+      "region": "surface",
+      "title": "Construa a Prefeitura",
+      "image": "popups/building-townhall.png"
+    },
+    {
+      "id": "C1",
+      "region": "surface",
+      "title": "A Colheita Começa",
+      "image": "popups/completequest.png"
+    },
+    {
+      "id": "C8",
+      "region": "surface",
+      "title": "Abrir para negócios",
+      "image": "popups/building-store.png"
+    },
+    {
+      "id": "U1",
+      "region": "surface",
+      "title": "Próximo nível",
+      "image": "missionicon/cat_construction.png"
+    },
+    {
+      "id": "T1",
+      "region": "surface",
+      "title": "Torre Sniper",
+      "image": "missionicon/icon_sniper.png"
+    },
+    {
+      "id": "D1",
+      "region": "surface",
+      "title": "First Blood",
+      "image": "missionicon/icon_First-Blood.png"
+    },
+    {
+      "id": "CR3",
+      "region": "surface",
+      "title": "Lar doce lar...",
+      "image": "missionicon/icon_housing.png"
+    },
+    {
+      "id": "C18",
+      "region": "surface",
+      "title": "Lançador",
+      "image": "missionicon/icon_flinger.png"
+    },
+    {
+      "id": "C17",
+      "region": "surface",
+      "title": "Mapas de monstros",
+      "image": "missionicon/icon_maproom.png"
+    },
+    {
+      "id": "WM1",
+      "region": "surface",
+      "title": "Destruidor Júnior",
+      "image": "popups/tribe_legionnaire.v2.png"
+    },
+    {
+      "id": "CR2",
+      "region": "surface",
+      "title": "Começar a Encubar",
+      "image": "popups/building-hatchery.png"
+    },
+    {
+      "id": "C51",
+      "region": "surface",
+      "title": "Catapulta",
+      "image": "popups/building-catapult.png"
+    },
+    {
+      "id": "S1",
+      "region": "surface",
+      "title": "Silo de Armazenamento",
+      "image": "popups/building-storage.v2.png"
+    },
+    {
+      "id": "M1",
+      "region": "surface",
+      "title": "Sopa de cogumelos",
+      "image": "popups/mushroomsoup.png"
+    },
+    {
+      "id": "CR1",
+      "region": "surface",
+      "title": "Armário de Monstros",
+      "image": "popups/building-monsterlocker.v2.png"
+    },
+    {
+      "id": "C3",
+      "region": "surface",
+      "title": "Próximo Nível II",
+      "image": "popups/nextlevel2.v2.png"
+    },
+    {
+      "id": "C13",
+      "region": "surface",
+      "title": "Prefeitura Nível 2",
+      "image": "popups/building-townhall.png"
+    },
+    {
+      "id": "T2",
+      "region": "surface",
+      "title": "Torre de Canhão",
+      "image": "popups/building-cannon.png"
+    },
+    {
+      "id": "T3",
+      "region": "surface",
+      "title": "Torre de Tesla",
+      "image": "popups/front_page/fp_tesla.jpg"
+    },
+    {
+      "id": "C9",
+      "region": "surface",
+      "title": "Quebrador de Gravetos Nivel 3",
+      "image": "buildings/twigsnapper.v2/top.3.png"
+    },
+    {
+      "id": "C10",
+      "region": "surface",
+      "title": "Coletor de Pedras Nível 3",
+      "image": "buildings/pebbleshiner.v2/top.3.png"
+    },
+    {
+      "id": "C11",
+      "region": "surface",
+      "title": "Espremedor de Massinha Nível 3",
+      "image": "buildings/puttysquisher.v2/top.3.png"
+    },
+    {
+      "id": "C12",
+      "region": "surface",
+      "title": "Fábrica de Gooleca Nível 3",
+      "image": "buildings/goofactory.v2/top.3.png"
+    },
+    {
+      "id": "S2",
+      "region": "surface",
+      "title": "Silo de Armazenamento Nível 2",
+      "image": "popups/building-storage.v2.png"
+    },
+    {
+      "id": "C4",
+      "region": "surface",
+      "title": "Quebrador de Gravetos Nivel 4",
+      "image": "buildings/twigsnapper.v2/top.3.png"
+    },
+    {
+      "id": "M4",
+      "region": "surface",
+      "title": "Cogumelos Dourados",
+      "image": "popups/goldmushroom.png"
+    },
+    {
+      "id": "C5",
+      "region": "surface",
+      "title": "Lustrador de Pedras Nível 4",
+      "image": "buildings/pebbleshiner.v2/top.3.png"
+    },
+    {
+      "id": "C6",
+      "region": "surface",
+      "title": "Espremedor de massinha Nível 4",
+      "image": "buildings/puttysquisher.v2/top.3.png"
+    },
+    {
+      "id": "C7",
+      "region": "surface",
+      "title": "Fábrica de Gooleca Nível 4",
+      "image": "buildings/goofactory.v2/top.3.png"
+    },
+    {
+      "id": "C14",
+      "region": "surface",
+      "title": "Prefeitura Nível 3",
+      "image": "popups/building-townhall-L3.v2.png"
+    },
+    {
+      "id": "S3",
+      "region": "surface",
+      "title": "Silo de Armazenamento Nível 3",
+      "image": "popups/building-storage.v2.png"
+    },
+    {
+      "id": "C15",
+      "region": "surface",
+      "title": "Prefeitura Nível 4",
+      "image": "popups/building-townhall-L4.v2.png"
+    },
+    {
+      "id": "S4",
+      "region": "surface",
+      "title": "Silo de Armazenamento Nível 4",
+      "image": "popups/building-storage.v2.png"
+    },
+    {
+      "id": "C16",
+      "region": "surface",
+      "title": "Prefeitura Nível 5",
+      "image": "popups/building-townhall-L5.v2.png"
+    },
+    {
+      "id": "S5",
+      "region": "surface",
+      "title": "Silo de Armazenamento Nível 5",
+      "image": "popups/building-storage.v2.png"
+    },
+    {
+      "id": "M2",
+      "region": "surface",
+      "title": "Pizza de Cogumelos",
+      "image": "popups/mushroomsoup.png"
+    },
+    {
+      "id": "M5",
+      "region": "surface",
+      "title": "Cogumelos Dourados Brilhantes",
+      "image": "popups/mushroombling.png"
+    },
+    {
+      "id": "M6",
+      "region": "surface",
+      "title": "Jackpot de Cogumelos Dourados",
+      "image": "popups/slotmachine.png"
+    },
+    {
+      "id": "M3",
+      "region": "surface",
+      "title": "Hambúrguer de Cogumelos",
+      "image": "popups/burger.png"
+    },
+    {
+      "id": "BL1",
+      "region": "surface",
+      "title": "Triturador de Monstros",
+      "image": "missionicon/icon_monsterjuice.png"
+    },
+    {
+      "id": "BL2",
+      "region": "surface",
+      "title": "Batida de monstros",
+      "image": "popups/smoothie.v2.png"
+    },
+    {
+      "id": "BL3",
+      "region": "surface",
+      "title": "Milkshake de monstro",
+      "image": "popups/monstershake.v2.png"
+    },
+    {
+      "id": "BL4",
+      "region": "surface",
+      "title": "Marguerita de Monstro",
+      "image": "popups/margarita.png"
+    },
+    {
+      "id": "BK1",
+      "region": "surface",
+      "title": "Recolhedor de Recursos",
+      "image": "popups/gatherer.v2.png"
+    },
+    {
+      "id": "BK2",
+      "region": "surface",
+      "title": "Coletor de Recursos",
+      "image": "popups/trenchcoat.v2.png"
+    },
+    {
+      "id": "BK3",
+      "region": "surface",
+      "title": "Comerciante de Recursos",
+      "image": "popups/wallstreet.v2.png"
+    },
+    {
+      "id": "BK4",
+      "region": "surface",
+      "title": "Magnata de recursos",
+      "image": "missionicon/icon_mogul.png"
+    },
+    {
+      "id": "WM2",
+      "region": "surface",
+      "title": "Destruidor Novato",
+      "image": "popups/tribe_kozu.v2.png"
+    },
+    {
+      "id": "WM3",
+      "region": "surface",
+      "title": "Destruidor Selvagem",
+      "image": "popups/tribe_abunakki.v2.png"
+    },
+    {
+      "id": "WM4",
+      "region": "surface",
+      "title": "Destruidor Aterrorizante",
+      "image": "popups/tribe_dreadnaut.v2.png"
+    },
+    {
+      "id": "HG1",
+      "region": "surface",
+      "title": "Gerar Gorgon",
+      "image": "missionicon/icon_G1-L1.png"
+    },
+    {
+      "id": "UG1",
+      "region": "surface",
+      "title": "Gorgon, o Grande",
+      "image": "missionicon/icon_G1-L6.png"
+    },
+    {
+      "id": "HG2",
+      "region": "surface",
+      "title": "Criou o Drull",
+      "image": "missionicon/icon_G2-L1.png"
+    },
+    {
+      "id": "UG2",
+      "region": "surface",
+      "title": "Drull, o Destruidor",
+      "image": "missionicon/icon_G2-L6.png"
+    },
+    {
+      "id": "HG3",
+      "region": "surface",
+      "title": "Gerar Fomor",
+      "image": "popups/G3_L1-150.png"
+    },
+    {
+      "id": "UG3",
+      "region": "surface",
+      "title": "Fomor, o Destemido",
+      "image": "missionicon/icon_G3-L6.png"
+    },
+    {
+      "id": "GA1",
+      "region": "surface",
+      "title": "The Gift of Giving",
+      "image": "missionicon/icon_brasscoin.png"
+    },
+    {
+      "id": "GA2",
+      "region": "surface",
+      "title": "Presentes Monstruosos",
+      "image": "missionicon/icon_silvercoin.png"
+    },
+    {
+      "id": "GA3",
+      "region": "surface",
+      "title": "Monstro Noel",
+      "image": "missionicon/icon_goldcoin.png"
+    },
+    {
+      "id": "FAN",
+      "region": "surface",
+      "title": "Fan-Tástico!",
+      "image": "popups/fantastic.v2.png"
+    },
+    {
+      "id": "INVITE1",
+      "region": "surface",
+      "title": "Monstro Amigável",
+      "image": "missionicon/icon_shiny.png"
+    },
+    {
+      "id": "INVITE5",
+      "region": "surface",
+      "title": "Banda de Monstros",
+      "image": "missionicon/icon_shiny.png"
+    },
+    {
+      "id": "INVITE10",
+      "region": "surface",
+      "title": "Festa de Monstros",
+      "image": "missionicon/icon_shiny.png"
+    },
+    {
+      "id": "EM1",
+      "region": "surface",
+      "title": "Encerrar silêncio de rádio",
+      "image": "popups/radiotower.png"
+    },
+    {
+      "id": "UC2",
+      "region": "surface",
+      "title": "Desbloquear … · UC2",
+      "image": "popups/monster2.v2.png"
+    },
+    {
+      "id": "UC3",
+      "region": "surface",
+      "title": "Desbloquear … · UC3",
+      "image": "popups/monster3.v2.png"
+    },
+    {
+      "id": "UC4",
+      "region": "surface",
+      "title": "Desbloquear … · UC4",
+      "image": "popups/monster4.v2.png"
+    },
+    {
+      "id": "UC5",
+      "region": "surface",
+      "title": "Desbloquear … · UC5",
+      "image": "popups/monster5.v2.png"
+    },
+    {
+      "id": "UC6",
+      "region": "surface",
+      "title": "Desbloquear … · UC6",
+      "image": "popups/monster6.v2.png"
+    },
+    {
+      "id": "UC7",
+      "region": "surface",
+      "title": "Desbloquear … · UC7",
+      "image": "popups/monster7.v2.png"
+    },
+    {
+      "id": "UC8",
+      "region": "surface",
+      "title": "Desbloquear … · UC8",
+      "image": "popups/monster8.v2.png"
+    },
+    {
+      "id": "UC9",
+      "region": "surface",
+      "title": "Desbloquear … · UC9",
+      "image": "popups/monster9.v2.png"
+    },
+    {
+      "id": "UC10",
+      "region": "surface",
+      "title": "Desbloquear … · UC10",
+      "image": "popups/monster10.v2.png"
+    },
+    {
+      "id": "UC11",
+      "region": "surface",
+      "title": "Desbloquear … · UC11",
+      "image": "popups/monster11.v2.png"
+    },
+    {
+      "id": "UC12",
+      "region": "surface",
+      "title": "Desbloquear … · UC12",
+      "image": "popups/monster12.v2.png"
+    },
+    {
+      "id": "UC13",
+      "region": "surface",
+      "title": "Desbloquear … · UC13",
+      "image": "popups/monster13.v2.png"
+    },
+    {
+      "id": "SW4",
+      "region": "surface",
+      "title": "Desbloquear … · SW4",
+      "image": "missionicon/icon_siegeweapon_decoy.v2.png"
+    },
+    {
+      "id": "SW5",
+      "region": "surface",
+      "title": "Desbloquear … · SW5",
+      "image": "missionicon/icon_siegeweapon_vacuum.v2.png"
+    },
+    {
+      "id": "SW6",
+      "region": "surface",
+      "title": "Desbloquear … · SW6",
+      "image": "missionicon/icon_siegeweapon_jars.v2.png"
+    },
+    {
+      "id": "SW7",
+      "region": "surface",
+      "title": "Atualizar … · SW7",
+      "image": "missionicon/icon_siegeweapon_decoy.v2.png"
+    },
+    {
+      "id": "SW8",
+      "region": "surface",
+      "title": "Atualizar … · SW8",
+      "image": "missionicon/icon_siegeweapon_vacuum.v2.png"
+    },
+    {
+      "id": "SW9",
+      "region": "surface",
+      "title": "Atualizar … · SW9",
+      "image": "missionicon/icon_siegeweapon_jars.v2.png"
+    },
+    {
+      "id": "SW10",
+      "region": "surface",
+      "title": "Atualizar … · SW10",
+      "image": "missionicon/icon_siegeweapon_decoy.v2.png"
+    },
+    {
+      "id": "SW11",
+      "region": "surface",
+      "title": "Atualizar … · SW11",
+      "image": "missionicon/icon_siegeweapon_vacuum.v2.png"
+    },
+    {
+      "id": "SW12",
+      "region": "surface",
+      "title": "Atualizar … · SW12",
+      "image": "missionicon/icon_siegeweapon_jars.v2.png"
+    },
+    {
+      "id": "IT1",
+      "region": "inferno",
+      "title": "Construa um Franco Atirador",
+      "image": "popups/building-sharpshooter.png"
+    },
+    {
+      "id": "ICR3",
+      "region": "inferno",
+      "title": "Construa um Complexo",
+      "image": "popups/building-compound.png"
+    },
+    {
+      "id": "ICR2",
+      "region": "inferno",
+      "title": "Construa um Incubadora",
+      "image": "popups/building-incubator.png"
+    },
+    {
+      "id": "IC3",
+      "region": "inferno",
+      "title": "Próximo Nível II",
+      "image": "popups/nextlevel2.v2.png"
+    },
+    {
+      "id": "IT2",
+      "region": "inferno",
+      "title": "Construa um Torre Canhão",
+      "image": "popups/building-blast_tower.png"
+    },
+    {
+      "id": "IC13",
+      "region": "inferno",
+      "title": "Atualize o Saguão Subterrâneo para o Nível 2",
+      "image": "buildings/itownhall/top.1.v2.png"
+    },
+    {
+      "id": "ICR1",
+      "region": "inferno",
+      "title": "Atualize o Caixa-forte para o Nível 1",
+      "image": "popups/building-strongbox.png"
+    },
+    {
+      "id": "IUC2",
+      "region": "inferno",
+      "title": "Desbloquear Zagnoid",
+      "image": "monsters/zagnoid.png"
+    },
+    {
+      "id": "IUC3",
+      "region": "inferno",
+      "title": "Desbloquear Malphus",
+      "image": "monsters/malphus.png"
+    },
+    {
+      "id": "IC9",
+      "region": "inferno",
+      "title": "Atualize o Pulverizador de Ossos para o Nível 3",
+      "image": "popups/building-bone-cruncher.png"
+    },
+    {
+      "id": "IC10",
+      "region": "inferno",
+      "title": "Atualize o Extrator de Carvão para o Nível 3",
+      "image": "popups/building-coal-extractor.png"
+    },
+    {
+      "id": "IC11",
+      "region": "inferno",
+      "title": "Atualize o Misturador de Enxofre para o Nível 3",
+      "image": "popups/building-sulfur-swirler.png"
+    },
+    {
+      "id": "IC12",
+      "region": "inferno",
+      "title": "Atualize o Bomba de Magma para o Nível 3",
+      "image": "popups/building-magma-pump.png"
+    },
+    {
+      "id": "IS2",
+      "region": "inferno",
+      "title": "Atualize o Casulo de Recursos para o Nível 3",
+      "image": "popups/building-resource_pod.png"
+    },
+    {
+      "id": "IBK1",
+      "region": "inferno",
+      "title": "Recolhedor de Recursos",
+      "image": "popups/gatherer.png"
+    },
+    {
+      "id": "IC4",
+      "region": "inferno",
+      "title": "Atualize o Pulverizador de Ossos para o Nível 4",
+      "image": "popups/building-bone-cruncher.png"
+    },
+    {
+      "id": "IC5",
+      "region": "inferno",
+      "title": "Atualize o Extrator de Carvão para o Nível 4",
+      "image": "popups/building-coal-extractor.png"
+    },
+    {
+      "id": "IC6",
+      "region": "inferno",
+      "title": "Atualize o Misturador de Enxofre para o Nível 4",
+      "image": "popups/building-sulfur-swirler.png"
+    },
+    {
+      "id": "IC7",
+      "region": "inferno",
+      "title": "Atualize o Bomba de Magma para o Nível 4",
+      "image": "popups/building-magma-pump.png"
+    },
+    {
+      "id": "IS3",
+      "region": "inferno",
+      "title": "Atualize o Casulo de Recursos para o Nível 3",
+      "image": "popups/building-resource_pod.png"
+    },
+    {
+      "id": "IC14",
+      "region": "inferno",
+      "title": "Atualize o Saguão Subterrâneo para o Nível 3",
+      "image": "buildings/itownhall/top.2.v2.png"
+    },
+    {
+      "id": "IS4",
+      "region": "inferno",
+      "title": "Atualize o Casulo de Recursos para o Nível 4",
+      "image": "popups/building-resource_pod.png"
+    },
+    {
+      "id": "IS5",
+      "region": "inferno",
+      "title": "Atualize o Casulo de Recursos para o Nível 5",
+      "image": "popups/building-resource_pod.png"
+    },
+    {
+      "id": "IC17",
+      "region": "inferno",
+      "title": "Construa um Academia Infernal",
+      "image": "buildingbuttons/inferno_monster_academy.jpg"
+    },
+    {
+      "id": "IUC5",
+      "region": "inferno",
+      "title": "Desbloquear Valgos",
+      "image": "monsters/valgos.png"
+    },
+    {
+      "id": "IUC6",
+      "region": "inferno",
+      "title": "Desbloquear Grokus",
+      "image": "monsters/grokus.v2.png"
+    },
+    {
+      "id": "IT3",
+      "region": "inferno",
+      "title": "Construa um Magma Tower",
+      "image": "buildingbuttons/magma_tower.v2.jpg"
+    },
+    {
+      "id": "IQT1",
+      "region": "inferno",
+      "title": "Construa um Quake Tower",
+      "image": "buildingbuttons/quake_tower.v2.jpg"
+    },
+    {
+      "id": "IBK2",
+      "region": "inferno",
+      "title": "Coletor de Recursos",
+      "image": "popups/trenchcoat.png"
+    },
+    {
+      "id": "IC15",
+      "region": "inferno",
+      "title": "Atualize o Saguão Subterrâneo para o Nível 4",
+      "image": "buildings/itownhall/top.3.v2.png"
+    },
+    {
+      "id": "IUC10",
+      "region": "inferno",
+      "title": "Desbloquear Balthazar",
+      "image": "monsters/balthazar.png"
+    },
+    {
+      "id": "IUC11",
+      "region": "inferno",
+      "title": "Desbloquear Sabnox",
+      "image": "monsters/sabnox.png"
+    },
+    {
+      "id": "IUT3",
+      "region": "inferno",
+      "title": "Atualize o Magma Tower para o Nível 3",
+      "image": "buildingbuttons/magma_tower.v2.jpg"
+    },
+    {
+      "id": "IQT3",
+      "region": "inferno",
+      "title": "Atualize o Quake Tower para o Nível 3",
+      "image": "buildingbuttons/quake_tower.v2.jpg"
+    },
+    {
+      "id": "IC16",
+      "region": "inferno",
+      "title": "Atualize o Saguão Subterrâneo para o Nível 5",
+      "image": "buildings/itownhall/top.3.v2.png"
+    },
+    {
+      "id": "IUC12",
+      "region": "inferno",
+      "title": "Desbloquear King Wormzer",
+      "image": "monsters/wormzer.png"
+    },
+    {
+      "id": "IBK3",
+      "region": "inferno",
+      "title": "Comerciante de Recursos",
+      "image": "popups/wallstreet.png"
+    },
+    {
+      "id": "IBK4",
+      "region": "inferno",
+      "title": "Magnata de recursos",
+      "image": "missionicon/icon_mogul.png"
+    }
+  ],
+  "fallbackImage": "popups/completequest.png"
+}
