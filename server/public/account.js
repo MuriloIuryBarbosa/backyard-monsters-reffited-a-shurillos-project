@@ -1,5 +1,5 @@
 import { createFriendsView } from "./friends.js";
-import { showGameEntry, startGame, stopGame } from "./play/play.js?v=9";
+import { showGameEntry, startGame, stopGame } from "./play/play.js?v=10";
 
 const find = (selector) => document.querySelector(selector);
 const loginForm = find("#login");

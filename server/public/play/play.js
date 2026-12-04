@@ -21,7 +21,7 @@ try {
   // The page can still run without local storage.
 }
 
-const graphicsProfile = () => GRAPHICS_PROFILES[quality.value] ?? GRAPHICS_PROFILES.balanced;
+const graphicsProfile = () => GRAPHICS_PROFILES[quality.value] ?? GRAPHICS_PROFILES.performance;
 
 function fitStage() {
   const { clientWidth: width, clientHeight: height } = game;
