@@ -85,6 +85,7 @@ internal sealed partial class LauncherForm
         newsNav = AsyncButton("Notícias", async delegate
         {
             ShowView(newsTab, newsNav);
+            ShowNewsReader();
             await LoadNews();
         });
         navigation = new[] { homeNav, friendsNav, rankingNav, newsNav, accountNav, shopNav, modNav };
@@ -125,6 +126,7 @@ internal sealed partial class LauncherForm
     {
         foreach (var item in navigation) item.Visible = signedIn;
         modNav.Visible = Moderator;
+        manageNewsButton.Visible = Moderator;
         logoffButton.Visible = signedIn;
         serverCounters.Visible = signedIn;
         if (signedIn)

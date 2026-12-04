@@ -32,6 +32,8 @@ O launcher exibe **Moderação** para as contas com esse papel. O painel permite
 
 Em **Moderação → Distribuir Shiny**, a promoção de cadastro define o saldo inicial, o período e um limite opcional para as primeiras contas. O padrão do formulário é 5.000 Shiny. O servidor reserva o saldo no cadastro elegível e o coloca no primeiro quintal principal do jogador. Para eventos, o envio em massa seleciona quintais principais salvos no intervalo informado. O painel exibe a prévia, pede confirmação e registra quantas contas receberam o crédito.
 
+Em **Notícias → Gerenciar publicações**, a moderação pode escrever e revisar rascunhos, publicá-los ou retirá-los do feed. Uma notícia publicada aparece para os jogadores conectados quando abrem **Notícias**. Quem já está lendo o feed na versão 1.6.0 ou superior recebe a atualização em até 30 segundos durante o uso normal.
+
 Em **Caçada ao Krallen**, a moderação pode definir a abertura do evento, os mapas elegíveis, o nível mínimo do Centro da Cidade e as metas de saque. Alterações nas regras entram em vigor na rodada seguinte.
 
 ## Operação do servidor

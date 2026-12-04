@@ -21,7 +21,7 @@ internal sealed partial class LauncherForm
     {
         var sections = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 6, RowCount = 1,
             Padding = new Padding(10, 7, 2, 7) };
-        for (int i = 0; i < sections.ColumnCount; i++) sections.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / sections.ColumnCount));
+        foreach (int width in new[] { 16, 21, 14, 18, 15, 16 }) sections.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, width));
         AddModerationSection(sections, ModerationSection.Players, "Jogadores", async () =>
         {
             ShowModerationPlayers();

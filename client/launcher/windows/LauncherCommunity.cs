@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Globalization;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -17,6 +18,7 @@ internal sealed partial class LauncherForm
         AccessibleName = "Jogadores cadastrados e online",
     };
     private readonly Timer overviewTimer = new Timer { Interval = 30000 };
+    private readonly Panel newsReader = new Panel { Dock = DockStyle.Fill, BackColor = LauncherTheme.Surface, Padding = new Padding(18) };
     private readonly RichTextBox newsArticles = new RichTextBox
     {
         Dock = DockStyle.Fill, ReadOnly = true, HideSelection = true, DetectUrls = false,
@@ -26,6 +28,9 @@ internal sealed partial class LauncherForm
     private Button rankingNav, newsNav, logoffButton, rankPrevious, rankNext;
     private int rankingPage = 1;
     private AccountApi fetchingOverview;
+    private AccountApi refreshingNews;
+    private long newsRequest;
+    private NewsArticle[] renderedNews;
 
     private void BuildCommunity()
     {
@@ -48,12 +53,15 @@ internal sealed partial class LauncherForm
         newsToolbar.Dock = DockStyle.Top;
         newsToolbar.Height = 54;
         newsToolbar.Controls.Add(AsyncButton("Atualizar notícias", LoadNews));
-        var newsPanel = new Panel { Dock = DockStyle.Fill, BackColor = LauncherTheme.Surface, Padding = new Padding(18) };
-        newsPanel.Controls.Add(newsArticles);
-        newsPanel.Controls.Add(newsToolbar);
-        newsTab.Controls.Add(newsPanel);
+        manageNewsButton = AsyncButton("Gerenciar publicações", () => OpenNewsManagement(1));
+        newsToolbar.Controls.Add(manageNewsButton);
+        newsReader.Controls.Add(newsArticles);
+        newsReader.Controls.Add(newsToolbar);
+        newsTab.Controls.Add(newsReader);
+        BuildNewsManagement();
 
         overviewTimer.Tick += RefreshOverview;
+        overviewTimer.Tick += RefreshOpenNews;
     }
 
     private async Task LoadRanking(int pageNumber)
@@ -72,9 +80,16 @@ internal sealed partial class LauncherForm
 
     private async Task LoadNews()
     {
-        var feed = await api.Send<NewsFeed>("GET", "news");
+        var requestApi = api;
+        long request = ++newsRequest;
+        var feed = await requestApi.Send<NewsFeed>("GET", "news");
+        if (IsDisposed || account == null || requestApi != api || request != newsRequest) return;
+        var articles = feed.articles ?? new NewsArticle[0];
+        if (renderedNews != null && articles.Length == renderedNews.Length && articles.Zip(renderedNews, (a, b) =>
+            a.title == b.title && a.body == b.body && a.publishedOn == b.publishedOn).All(same => same)) return;
+        renderedNews = articles;
         newsArticles.Clear();
-        foreach (var article in feed.articles ?? new NewsArticle[0])
+        foreach (var article in articles)
         {
             DateTime date;
             if (DateTime.TryParseExact(article.publishedOn, "yyyy-MM-dd", CultureInfo.InvariantCulture,
@@ -87,6 +102,16 @@ internal sealed partial class LauncherForm
             AppendNews("Nenhuma notícia publicada.", LauncherTheme.Body, LauncherTheme.Muted);
         newsArticles.Select(0, 0);
         newsArticles.ScrollToCaret();
+    }
+
+    private async void RefreshOpenNews(object sender, EventArgs e)
+    {
+        if (account == null || currentView != newsTab || !newsReader.Visible || refreshingNews == api || busy) return;
+        var requestApi = api;
+        refreshingNews = requestApi;
+        try { await LoadNews(); }
+        catch (Exception) { /* Keep the last feed when a background refresh fails. */ }
+        finally { if (refreshingNews == requestApi) refreshingNews = null; }
     }
 
     private void AppendNews(string text, Font font, Color color)
@@ -103,7 +128,10 @@ internal sealed partial class LauncherForm
         rankPageLabel.Text = "Página 1";
         rankPrevious.Enabled = rankNext.Enabled = false;
         rankedPlayers.Rows.Clear();
+        newsRequest++;
+        renderedNews = null;
         newsArticles.Clear();
+        newsManagementRows.Rows.Clear();
     }
 
     private async void RefreshOverview(object sender, EventArgs e)

@@ -39,6 +39,7 @@ import {
   signupPromotionSchema, updateSignupPromotion,
 } from "./services/launcher/moderationShiny.js";
 import { logger } from "./utils/logger.js";
+import { changeNewsArticle, createNewsDraft, launcherNews, moderationNews, newsChangeSchema, newsDraftSchema } from "./services/launcher/news.js";
 
 const website = new Router({ prefix: "/account" });
 const SESSION_COOKIE = "bymr_website";
@@ -63,14 +64,6 @@ const playersQuery = z.object({
   status: z.enum(["active", "archived"]).default("active"),
 });
 const rankingPage = z.coerce.number().int().min(1).max(100000).default(1);
-const launcherNews = z.object({
-  articles: z.array(z.object({
-    publishedOn: z.iso.date(),
-    title: z.string().trim().min(1).max(120),
-    body: z.string().trim().min(1).max(4000),
-  })).max(30),
-});
-const launcherNewsFile = Bun.file(new URL("./config/launcher-news.json", import.meta.url));
 
 function fail(status: Status, message: string): never {
   throw new ClientSafeError({ status, message, data: {} });
@@ -262,9 +255,20 @@ website.get("/profiles/:id", websiteAuth, publicReadLimiter, async (ctx) => {
   ctx.body = profile;
 });
 website.get("/news", websiteAuth, publicReadLimiter, async (ctx) => {
-  const news = launcherNews.parse(await launcherNewsFile.json());
-  news.articles.sort((a, b) => b.publishedOn.localeCompare(a.publishedOn));
-  ctx.body = news;
+  ctx.body = await launcherNews();
+});
+
+website.get("/moderation/news", websiteAuth, moderatorOnly, publicReadLimiter, async (ctx) => {
+  ctx.body = await moderationNews(rankingPage.parse(ctx.query.page));
+});
+
+website.post("/moderation/news", sameOrigin, websiteAuth, moderatorOnly, async (ctx) => {
+  ctx.body = await createNewsDraft(ctx.authUser.userid, newsDraftSchema.parse(ctx.request.body));
+  ctx.status = Status.CREATED;
+});
+
+website.patch("/moderation/news/:id", sameOrigin, websiteAuth, moderatorOnly, async (ctx) => {
+  ctx.body = await changeNewsArticle(ctx.authUser.userid, z.uuid().parse(ctx.params.id), newsChangeSchema.parse(ctx.request.body));
 });
 
 website.get("/moderation/database", websiteAuth, moderatorOnly, publicReadLimiter, async (ctx) => {
