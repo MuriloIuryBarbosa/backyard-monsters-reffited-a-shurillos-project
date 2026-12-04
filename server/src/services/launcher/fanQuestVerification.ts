@@ -27,7 +27,7 @@ export async function fanQuestStatus(userId: number) {
   })[]>(`
     SELECT f.handle, f.code, f.verified_at IS NOT NULL AS verified, s.fan, s.quests, s.storedata
     FROM bym."user" u
-    LEFT JOIN bym."save" s ON s.basesaveid = u.save_id
+    LEFT JOIN bym."save" s ON s.basesaveid = u.save_basesaveid
     LEFT JOIN bym.fan_quest_verification f ON f.user_id = u.userid
     WHERE u.userid = ?`, [userId]);
   const completed = row?.verified || hasCompletedFanQuest(row);
@@ -70,7 +70,7 @@ export async function approveFanQuest(actor: number, userId: number, code: strin
       const [yard] = await em.execute<{ basesaveid: number; fan: number; quests: Record<string, unknown> | null;
         storedata: Record<string, unknown> | null; credits: number }[]>(`
         SELECT s.basesaveid, s.fan, s.quests, s.storedata, s.credits
-        FROM bym."user" u JOIN bym."save" s ON s.basesaveid = u.save_id
+        FROM bym."user" u JOIN bym."save" s ON s.basesaveid = u.save_basesaveid
         WHERE u.userid = ? AND NOT u.banned AND u.archived_at IS NULL AND s.type = ?
         FOR UPDATE OF s`, [userId, BaseType.MAIN]);
       if (!yard) fail(Status.CONFLICT, "O jogador precisa abrir seu quintal principal antes da aprovação.");
