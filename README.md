@@ -1,6 +1,6 @@
 # Quintal dos Monstros
 
-[**Baixar o instalador para Windows**](https://github.com/MuriloIuryBarbosa/backyard-monsters-reffited-a-shurillos-project/releases/latest/download/Quintal-dos-Monstros-Setup.exe)
+[**Baixar o instalador para Windows (v1.6.1)**](https://github.com/MuriloIuryBarbosa/backyard-monsters-reffited-a-shurillos-project/releases/download/launcher-v1.6.1/Quintal-dos-Monstros-Setup.exe)
 
 Quintal dos Monstros é o servidor comunitário administrado por Shurillo. Cada jogador tem uma conta no servidor e pode construir seu quintal, completar missões, explorar os mapas e disputar eventos. O launcher Windows reúne o acesso ao jogo e os recursos da comunidade. O progresso é salvo na VPS e acompanha a conta.
 
@@ -79,7 +79,8 @@ Sincronize a cópia de código na VPS com `git pull --ff-only`. Depois de valida
    bun client/launcher/windows/build-windows.mjs CAMINHO_FLEX CAMINHO_JAVA_EXE CAMINHO_PLAYERGLOBAL
    ```
 
-3. Crie uma release para a tag `launcher-vX.Y.Z` no commit correspondente. Anexe o instalador gerado em `bin/launcher/` com o nome **`Quintal-dos-Monstros-Setup.exe`**. Marque a release como a versão estável mais recente do repositório. O link de download e a consulta automática usam essa publicação.
+3. Crie uma release para a tag `launcher-vX.Y.Z` no commit correspondente. Anexe o instalador gerado em `bin/launcher/` com o nome **`Quintal-dos-Monstros-Setup.exe`** antes de publicar. Marque a release como a versão estável mais recente do repositório.
+4. A ação **Atualizar download do launcher** atualiza o número da versão e o link direto no início deste README quando a release é publicada ou editada. Confira o resultado em **Actions**. A ação também pode ser executada manualmente.
 
 ## Licença
 

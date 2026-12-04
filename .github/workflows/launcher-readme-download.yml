@@ -1,0 +1,90 @@
+name: Atualizar download do launcher
+
+on:
+  release:
+    types: [published, edited]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: launcher-readme-download
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.event_name == 'workflow_dispatch' || (!github.event.release.draft && !github.event.release.prerelease && startsWith(github.event.release.tag_name, 'launcher-v'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Atualizar o link direto no README
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+
+          const repo = process.env.GITHUB_REPOSITORY;
+          const { repository } = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
+          const branch = repository.default_branch;
+          const installer = 'Quintal-dos-Monstros-Setup.exe';
+          const url = `${process.env.GITHUB_API_URL}/repos/${repo}`;
+          const readmeFile = '/contents/README.md';
+          const downloadLine = /^\[\*\*Baixar o instalador para Windows(?: \(v\d+\.\d+\.\d+\))?\*\*\]\([^\r\n]+\)$/gm;
+
+          function request(path, method = 'GET', input) {
+            return fetch(url + path, {
+              method,
+              headers: {
+                Accept: 'application/vnd.github+json',
+                Authorization: `Bearer ${process.env.GH_TOKEN}`,
+                'X-GitHub-Api-Version': '2022-11-28',
+                'Cache-Control': 'no-cache',
+                ...(input && { 'Content-Type': 'application/json' }),
+              },
+              body: input && JSON.stringify(input),
+              redirect: 'error',
+              signal: AbortSignal.timeout(20_000),
+            });
+          }
+
+          async function synchronize() {
+            const releaseResponse = await request('/releases/latest');
+            if (!releaseResponse.ok) throw new Error(`Consulta da release retornou HTTP ${releaseResponse.status}`);
+            const release = await releaseResponse.json();
+            const version = /^launcher-(v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))$/.exec(release.tag_name)?.[1];
+            const download = `${process.env.GITHUB_SERVER_URL}/${repo}/releases/download/${release.tag_name}/${installer}`;
+            const asset = release.assets?.find(item => item.name === installer && item.state === 'uploaded' &&
+              item.size > 0 && /^sha256:[a-f\d]{64}$/i.test(item.digest) && item.browser_download_url === download);
+            if (!version || release.draft || release.prerelease || !asset) {
+              throw new Error('A release estável do launcher precisa ter o instalador do Windows enviado e verificado.');
+            }
+
+            const response = await request(`${readmeFile}?ref=${encodeURIComponent(branch)}`);
+            if (!response.ok) throw new Error(`Leitura do README retornou HTTP ${response.status}`);
+            const file = await response.json();
+            const readme = Buffer.from(file.content, 'base64').toString('utf8');
+            if ([...readme.matchAll(downloadLine)].length !== 1) throw new Error('Link do instalador não encontrado uma única vez no README.');
+
+            const updated = readme.replace(downloadLine, `[**Baixar o instalador para Windows (${version})**](${download})`);
+            if (updated === readme) {
+              console.log(`O README já aponta para ${version}.`);
+              return true;
+            }
+
+            const put = await request(readmeFile, 'PUT', {
+              branch, sha: file.sha, message: `Atualiza download do launcher para ${version}`,
+              content: Buffer.from(updated, 'utf8').toString('base64'),
+            });
+            if (put.status === 409) return false;
+            if (!put.ok) throw new Error(`Atualização do README retornou HTTP ${put.status}`);
+            console.log(`Link atualizado para ${version}.`);
+            return true;
+          }
+
+          for (let attempt = 1; ; attempt++) {
+            if (await synchronize()) break;
+            if (attempt === 3) throw new Error('O README mudou durante as três tentativas de salvar.');
+          }
+          NODE
