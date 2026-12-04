@@ -82,7 +82,7 @@ await run([
   "/out:" + join(work, launcher), buildInfo,
   ...["AbrirJogo.cs", "AccountApi.cs", "FlashHandoff.cs", "FlashChatRelay.cs", "LauncherForm.cs", "LauncherShell.cs", "LauncherTheme.cs",
       "LauncherCommunity.cs", "LauncherAccount.cs", "LauncherModerationData.cs", "LauncherFriendNotifications.cs",
-      "LauncherProfiles.cs", "LauncherModerationEvents.cs", "LauncherModerationShiny.cs", "LauncherNewsManagement.cs", "LauncherUpdater.cs"]
+      "LauncherProfiles.cs", "LauncherModerationEvents.cs", "LauncherModerationShiny.cs", "LauncherNewsManagement.cs", "LauncherAttackHistory.cs", "LauncherUpdater.cs"]
     .map(file => join(source, file)),
 ]);
 

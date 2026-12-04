@@ -23,6 +23,7 @@ A atualização automática está disponível a partir da versão **1.3.0**. Que
 - **Amigos e presentes.** Envie convites, receba notificações no launcher e envie um presente por amigo a cada 24 horas. Os botões de amizade e presentes do jogo abrem a área correspondente no launcher.
 - **Perfis e ranking.** Veja as missões concluídas, o ranking por nível e a quantidade de jogadores cadastrados e online. As coordenadas do quintal no mapa aparecem para o dono e para amigos confirmados.
 - **Ranking de ataques.** Em **Ranking**, veja quem mais roubou recursos em **Maior ladrão** e quem mais perdeu em **Maior vítima**. As listas somam os quatro recursos de saques registrados contra quintais, postos avançados e bases do Inferno de jogadores. A contagem começa com a versão 1.7.0, que passou a guardar o total de cada saque.
+- **Histórico de ataques.** Em **Ataques → Recebidos**, veja quem atacou seus quintais, quando e quanto saqueou. Use **Ver saque** para conferir cada recurso e **Realizados** para consultar os ataques que você fez.
 - **Conta e notícias.** Troque o e-mail, a senha ou o idioma em **Minha conta**. As novidades do servidor ficam em **Notícias**. O chat público está disponível no jogo.
 - **Eventos.** A Caçada ao Krallen acontece em rodadas semanais. O DAVE Club está habilitado para todos os jogadores.
 - **Loja de Shiny.** O launcher exibe os pacotes previstos. As compras estão desativadas.

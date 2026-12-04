@@ -28,6 +28,7 @@ import { ChangeCredentialsSchema, UserLoginSchema, UserRegistrationSchema } from
 import { SearchPlayersSchema } from "./schemas/FriendSchemas.js";
 import { postgres, redis } from "./server.js";
 import { getFriendList, searchPlayers } from "./services/friends/friendList.js";
+import { launcherAttackHistory } from "./services/launcher/attackHistory.js";
 import { launcherAttackRanking, launcherOverview, launcherRanking } from "./services/launcher/community.js";
 import { moderationDatabaseOverview, moderationGifts, moderationYards } from "./services/launcher/moderationData.js";
 import {
@@ -65,6 +66,7 @@ const playersQuery = z.object({
 });
 const rankingPage = z.coerce.number().int().min(1).max(100000).default(1);
 const rankingCategory = z.enum(["level", "stolen", "lost"]).default("level");
+const attackHistoryQuery = z.object({ page: rankingPage, direction: z.enum(["received", "sent"]).default("received") });
 
 function fail(status: Status, message: string): never {
   throw new ClientSafeError({ status, message, data: {} });
@@ -251,6 +253,10 @@ website.get("/ranking", websiteAuth, publicReadLimiter, async (ctx) => {
   const page = rankingPage.parse(ctx.query.page);
   const category = rankingCategory.parse(ctx.query.type);
   ctx.body = category === "level" ? await launcherRanking(page) : await launcherAttackRanking(page, category);
+});
+website.get("/attack-logs", websiteAuth, publicReadLimiter, async (ctx) => {
+  const { page, direction } = attackHistoryQuery.parse(ctx.query);
+  ctx.body = await launcherAttackHistory(ctx.authUser.userid, direction, page);
 });
 website.get("/profiles/:id", websiteAuth, publicReadLimiter, async (ctx) => {
   const profile = await launcherPlayerProfile(ctx.authUser, playerId.parse(ctx.params.id));

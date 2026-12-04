@@ -48,7 +48,7 @@ internal sealed partial class LauncherForm
         var menu = Flow(true);
         menu.Dock = DockStyle.Top;
         menu.AutoSize = true;
-        menu.Padding = new Padding(16, 24, 16, 0);
+        menu.Padding = new Padding(16, 24, 0, 4);
         var name = new Label
         {
             Text = "Quintal dos\r\nMonstros", AutoSize = true, Font = LauncherTheme.Brand,
@@ -82,13 +82,19 @@ internal sealed partial class LauncherForm
             ShowView(rankingTab, rankingNav);
             await LoadRanking(rankingPage);
         });
+        attackNav = AsyncButton("Ataques", async delegate
+        {
+            ShowView(attackHistoryTab, attackNav);
+            section.Text = "Histórico de ataques";
+            await LoadAttackHistory(false, 1);
+        });
         newsNav = AsyncButton("Notícias", async delegate
         {
             ShowView(newsTab, newsNav);
             ShowNewsReader();
             await LoadNews();
         });
-        navigation = new[] { homeNav, friendsNav, rankingNav, newsNav, accountNav, shopNav, modNav };
+        navigation = new[] { homeNav, friendsNav, rankingNav, attackNav, newsNav, accountNav, shopNav, modNav };
         sidebarIdentity.Width = 146;
         sidebarIdentity.AutoEllipsis = true;
         sidebarIdentity.AutoSize = false;
@@ -107,7 +113,9 @@ internal sealed partial class LauncherForm
         var footer = new Panel { Dock = DockStyle.Bottom, Height = 66, Padding = new Padding(16, 10, 16, 14) };
         logoffButton.Dock = DockStyle.Fill;
         footer.Controls.Add(logoffButton);
-        rail.Controls.Add(menu);
+        var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
+        scroll.Controls.Add(menu);
+        rail.Controls.Add(scroll);
         rail.Controls.Add(footer);
         rail.Controls.Add(new Panel { Dock = DockStyle.Right, Width = 1, BackColor = LauncherTheme.Line });
         return rail;
@@ -147,7 +155,7 @@ internal sealed partial class LauncherForm
     {
         foreach (var item in navigation) item.Enabled = enabled;
         logoffButton.Enabled = enabled;
-        rankingTab.Enabled = newsTab.Enabled = enabled;
+        rankingTab.Enabled = newsTab.Enabled = attackHistoryTab.Enabled = enabled;
         incomingFriendsNotice.Enabled = enabled;
     }
 
@@ -173,7 +181,7 @@ internal sealed partial class LauncherForm
         header.Controls.Add(serverCounters);
         header.Controls.Add(server);
         workspace.Margin = new Padding(24, 0, 24, 0);
-        workspace.Controls.AddRange(new Control[] { home, accountTab, friendsTab, rankingTab, newsTab, shopTab, modTab });
+        workspace.Controls.AddRange(new Control[] { home, accountTab, friendsTab, rankingTab, attackHistoryTab, newsTab, shopTab, modTab });
         workspace.Controls.Add(BuildStartupUpdate());
         BuildHome();
         frame.Controls.Add(header, 0, 0);

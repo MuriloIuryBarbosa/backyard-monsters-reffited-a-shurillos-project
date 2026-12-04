@@ -69,6 +69,7 @@ internal sealed partial class LauncherForm : Form
         BuildFriends();
         BuildModeration();
         BuildCommunity();
+        BuildAttackHistory();
         BuildShell();
         SetAccount(null);
         Note("");
@@ -144,6 +145,7 @@ internal sealed partial class LauncherForm : Form
     private void SetAccount(PlayerAccount user)
     {
         account = user;
+        ClearAttackHistory();
         ShowRegistration(false);
         signedInPanel.Visible = user != null;
         playButton.Visible = user != null;
