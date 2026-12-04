@@ -98,8 +98,9 @@ export const authenticate = async (ws: ServerWebSocket<SocketData>, message: Aut
   const existing = clients.get(user.userid);
 
   if (existing) {
-    existing.ws.close();
     leaveAllChannels(existing);
+    send(existing.ws, { type: ServerMessageType.AuthFail, reason: AuthFailReason.SessionReplaced });
+    existing.ws.close();
   }
 
   clients.set(user.userid, client);

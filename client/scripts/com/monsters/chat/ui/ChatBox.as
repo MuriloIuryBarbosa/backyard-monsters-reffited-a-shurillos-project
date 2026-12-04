@@ -1,4 +1,5 @@
 package com.monsters.chat.ui {
+    import com.monsters.chat.BYMChat;
     import com.monsters.chat.Chat;
     import com.monsters.display.ScrollSet;
     import com.monsters.maproom3.MapRoom3;
@@ -713,13 +714,13 @@ package com.monsters.chat.ui {
                 this._enabled = !this._enabled;
             }
             if (TUTORIAL.hasFinished) {
-                this.EnableInput(this._enabled);
+                this.EnableInput(this._enabled && Chat._bymChat != null && Chat._bymChat.IsJoined);
                 if (Chat._bymChat != null && !Chat._bymChat.isLoggingOut) {
-                    if (!this._enabled && Chat._bymChat.IsJoined) {
+                    if (!this._enabled && BYMChat.serverInited) {
                         Chat._bymChat.disableChat();
                         LOGGER.Stat([68, "hide"]);
                     }
-                    else if (Chat.flagsShouldChatExist()) {
+                    else if (this._enabled && Chat.flagsShouldChatExist()) {
                         if (!Chat._bymChat.IsConnected) {
                             Chat.connectAndLogin();
                             LOGGER.Stat([68, "unhide"]);

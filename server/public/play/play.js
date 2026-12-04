@@ -168,7 +168,7 @@ export async function startGame({ requestPlayer, unauthorized }) {
     const gameScale = fitStage();
     const { stageQuality } = graphicsProfile();
     await player.ruffle().load({
-      url: location.origin + "/play/game.swf?v=8",
+      url: location.origin + "/play/game.swf?v=9",
       parameters: {
         serverUrl: location.origin + "/", webClient: "true", language,
         player: JSON.stringify(info), gameScale, gameQuality: stageQuality,

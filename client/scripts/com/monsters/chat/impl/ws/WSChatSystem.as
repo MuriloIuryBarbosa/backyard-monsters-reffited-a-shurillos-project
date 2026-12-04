@@ -29,8 +29,13 @@ package com.monsters.chat.impl.ws {
         private var _rooms:Vector.<String> = new Vector.<String>();
 
         private var _pingTimer:Timer = null;
+        private var _connectTimer:Timer;
+        private var _retryTimer:Timer;
+        private var _retryDelay:int = 1500;
+        private var _maintainConnection:Boolean = false;
+        private var _authSent:Boolean = false;
 
-        private var _pendingUserId:String = null;
+        private var _userId:String = null;
         private var _pendingIgnoreAction:String = "show";
         private var _pendingIgnoreTarget:String = null;
 
@@ -42,42 +47,58 @@ package com.monsters.chat.impl.ws {
         // ── IChatSystem: Connection ───────────────────────────────────────────
 
         public function connect():Boolean {
-            if (GAME.webClient && ExternalInterface.available) {
-                disconnect();
-                ExternalInterface.addCallback("bymrChatOpen", onConnected);
-                ExternalInterface.addCallback("bymrChatMessage", receiveMessage);
-                ExternalInterface.addCallback("bymrChatClose", onBrowserClose);
-                ExternalInterface.call("bymrChatConnect", _port);
-            }
-            else if (GAME.launcherBootstrapUrl) {
-                disconnect();
-                _launcherChat = new LauncherChatTransport(GAME.launcherBootstrapUrl, onConnected, receiveMessage, onBrowserClose);
-                _launcherChat.connect();
-            }
-            else {
-                _ws = new WebSocket("ws://" + _host + ":" + _port + "/", "http://" + _host);
-                _ws.addEventListener(WebSocketEvent.OPEN, onWsOpen);
-                _ws.addEventListener(WebSocketEvent.MESSAGE, onWsMessage);
-                _ws.addEventListener(WebSocketEvent.CLOSED, onWsClose);
-                _ws.addEventListener(WebSocketErrorEvent.CONNECTION_FAIL, onWsError);
-                _ws.addEventListener(WebSocketErrorEvent.ABNORMAL_CLOSE, onWsError);
-                _ws.addEventListener(IOErrorEvent.IO_ERROR, onWsError);
-                _ws.addEventListener(SecurityErrorEvent.SECURITY_ERROR, onWsError);
-                try {
+            disconnect();
+            _maintainConnection = true;
+            _retryDelay = 1500;
+            return openTransport();
+        }
+
+        private function openTransport():Boolean {
+            _connectTimer = new Timer(20000, 1);
+            _connectTimer.addEventListener(TimerEvent.TIMER_COMPLETE, onConnectTimeout);
+            _connectTimer.start();
+
+            try {
+                if (GAME.webClient && ExternalInterface.available) {
+                    ExternalInterface.addCallback("bymrChatOpen", onConnected);
+                    ExternalInterface.addCallback("bymrChatMessage", receiveMessage);
+                    ExternalInterface.addCallback("bymrChatClose", onBrowserClose);
+                    ExternalInterface.call("bymrChatConnect", _port);
+                }
+                else if (GAME.launcherBootstrapUrl) {
+                    _launcherChat = new LauncherChatTransport(GAME.launcherBootstrapUrl, onConnected, receiveMessage, onBrowserClose);
+                    _launcherChat.connect();
+                }
+                else {
+                    _ws = new WebSocket("ws://" + _host + ":" + _port + "/", "http://" + _host);
+                    _ws.addEventListener(WebSocketEvent.OPEN, onWsOpen);
+                    _ws.addEventListener(WebSocketEvent.MESSAGE, onWsMessage);
+                    _ws.addEventListener(WebSocketEvent.CLOSED, onWsClose);
+                    _ws.addEventListener(WebSocketErrorEvent.CONNECTION_FAIL, onWsError);
+                    _ws.addEventListener(WebSocketErrorEvent.ABNORMAL_CLOSE, onWsError);
+                    _ws.addEventListener(IOErrorEvent.IO_ERROR, onWsError);
+                    _ws.addEventListener(SecurityErrorEvent.SECURITY_ERROR, onWsError);
                     _ws.connect();
                 }
-                catch (error:SecurityError) {
-                    onBrowserClose("Flash Player blocked the chat connection");
-                    return false;
-                }
             }
-            _pingTimer = new Timer(90000);
-            _pingTimer.addEventListener(TimerEvent.TIMER, onPingTimer);
-            _pingTimer.start();
+            catch (error:Error) {
+                onBrowserClose("Falha ao conectar ao chat");
+                return false;
+            }
             return true;
         }
 
         public function disconnect():void {
+            _maintainConnection = false;
+            if (_retryTimer) {
+                _retryTimer.stop();
+                _retryTimer = null;
+            }
+            closeTransport();
+        }
+
+        private function closeTransport():void {
+            stopConnectTimeout();
             if (_pingTimer) {
                 _pingTimer.stop();
                 _pingTimer = null;
@@ -90,11 +111,20 @@ package com.monsters.chat.impl.ws {
                 _launcherChat = null;
             }
             if (_ws) {
+                _ws.removeEventListener(WebSocketEvent.OPEN, onWsOpen);
+                _ws.removeEventListener(WebSocketEvent.MESSAGE, onWsMessage);
+                _ws.removeEventListener(WebSocketEvent.CLOSED, onWsClose);
+                _ws.removeEventListener(WebSocketErrorEvent.CONNECTION_FAIL, onWsError);
+                _ws.removeEventListener(WebSocketErrorEvent.ABNORMAL_CLOSE, onWsError);
+                _ws.removeEventListener(IOErrorEvent.IO_ERROR, onWsError);
+                _ws.removeEventListener(SecurityErrorEvent.SECURITY_ERROR, onWsError);
                 _ws.close();
                 _ws = null;
             }
             _connected = false;
             _loggedIn = false;
+            _authSent = false;
+            _rooms.length = 0;
         }
 
         public function get isConnected():Boolean {
@@ -104,14 +134,13 @@ package com.monsters.chat.impl.ws {
         // ── IChatSystem: Authentication ───────────────────────────────────────
 
         public function login(auth:IAuthenticationSystem):void {
-            var userId:String = auth.User.Name;
-            _pendingUserId = userId;
-            if (_connected)
-                sendAuth(userId);
+            _userId = auth.User.Name;
+            sendAuth();
         }
 
         public function logout():void {
             disconnect();
+            _userId = null;
         }
         public function get isLoggedIn():Boolean {
             return _loggedIn;
@@ -201,15 +230,17 @@ package com.monsters.chat.impl.ws {
         }
 
         private function onConnected():void {
+            if (!_maintainConnection || _connected) return;
             _connected = true;
+            _pingTimer = new Timer(45000);
+            _pingTimer.addEventListener(TimerEvent.TIMER, onPingTimer);
+            _pingTimer.start();
             dispatchEvent(new ChatEvent(ChatEvent.CONNECT, true));
-            if (_pendingUserId != null)
-                sendAuth(_pendingUserId);
+            sendAuth();
         }
 
         private function onWsClose(e:WebSocketEvent):void {
-            _connected = false;
-            _loggedIn = false;
+            onBrowserClose("Conexão com o chat encerrada");
         }
 
         private function onWsError(e:ErrorEvent):void {
@@ -217,15 +248,31 @@ package com.monsters.chat.impl.ws {
         }
 
         private function onBrowserClose(reason:String):void {
-            if (_pingTimer) {
-                _pingTimer.stop();
-                _pingTimer = null;
-            }
-            _connected = false;
-            _loggedIn = false;
+            if (!_maintainConnection || _retryTimer) return;
+            closeTransport();
+            _retryTimer = new Timer(_retryDelay + int(Math.random() * 500), 1);
+            _retryTimer.addEventListener(TimerEvent.TIMER_COMPLETE, onRetry);
+            _retryTimer.start();
+            _retryDelay = Math.min(_retryDelay * 2, 30000);
             var params:Dictionary = new Dictionary();
             params["reason"] = reason != null ? reason : "connection error";
+            params["reconnecting"] = true;
             dispatchEvent(new ChatEvent(ChatEvent.CONNECT, false, params));
+        }
+
+        private function onRetry(event:TimerEvent):void {
+            _retryTimer = null;
+            if (_maintainConnection) openTransport();
+        }
+
+        private function onConnectTimeout(event:TimerEvent):void {
+            onBrowserClose("O chat demorou para responder");
+        }
+
+        private function stopConnectTimeout():void {
+            if (!_connectTimer) return;
+            _connectTimer.stop();
+            _connectTimer = null;
         }
 
         private function onWsMessage(e:WebSocketEvent):void {
@@ -233,7 +280,7 @@ package com.monsters.chat.impl.ws {
         }
 
         private function receiveMessage(raw:String):void {
-            if (!raw)
+            if (!_connected || !raw)
                 return;
 
             var msg:Object;
@@ -248,15 +295,14 @@ package com.monsters.chat.impl.ws {
 
             switch (type) {
                 case ServerMessageType.AUTH_OK:
+                    stopConnectTimeout();
+                    _retryDelay = 1500;
                     _loggedIn = true;
                     dispatchEvent(new ChatEvent(ChatEvent.LOGIN, true));
                     break;
 
                 case ServerMessageType.AUTH_FAIL:
-                    _loggedIn = false;
-                    var failParams:Dictionary = new Dictionary();
-                    failParams["reason"] = msg.reason;
-                    dispatchEvent(new ChatEvent(ChatEvent.LOGIN, false, failParams));
+                    loginFailed(msg.reason as String);
                     break;
 
                 case ServerMessageType.JOINED:
@@ -337,16 +383,22 @@ package com.monsters.chat.impl.ws {
                 sendJson({type: ClientMessageType.PING});
         }
 
-        private function sendAuth(userId:String):void {
+        private function sendAuth():void {
+            if (!_connected || _authSent || _userId == null) return;
             var token:String = Chat._chatToken;
             if (token == null || token.length == 0) {
-                var failParams:Dictionary = new Dictionary();
-                failParams["reason"] = "no_chat_token";
-                dispatchEvent(new ChatEvent(ChatEvent.LOGIN, false, failParams));
+                loginFailed("no_chat_token");
                 return;
             }
-            sendJson({type: ClientMessageType.AUTH, userId: int(userId), token: token});
-            _pendingUserId = null;
+            _authSent = true;
+            sendJson({type: ClientMessageType.AUTH, userId: int(_userId), token: token});
+        }
+
+        private function loginFailed(reason:String):void {
+            disconnect();
+            var params:Dictionary = new Dictionary();
+            params["reason"] = reason;
+            dispatchEvent(new ChatEvent(ChatEvent.LOGIN, false, params));
         }
 
         private function updateNameMap(userId:String, displayName:String):void {

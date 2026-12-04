@@ -419,13 +419,15 @@ package com.monsters.chat {
             if (this.sector_channel != null && this.sector_channel.Name == param1) {
                 return;
             }
-            if (this._isConnected) {
+            if (this._isConnected && _chat.isLoggedIn) {
                 if (this.sector_channel != null) {
                     _chat.leave(this.sector_channel);
                 }
             }
             this.sector_channel = new Channel(param1, "system");
-            if (this._isConnected) {
+            this._isJoined = false;
+            this.chatBox.EnableInput(false);
+            if (this._isConnected && _chat.isLoggedIn) {
                 this.joinSector();
             }
         }
@@ -465,14 +467,17 @@ package com.monsters.chat {
             try {
                 this._isConnected = chatEvent.Success;
                 if (!this._isConnected) {
+                    this.resetChatAvailability();
                     reason = chatEvent.Get("reason") as String;
-                    this.displayUnavailable(reason != null ? reason : "connection failed");
+                    if (chatEvent.Get("reconnecting") == true) {
+                        this.system_message("Reconectando ao chat…");
+                    }
+                    else {
+                        this.displayUnavailable(reason);
+                    }
                 }
                 else if (this._auth != null && _chat != null) {
                     _chat.login(this._auth);
-                }
-                else {
-                    this.displayUnavailable();
                 }
             }
             catch (e:Error) {
@@ -489,10 +494,22 @@ package com.monsters.chat {
                 _chat.getIgnore();
             }
             else {
+                this.resetChatAvailability();
                 _loc2_ = param1.Get("reason") as String;
-                this.displayUnavailable(_loc2_ != null ? _loc2_ : "login failed");
+                if (_loc2_ == "session_replaced") {
+                    this.system_message("A conta abriu o chat em outro cliente.");
+                }
+                else {
+                    this.system_message("Não foi possível autenticar no chat. Volte ao seu quintal e reabra o chat.");
+                }
                 LOGGER.Log("err", "onLogin() " + param1.Success + ": \'" + param1.Get("error") + "\'");
             }
+        }
+
+        private function resetChatAvailability():void {
+            this._isConnected = false;
+            this._isJoined = false;
+            this.chatBox.EnableInput(false);
         }
 
         public function joinGlobal():void {
@@ -520,7 +537,7 @@ package com.monsters.chat {
                 this.system_message("Type /h for help.");
                 _chat.setDisplayNameUserVar("[" + BASE.BaseLevel().level + "] " + _userRecord.Id);
                 _chat.updateDisplayName(_loc2_, _userRecord.Name, "[" + BASE.BaseLevel().level + "] " + _userRecord.Id);
-                this.chatBox.EnableInput(true);
+                this.chatBox.EnableInput(this.chatBox.chatEnabled);
                 this._isJoined = true;
             }
             else {

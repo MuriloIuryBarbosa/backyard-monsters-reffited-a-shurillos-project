@@ -36,6 +36,7 @@ export enum ErrorCode {
 export enum AuthFailReason {
   InvalidToken = "invalid_token",
   UserNotFound = "user_not_found",
+  SessionReplaced = "session_replaced",
 }
 
 export interface HistoryEntry {
