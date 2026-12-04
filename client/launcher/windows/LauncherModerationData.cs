@@ -19,16 +19,17 @@ internal sealed partial class LauncherForm
 
     private void BuildModerationDatabase()
     {
-        var sections = Flow(false);
-        sections.WrapContents = true;
+        var sections = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 6, RowCount = 1,
+            Padding = new Padding(10, 7, 2, 7) };
+        for (int i = 0; i < sections.ColumnCount; i++) sections.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / sections.ColumnCount));
         AddModerationSection(sections, ModerationSection.Players, "Jogadores", async () =>
         {
             ShowModerationPlayers();
             await LoadPlayers();
         });
         AddModerationSection(sections, ModerationSection.Shiny, "Distribuir Shiny", LoadModerationShiny);
-        AddModerationSection(sections, ModerationSection.Events, "Caçada ao Krallen", LoadModerationEvents);
-        AddModerationSection(sections, ModerationSection.Overview, "Visão do banco", () => LoadDatabase(DatabaseView.Overview, 1));
+        AddModerationSection(sections, ModerationSection.Events, "Krallen", LoadModerationEvents);
+        AddModerationSection(sections, ModerationSection.Overview, "Dados da VPS", () => LoadDatabase(DatabaseView.Overview, 1));
         AddModerationSection(sections, ModerationSection.Yards, "Quintais", () => LoadDatabase(DatabaseView.Yards, 1));
         AddModerationSection(sections, ModerationSection.Gifts, "Presentes", () => LoadDatabase(DatabaseView.Gifts, 1));
 
@@ -57,11 +58,16 @@ internal sealed partial class LauncherForm
         ShowModerationPlayers();
     }
 
-    private void AddModerationSection(FlowLayoutPanel sections, ModerationSection section, string text, Func<Task> open)
+    private void AddModerationSection(TableLayoutPanel sections, ModerationSection section, string text, Func<Task> open)
     {
         var button = AsyncButton(text, open);
+        button.AutoSize = false;
+        button.AutoEllipsis = true;
+        button.Dock = DockStyle.Fill;
+        button.Padding = Padding.Empty;
+        button.Margin = new Padding(0, 0, 8, 0);
         moderationSections.Add(section, button);
-        sections.Controls.Add(button);
+        sections.Controls.Add(button, moderationSections.Count - 1, 0);
     }
 
     private void ShowModerationSurface(Panel panel, ModerationSection section)

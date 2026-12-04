@@ -534,10 +534,18 @@ internal sealed partial class LauncherForm : Form
 
     private async Task ShowStartupUpdate()
     {
+        if (currentView != null) currentView.Visible = false;
         startupUpdate.Visible = true;
         startupUpdate.BringToFront();
         try { await UpdateLauncher(); }
-        finally { if (!IsDisposed) startupUpdate.Visible = false; }
+        finally
+        {
+            if (!IsDisposed)
+            {
+                startupUpdate.Visible = false;
+                if (currentView != null) currentView.Visible = true;
+            }
+        }
     }
 
     private async Task<bool> UpdateLauncher()
