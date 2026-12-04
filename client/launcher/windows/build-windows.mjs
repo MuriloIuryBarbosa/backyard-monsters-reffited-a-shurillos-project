@@ -70,13 +70,14 @@ const missionArchive = join(work, "mission-assets.zip");
 await run(["tar.exe", "-a", "-cf", missionArchive, "-C", missionAssets, "catalog.json", "images"]);
 
 const csc = join(process.env.WINDIR ?? "C:\\Windows", "Microsoft.NET", "Framework64", "v4.0.30319", "csc.exe");
+const brand = join(root, "server", "public", "brand");
 const windowsFlags = [csc, "/nologo", "/target:winexe", "/platform:anycpu", "/optimize+", "/codepage:65001",
-  "/reference:System.Windows.Forms.dll", "/win32icon:" + join(source, "launcher.ico")];
+  "/reference:System.Windows.Forms.dll", "/win32icon:" + join(brand, "quintal.ico")];
 const launcher = "Quintal dos Monstros.exe";
 await run([
   ...windowsFlags, "/reference:System.Drawing.dll", "/reference:System.Net.Http.dll", "/reference:System.Web.Extensions.dll",
   "/reference:System.IO.Compression.dll",
-  "/resource:" + join(source, "fortaleza.png") + ",fortaleza.png",
+  "/resource:" + join(brand, "fortaleza-qdm.jpg") + ",fortaleza-qdm.jpg",
   "/resource:" + missionArchive + ",mission-assets.zip",
   "/out:" + join(work, launcher), buildInfo,
   ...["AbrirJogo.cs", "AccountApi.cs", "FlashHandoff.cs", "FlashChatRelay.cs", "LauncherForm.cs", "LauncherShell.cs", "LauncherTheme.cs",

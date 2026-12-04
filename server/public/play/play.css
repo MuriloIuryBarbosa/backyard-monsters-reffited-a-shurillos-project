@@ -4,7 +4,7 @@
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
-  background: #101511;
+  background: var(--canvas);
 }
 
 .playing .masthead, .playing > main { width: 100%; }
@@ -14,13 +14,16 @@
   padding: .3rem .75rem;
   gap: .25rem 1.25rem;
   z-index: 2;
-  background: #101811;
+  background: var(--rail);
 }
 
-.playing .brand { display: flex; gap: .5rem; align-items: baseline; font-size: .875rem; }
-.playing .brand .edition { font-size: .625rem; }
+.playing .brand { gap: .5rem; font-size: .875rem; }
+.playing .brand-mark { width: 1.65rem; height: 1.65rem; font-size: 1.05rem; }
 .playing .masthead nav { gap: .25rem; }
 .playing .masthead .button { min-height: 1.8rem; padding: .2rem .5rem; }
+#nav-account { gap: .35rem; }
+#nav-player-name { overflow: hidden; max-width: 10ch; text-overflow: ellipsis; color: var(--muted); }
+#nav-player-name:empty { display: none; }
 #game-settings { margin-left: auto; }
 .graphics-quality { display: flex; align-items: center; gap: .375rem; }
 .graphics-quality select { min-height: 1.8rem; width: auto; padding-block: .15rem; }
@@ -37,13 +40,13 @@
   height: 100%;
   position: relative;
   overflow: hidden;
-  background: #171e17;
+  background: var(--canvas);
 }
 
 #game-stage {
   position: absolute;
   overflow: hidden;
-  background: #19231a;
+  background: var(--input);
 }
 
 ruffle-player { display: block; width: 100%; height: 100%; }
@@ -75,20 +78,20 @@ ruffle-player { display: block; width: 100%; height: 100%; }
 .playing #site-content {
   position: absolute;
   z-index: 2;
-  top: .5rem;
-  right: .5rem;
-  width: min(32rem, calc(100% - 1rem));
-  max-height: calc(100% - 1rem);
+  top: .75rem;
+  right: .75rem;
+  width: min(34rem, calc(100% - 1.5rem));
+  max-height: calc(100% - 1.5rem);
   overflow: auto;
   overscroll-behavior: contain;
-  padding: .875rem;
+  padding: 1rem;
   border: 1px solid var(--border);
   border-radius: .85rem;
-  background: #132015;
-  box-shadow: 0 .6rem 2rem #0008;
+  background: var(--rail);
+  box-shadow: 0 .65rem 2.2rem #03080ec2;
 }
 
-.playing.wide-panel #site-content { width: min(60rem, calc(100% - 1rem)); }
+.playing.wide-panel #site-content { width: min(62rem, calc(100% - 1.5rem)); }
 #close-panel { margin-bottom: .85rem; }
 #guest-recovery, #account-recovery { display: contents; }
 #player-home { max-width: none; }
@@ -98,6 +101,13 @@ ruffle-player { display: block; width: 100%; height: 100%; }
 
 @media (max-width: 48rem) {
   .playing .masthead { gap: .25rem .5rem; }
-  .playing .brand { display: none; }
+  .playing .brand > :last-child { display: none; }
+  #nav-player-name { display: none; }
   #game-settings { margin-left: 0; }
+}
+
+@media (max-width: 29rem) {
+  .playing .masthead { padding-inline: .45rem; }
+  .playing .masthead .button { padding-inline: .38rem; }
+  .playing .brand-mark { width: 1.4rem; height: 1.4rem; }
 }

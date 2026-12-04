@@ -1,12 +1,22 @@
 :root {
   color-scheme: dark;
-  font-family: system-ui, sans-serif;
-  color: #f0eee4;
-  background: #101811;
-  --panel: #19241a;
-  --border: #3a4a38;
-  --muted: #b5c3b1;
-  --accent: #edc87a;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  --canvas: #0d151e;
+  --rail: #101b25;
+  --panel: #16232e;
+  --raised: #1d2d39;
+  --input: #101a24;
+  --border: #314553;
+  --border-strong: #4a6273;
+  --paper: #f3f7fb;
+  --muted: #acbbc8;
+  --accent: #7ae8c1;
+  --accent-hover: #a2f5d8;
+  --selected: #244037;
+  --ink: #0b211b;
+  --display: Bahnschrift, "Arial Narrow", "Segoe UI", system-ui, sans-serif;
+  color: var(--paper);
+  background: var(--canvas);
 }
 
 * { box-sizing: border-box; }
@@ -15,36 +25,42 @@
 body {
   min-height: 100vh;
   margin: 0;
-  background: radial-gradient(ellipse at 12% 16%, #253923 0, transparent 46%);
 }
 
 .masthead, main {
-  width: min(72rem, calc(100% - 3rem));
+  width: min(83rem, calc(100% - 4rem));
   margin-inline: auto;
 }
 
 .masthead {
-  min-height: 5rem;
+  min-height: 4.5rem;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 1rem;
   border-bottom: 1px solid var(--border);
 }
 
 .brand {
-  display: grid;
-  gap: .125rem;
+  display: inline-flex;
+  align-items: center;
+  gap: .75rem;
+  color: var(--paper);
+  text-decoration: none;
   font-weight: 800;
-  line-height: 1.1;
+  line-height: 1.15;
 }
 
-.edition, .label {
-  color: var(--accent);
-  font-size: .875rem;
-  font-weight: 700;
-  letter-spacing: .1em;
-  text-transform: uppercase;
+.brand-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.05rem;
+  height: 2.05rem;
+  clip-path: polygon(18% 0, 100% 0, 100% 80%, 80% 100%, 0 100%, 0 20%);
+  background: var(--accent);
+  color: var(--ink);
+  font: 800 1.375rem/1 var(--display);
 }
 
 nav, .row-actions, .pagination, .dialog-actions {
@@ -53,37 +69,73 @@ nav, .row-actions, .pagination, .dialog-actions {
   gap: .625rem;
 }
 
-main { padding-block: 3.25rem; }
+main { padding-block: clamp(1.25rem, 4vw, 3rem); }
 
 .login-layout {
-  min-height: 27rem;
   display: grid;
-  grid-template-columns: 1.15fr minmax(16rem, 25rem);
+  grid-template-columns: minmax(0, 1fr) clamp(19rem, 31vw, 24.5rem);
+  gap: clamp(.75rem, 2vw, 1.25rem);
+}
+
+.welcome {
+  min-height: clamp(29rem, 65vh, 39rem);
+  display: flex;
   align-items: center;
-  gap: clamp(1.75rem, 6vw, 6rem);
-  max-width: 62rem;
-  margin-inline: auto;
+  padding: clamp(1.5rem, 4.2vw, 3.75rem);
+  border: 1px solid var(--border);
+  border-radius: .85rem;
+  background:
+    linear-gradient(90deg, #0d151ee8, #0d151e40 65%, #0d151e0a),
+    linear-gradient(0deg, #0d151e84, transparent 48%),
+    var(--panel) url("/brand/fortaleza-qdm.jpg") 62% center / cover no-repeat;
+}
+
+.welcome-copy::before {
+  content: "";
+  display: block;
+  width: 2.75rem;
+  height: .2rem;
+  margin-bottom: 1.1rem;
+  background: var(--accent);
+}
+
+.auth-stack {
+  display: grid;
+  align-content: center;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: .85rem;
+  background: var(--panel);
+}
+
+.auth-stack .login-form {
+  border: 0;
+  background: transparent;
 }
 
 h1, h2, p { margin: 0; }
 
 h1 {
-  margin-top: .5rem;
-  font-family: Georgia, serif;
-  font-size: clamp(2.5rem, 6vw, 5rem);
-  line-height: .98;
-  letter-spacing: -.055em;
+  font-family: var(--display);
+  font-size: clamp(2.5rem, 6vw, 5.4rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -.049em;
 }
 
+.welcome h1 span { color: var(--accent); }
 h2 { font-size: 1.375rem; }
 
 .welcome p {
   max-width: 24rem;
-  margin-top: 1.25rem;
-  line-height: 1.65;
+  margin-top: 1rem;
+  color: var(--paper);
+  font-size: clamp(.95rem, 1.4vw, 1.15rem);
+  line-height: 1.6;
 }
 
-.welcome p, .panel-heading p, #change-description, .secondary { color: var(--muted); }
+.panel-heading p, #change-description, .secondary, small { color: var(--muted); }
 
 .panel {
   border: 1px solid var(--border);
@@ -115,9 +167,9 @@ input, select {
   width: 100%;
   min-height: 2.75rem;
   padding: .55rem .7rem;
-  background: #101a11;
+  background: var(--input);
   color: inherit;
-  border: 1px solid #53634f;
+  border: 1px solid var(--border-strong);
   border-radius: .45rem;
 }
 
@@ -136,9 +188,9 @@ select {
   justify-content: center;
   min-height: 2.5rem;
   padding: .45rem .85rem;
-  border: 1px solid #51624c;
+  border: 1px solid var(--border-strong);
   border-radius: .45rem;
-  background: #243325;
+  background: var(--raised);
   color: inherit;
   font-weight: 650;
   font-size: .875rem;
@@ -147,22 +199,23 @@ select {
   cursor: pointer;
 }
 
-.button:hover { background: #314430; }
+.button:hover { background: var(--selected); }
 .button.subtle { background: transparent; }
-.button[aria-current="page"] { border-color: var(--accent); color: var(--accent); }
-.button.primary { background: var(--accent); border-color: var(--accent); color: #1d2116; }
-.button.primary:hover { background: #f7d694; }
+.button.subtle:hover { background: var(--raised); }
+.button[aria-current="page"] { background: var(--selected); border-color: var(--accent); color: var(--accent); }
+.button.primary { background: var(--accent); border-color: var(--accent); color: var(--ink); }
+.button.primary:hover { background: var(--accent-hover); }
 .button.danger { color: #f0a99b; }
 .button:disabled { opacity: .48; cursor: default; }
-.text-link { color: #d7dfc6; font-size: .875rem; }
+.text-link { color: var(--accent); font-size: .875rem; text-underline-offset: .22em; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
 .feedback {
   margin-bottom: 1.2rem;
   padding: .7rem .9rem;
-  border: 1px solid #698469;
+  border: 1px solid var(--border-strong);
   border-radius: .45rem;
-  background: #203524;
+  background: var(--selected);
 }
 
 .feedback.error { background: #382622; border-color: #a76b5c; color: #ffdbd3; }
@@ -185,12 +238,12 @@ select {
 table { width: 100%; border-collapse: collapse; min-width: 38rem; }
 th, td { padding: .95rem 1.4rem; text-align: left; }
 thead th {
-  background: #132015;
+  background: var(--rail);
   color: var(--muted);
   font-size: .875rem;
 }
 tbody tr + tr { border-top: 1px solid var(--border); }
-tbody tr:hover { background: #203022; }
+tbody tr:hover { background: var(--raised); }
 td:last-child { width: 1%; }
 .secondary { display: block; margin-top: .25rem; font-size: .875rem; font-weight: 400; }
 .credits { color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -203,7 +256,7 @@ dialog {
   color: inherit;
 }
 
-dialog::backdrop { background: #071109c9; }
+dialog::backdrop { background: #060e16d4; }
 dialog p { margin-block: .75rem; line-height: 1.55; }
 .shiny-fields { margin-top: 1.25rem; }
 .dialog-actions { justify-content: end; flex-wrap: wrap; margin-top: 1.5rem; }
@@ -216,6 +269,10 @@ dialog p { margin-block: .75rem; line-height: 1.55; }
 }
 
 .friends-heading { margin-bottom: .85rem; }
+.friends-heading h2 {
+  padding-left: .65rem;
+  border-left: .2rem solid var(--accent);
+}
 .friends-search, .friends-card { padding: 1.25rem; min-width: 0; }
 .friends-search h3, .friends-card h3 { margin: 0 0 .75rem; font-size: 1rem; }
 .friends-search label { display: block; margin-bottom: .35rem; }
@@ -242,6 +299,7 @@ dialog p { margin-block: .75rem; line-height: 1.55; }
   .masthead { flex-wrap: wrap; padding-block: .65rem; }
   .masthead nav { flex-wrap: wrap; }
   .login-layout { grid-template-columns: 1fr; }
+  .welcome { min-height: 16rem; }
   .panel-heading { align-items: stretch; flex-direction: column; }
   .filter { flex-wrap: wrap; }
 }
@@ -250,6 +308,9 @@ dialog p { margin-block: .75rem; line-height: 1.55; }
   .masthead, main { width: calc(100% - 2rem); }
   .filter label:first-child { flex-basis: 100%; }
   .login-form { padding: 1.25rem; }
+  .welcome { min-height: 13rem; }
+  .welcome h1 { font-size: clamp(2rem, 10vw, 2.5rem); }
+  .welcome-copy::before { margin-bottom: .7rem; }
   table { display: block; min-width: 0; }
   thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   tbody { display: block; }

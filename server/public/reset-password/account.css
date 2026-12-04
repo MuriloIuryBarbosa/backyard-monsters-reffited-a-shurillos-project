@@ -1,14 +1,20 @@
 .account {
   width: min(calc(100% - 2rem), 25rem);
-  padding-block: clamp(2rem, 10vh, 6rem);
+  margin-block: clamp(2rem, 10vh, 6rem);
+  padding: 1.75rem;
+  border: 1px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: .85rem;
+  background: var(--panel);
 }
 
 .account a {
-  color: #bdd9b9;
+  color: var(--accent);
 }
 
 .account h1 {
-  margin-top: 1.25rem;
+  font-size: 2.1rem;
+  margin-block: 1.25rem .95rem;
 }
 
 .account form:not([hidden]) {
@@ -18,19 +24,22 @@
 
 .account input,
 .account button {
-  border: 1px solid #526651;
+  border: 1px solid var(--border-strong);
   border-radius: 0.375rem;
   padding: 0.75rem;
   font: inherit;
 }
 
 .account input {
-  background: #1b251d;
-  color: #eef0e9;
+  background: var(--input);
+  color: var(--paper);
 }
 
 .account button {
-  background: #bdd9b9;
-  color: #101511;
+  background: var(--accent);
+  color: var(--ink);
+  font-weight: 700;
   cursor: pointer;
 }
+
+.account button:hover { background: var(--accent-hover); }

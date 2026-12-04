@@ -24,6 +24,7 @@ internal sealed partial class LauncherForm : Form
     private readonly FlowLayoutPanel loginPanel = Flow(true);
     private readonly FlowLayoutPanel signedInPanel = Flow(true);
     private readonly Label identity = Caption("");
+    private readonly Label homeRole = Caption("");
     private enum FriendView { Friends, Incoming, Outgoing, Search }
     private readonly ComboBox friendGroup = Choices("Amigos", "Recebidos", "Enviados", "Busca");
     private readonly TextBox friendSearch = new TextBox { Width = 205, MaxLength = 30 };
@@ -78,12 +79,12 @@ internal sealed partial class LauncherForm : Form
     {
         loginPanel.Padding = Padding.Empty;
         loginPanel.AutoScroll = true;
-        loginPanel.Controls.Add(CardTitle("Sua conta"));
-        loginPanel.Controls.Add(CardCopy("Entre para gerenciar seu perfil e suas amizades."));
+        loginPanel.Controls.Add(CardTitle("Entrar na conta"));
+        loginPanel.Controls.Add(CardCopy("Entre com a mesma conta usada no navegador."));
         loginPanel.Controls.Add(Caption("E-mail"));
-        loginPanel.Controls.Add(LauncherTheme.Field(email, 258));
+        loginPanel.Controls.Add(LauncherTheme.Field(email, AccountCardWidth));
         loginPanel.Controls.Add(Caption("Senha"));
-        loginPanel.Controls.Add(LauncherTheme.Field(password, 258));
+        loginPanel.Controls.Add(LauncherTheme.Field(password, AccountCardWidth));
         signInButton = AsyncButton("Entrar", SignIn);
         LauncherTheme.Primary(signInButton);
         CardButton(signInButton, new Padding(0, 18, 0, 8));
@@ -118,11 +119,12 @@ internal sealed partial class LauncherForm : Form
     {
         signedInPanel.Padding = Padding.Empty;
         signedInPanel.AutoScroll = true;
-        signedInPanel.Controls.Add(CardTitle("Sua conta"));
+        signedInPanel.Controls.Add(CardTitle("Pronto para jogar"));
         identity.Font = LauncherTheme.Heading;
         identity.ForeColor = LauncherTheme.Accent;
-        identity.MaximumSize = new Size(258, 0);
+        identity.MaximumSize = new Size(AccountCardWidth, 0);
         signedInPanel.Controls.Add(identity);
+        signedInPanel.Controls.Add(homeRole);
         var manage = Button("Gerenciar conta", OpenAccountSettings);
         CardButton(manage, new Padding(0, 14, 0, 8));
         signedInPanel.Controls.Add(manage);
@@ -173,7 +175,8 @@ internal sealed partial class LauncherForm : Form
             pages = 1;
             return;
         }
-        identity.Text = user.username + (Moderator ? "  ·  Moderação" : "  ·  Jogador");
+        identity.Text = user.username;
+        homeRole.Text = Moderator ? "Moderação" : "Jogador";
     }
 
     private void BuildFriends()

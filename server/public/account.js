@@ -64,6 +64,8 @@ async function renderSession(user, openGame = true) {
   find("#game-settings").hidden = !user;
   find("#account-role").textContent = user?.role === "moderator" ? "Moderação" : "Jogador";
   find("#account-title").textContent = user?.username ?? "";
+  const playerName = find("#nav-player-name");
+  if (playerName) playerName.textContent = user?.username ?? "";
   (user ? find("#account-recovery") : find("#guest-recovery")).append(recoveryForm);
   if (user) preferencesForm.elements.language.value = user.language;
   if (accountChanged) {

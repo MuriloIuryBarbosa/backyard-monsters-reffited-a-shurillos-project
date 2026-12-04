@@ -12,7 +12,7 @@ internal sealed partial class LauncherForm
     private readonly Label rankPageLabel = Caption("");
     private readonly Label serverCounters = new Label
     {
-        Dock = DockStyle.Right, Width = 390, TextAlign = ContentAlignment.MiddleRight,
+        Dock = DockStyle.Right, Width = 275, TextAlign = ContentAlignment.MiddleRight, AutoEllipsis = true,
         ForeColor = LauncherTheme.Accent, Font = LauncherTheme.Strong,
         AccessibleName = "Jogadores cadastrados e online",
     };

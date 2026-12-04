@@ -4,6 +4,7 @@ using System.Windows.Forms;
 
 internal sealed partial class LauncherForm
 {
+    private const int AccountCardWidth = 278;
     private readonly Panel workspace = new Panel { Dock = DockStyle.Fill };
     private readonly Panel home = new Panel { Dock = DockStyle.Fill };
     private readonly Label section = new Label { AutoSize = true };
@@ -30,7 +31,7 @@ internal sealed partial class LauncherForm
     private void BuildShell()
     {
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 174));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 180));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         layout.Controls.Add(BuildNavigation(), 0, 0);
         layout.Controls.Add(BuildWorkspace(), 1, 0);
@@ -44,20 +45,14 @@ internal sealed partial class LauncherForm
         menu.Dock = DockStyle.Top;
         menu.AutoSize = true;
         menu.Padding = new Padding(16, 24, 16, 0);
-        var emblem = new Label
-        {
-            Text = "Q", Size = new Size(42, 42), TextAlign = ContentAlignment.MiddleCenter,
-            BackColor = LauncherTheme.Accent, ForeColor = LauncherTheme.Ink,
-            Font = LauncherTheme.Brand, Margin = new Padding(0, 0, 0, 12),
-        };
         var name = new Label
         {
             Text = "Quintal dos\r\nMonstros", AutoSize = true, Font = LauncherTheme.Brand,
-            ForeColor = LauncherTheme.Paper, Margin = new Padding(0, 0, 0, 29),
+            ForeColor = LauncherTheme.Paper, Margin = new Padding(0, 0, 0, 20),
         };
-        menu.Controls.Add(emblem);
+        menu.Controls.Add(new LauncherMark());
         menu.Controls.Add(name);
-        homeNav = Button("Início", () => ShowView(home, homeNav));
+        homeNav = Button("Jogar", () => ShowView(home, homeNav));
         friendsNav = AsyncButton("Amigos", async delegate
         {
             if (account == null)
@@ -88,8 +83,8 @@ internal sealed partial class LauncherForm
             ShowView(newsTab, newsNav);
             await LoadNews();
         });
-        navigation = new[] { homeNav, accountNav, friendsNav, rankingNav, newsNav, shopNav, modNav };
-        sidebarIdentity.Width = 141;
+        navigation = new[] { homeNav, friendsNav, rankingNav, newsNav, accountNav, shopNav, modNav };
+        sidebarIdentity.Width = 146;
         sidebarIdentity.AutoEllipsis = true;
         sidebarIdentity.AutoSize = false;
         sidebarIdentity.Height = 33;
@@ -116,7 +111,7 @@ internal sealed partial class LauncherForm
     private static void SidebarButton(Button button)
     {
         button.AutoSize = false;
-        button.Size = new Size(141, 42);
+        button.Size = new Size(146, 39);
         button.Margin = new Padding(0, 0, 0, 6);
         button.Padding = new Padding(12, 0, 0, 0);
         button.TextAlign = ContentAlignment.MiddleLeft;
@@ -164,7 +159,8 @@ internal sealed partial class LauncherForm
         section.Location = new Point(22, 20);
         var server = new Label
         {
-            Dock = DockStyle.Right, Width = 300, TextAlign = ContentAlignment.MiddleRight, Text = AccountApi.Server.Host,
+            Dock = DockStyle.Right, Width = 217, TextAlign = ContentAlignment.MiddleRight, Text = AccountApi.Server.Host,
+            AutoEllipsis = true,
             ForeColor = LauncherTheme.Muted, Font = LauncherTheme.Small,
         };
         header.Controls.Add(section);
@@ -178,6 +174,12 @@ internal sealed partial class LauncherForm
         var footer = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
         footer.Controls.Add(status);
         footer.Controls.Add(BuildIncomingFriendsNotice());
+        footer.Controls.Add(new Label
+        {
+            Dock = DockStyle.Right, Width = 116, Padding = new Padding(0, 0, 20, 0),
+            Text = "v" + typeof(LauncherForm).Assembly.GetName().Version.ToString(3),
+            TextAlign = ContentAlignment.MiddleRight, ForeColor = LauncherTheme.Muted, Font = LauncherTheme.Small,
+        });
         frame.Controls.Add(footer, 0, 2);
         return frame;
     }
@@ -186,26 +188,29 @@ internal sealed partial class LauncherForm
     {
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 338));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 364));
         var cover = new LauncherCover { Dock = DockStyle.Fill, Margin = Padding.Empty };
         playButton = AsyncButton("Jogar no Flash", Play);
         LauncherTheme.Primary(playButton);
         playButton.AutoSize = false;
-        playButton.Size = new Size(184, 47);
-        cover.Controls.Add(playButton);
-        cover.Layout += delegate
-        {
-            playButton.Location = new Point(cover.Inset, Math.Max(0, cover.ClientSize.Height - playButton.Height - cover.Inset));
-        };
+        playButton.Height = 48;
+        playButton.Dock = DockStyle.Fill;
+        playButton.Margin = new Padding(0, 12, 0, 0);
 
-        var side = new Panel
+        var side = new TableLayoutPanel
         {
             Dock = DockStyle.Fill, BackColor = LauncherTheme.Surface, BorderStyle = BorderStyle.FixedSingle,
-            Margin = new Padding(18, 0, 0, 0), Padding = new Padding(24, 26, 24, 20),
+            Margin = new Padding(16, 0, 0, 0), Padding = new Padding(26, 24, 26, 24),
+            ColumnCount = 1, RowCount = 2,
         };
-        side.Controls.Add(signedInPanel);
-        side.Controls.Add(registrationPanel);
-        side.Controls.Add(loginPanel);
+        side.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        side.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        var forms = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
+        forms.Controls.Add(signedInPanel);
+        forms.Controls.Add(registrationPanel);
+        forms.Controls.Add(loginPanel);
+        side.Controls.Add(forms, 0, 0);
+        side.Controls.Add(playButton, 0, 1);
         layout.Controls.Add(cover, 0, 0);
         layout.Controls.Add(side, 1, 0);
         home.Controls.Add(layout);
@@ -217,13 +222,13 @@ internal sealed partial class LauncherForm
         registrationPanel.AutoScroll = true;
         registrationPanel.Controls.Add(CardTitle("Criar conta"));
         registrationPanel.Controls.Add(Caption("Nome do jogador"));
-        registrationPanel.Controls.Add(LauncherTheme.Field(registerName, 258));
+        registrationPanel.Controls.Add(LauncherTheme.Field(registerName, AccountCardWidth));
         registrationPanel.Controls.Add(Caption("E-mail"));
-        registrationPanel.Controls.Add(LauncherTheme.Field(registerEmail, 258));
+        registrationPanel.Controls.Add(LauncherTheme.Field(registerEmail, AccountCardWidth));
         registrationPanel.Controls.Add(Caption("Senha (mín. 8 caracteres e 1 símbolo)"));
-        registrationPanel.Controls.Add(LauncherTheme.Field(registerPassword, 258));
+        registrationPanel.Controls.Add(LauncherTheme.Field(registerPassword, AccountCardWidth));
         registrationPanel.Controls.Add(Caption("Idioma do jogo"));
-        registerLanguage.Width = 258;
+        registerLanguage.Width = AccountCardWidth;
         registerLanguage.AccessibleName = "Idioma do cadastro";
         registrationPanel.Controls.Add(registerLanguage);
         registerButton = AsyncButton("Cadastrar", Register);
@@ -283,7 +288,7 @@ internal sealed partial class LauncherForm
     private void ShowView(Panel view, Button selected)
     {
         currentView = view;
-        section.Text = view == friendsTab ? "Amigos" : selected.Text;
+        section.Text = view == home && account == null ? "Acesso ao servidor" : selected.Text;
         foreach (Button button in navigation)
             LauncherTheme.Navigation(button, button == selected);
         foreach (Control panel in workspace.Controls) panel.Visible = panel == view;
@@ -303,7 +308,7 @@ internal sealed partial class LauncherForm
     {
         return new Label
         {
-            Text = text, AutoSize = true, MaximumSize = new Size(258, 0), ForeColor = LauncherTheme.Muted,
+            Text = text, AutoSize = true, MaximumSize = new Size(AccountCardWidth, 0), ForeColor = LauncherTheme.Muted,
             Font = LauncherTheme.Body, Margin = new Padding(0, 0, 0, 16),
         };
     }
@@ -311,7 +316,7 @@ internal sealed partial class LauncherForm
     private static void CardButton(Button button, Padding margin)
     {
         button.AutoSize = false;
-        button.Size = new Size(258, 41);
+        button.Size = new Size(AccountCardWidth, 41);
         button.Margin = margin;
     }
 }

@@ -4,21 +4,22 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark" />
-    <title>Backyard Monsters Refitted</title>
-    <link rel="stylesheet" href="/main.css?v=3" />
-    <link rel="stylesheet" href="/play/play.css?v=4" />
-    <script src="/account.js?v=6" type="module"></script>
+    <title>Quintal dos Monstros</title>
+    <link rel="icon" href="/brand/quintal.ico" sizes="any" />
+    <link rel="stylesheet" href="/main.css?v=4" />
+    <link rel="stylesheet" href="/play/play.css?v=5" />
+    <script src="/account.js?v=7" type="module"></script>
   </head>
   <body id="site">
     <header class="masthead">
-      <div class="brand">
-        <span>Backyard Monsters</span>
-        <span class="edition">Refitted</span>
-      </div>
+      <a class="brand" href="#jogo" aria-label="Quintal dos Monstros">
+        <span class="brand-mark" aria-hidden="true">Q</span>
+        <span>Quintal dos Monstros</span>
+      </a>
       <nav aria-label="Servidor">
         <a id="nav-game" class="button subtle" href="#jogo" hidden>Jogar</a>
         <a id="nav-friends" class="button subtle" href="#amigos" hidden>Amigos</a>
-        <a id="nav-account" class="button subtle" href="#conta" hidden>Conta</a>
+        <a id="nav-account" class="button subtle" href="#conta" hidden>Conta <span id="nav-player-name"></span></a>
         <a id="nav-moderation" class="button subtle" href="#moderacao" hidden>Moderação</a>
       </nav>
       <nav id="game-settings" aria-label="Opções do jogo" hidden>
@@ -49,36 +50,39 @@
       <noscript><p>Ative o JavaScript para entrar na sua conta.</p></noscript>
       <section id="guest" class="login-layout" aria-labelledby="login-title" hidden>
         <div class="welcome">
-          <span class="label">Servidor</span>
-          <h1>Bem-vindo<br />ao quintal.</h1>
-          <p>Use a conta do jogo para acessar o site do servidor.</p>
+          <div class="welcome-copy">
+            <h1>Seu quintal,<br /><span>seu território.</span></h1>
+            <p>Construa, evolua e defenda seu quintal.</p>
+          </div>
         </div>
-        <form id="login" class="panel login-form">
-          <h2 id="login-title">Entrar na conta</h2>
-          <label for="email">E-mail</label>
-          <input id="email" name="email" type="email" autocomplete="username" required />
-          <label for="password">Senha</label>
-          <input id="password" name="password" type="password" autocomplete="current-password" required />
-          <button class="button primary" type="submit">Entrar</button>
-          <a class="text-link" href="#cadastro">Criar conta</a>
-          <a class="text-link" href="#senha">Esqueci minha senha</a>
-        </form>
-        <form id="register" class="panel login-form" hidden>
-          <h2>Criar conta</h2>
-          <label for="register-username">Nome do jogador</label>
-          <input id="register-username" name="username" autocomplete="nickname" minlength="2" maxlength="12" pattern="[a-zA-Z0-9_]+" aria-describedby="username-help" required />
-          <small id="username-help">Use de 2 a 12 letras, números ou o caractere _.</small>
-          <label for="register-email">E-mail</label>
-          <input id="register-email" name="email" type="email" autocomplete="email" required />
-          <label for="register-password">Senha</label>
-          <input id="register-password" name="password" type="password" autocomplete="new-password" minlength="8" aria-describedby="password-help" required />
-          <small id="password-help">Use pelo menos 8 caracteres, incluindo um caractere especial.</small>
-          <label for="register-language">Idioma do jogo</label>
-          <select id="register-language" name="language" data-game-language required></select>
-          <button class="button primary" type="submit">Criar conta e jogar</button>
-          <a class="text-link" href="#jogo">Já tenho conta</a>
-        </form>
-        <div id="guest-recovery"></div>
+        <div class="auth-stack">
+          <form id="login" class="panel login-form">
+            <h2 id="login-title">Entrar na conta</h2>
+            <label for="email">E-mail</label>
+            <input id="email" name="email" type="email" autocomplete="username" required />
+            <label for="password">Senha</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required />
+            <button class="button primary" type="submit">Entrar</button>
+            <a class="text-link" href="#cadastro">Criar conta</a>
+            <a class="text-link" href="#senha">Esqueci minha senha</a>
+          </form>
+          <form id="register" class="panel login-form" hidden>
+            <h2>Criar conta</h2>
+            <label for="register-username">Nome do jogador</label>
+            <input id="register-username" name="username" autocomplete="nickname" minlength="2" maxlength="12" pattern="[a-zA-Z0-9_]+" aria-describedby="username-help" required />
+            <small id="username-help">Use de 2 a 12 letras, números ou o caractere _.</small>
+            <label for="register-email">E-mail</label>
+            <input id="register-email" name="email" type="email" autocomplete="email" required />
+            <label for="register-password">Senha</label>
+            <input id="register-password" name="password" type="password" autocomplete="new-password" minlength="8" aria-describedby="password-help" required />
+            <small id="password-help">Use pelo menos 8 caracteres, incluindo um caractere especial.</small>
+            <label for="register-language">Idioma do jogo</label>
+            <select id="register-language" name="language" data-game-language required></select>
+            <button class="button primary" type="submit">Criar conta e jogar</button>
+            <a class="text-link" href="#jogo">Já tenho conta</a>
+          </form>
+          <div id="guest-recovery"></div>
+        </div>
       </section>
 
       <section id="account" aria-label="Painel do servidor" hidden>
