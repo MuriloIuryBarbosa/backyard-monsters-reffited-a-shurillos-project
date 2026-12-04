@@ -6,6 +6,7 @@ import { EnumYardType } from "../../enums/EnumYardType.js";
 import { postgres } from "../../server.js";
 import type { JsonObject } from "../../types/JsonObject.js";
 import { calculateBaseLevel } from "../base/calculateBaseLevel.js";
+import { hasCompletedFanQuest, mergeFanQuest } from "../base/fanQuest.js";
 import { areFriends } from "../friends/friendList.js";
 
 const questProgress = (value: unknown): JsonObject => {
@@ -37,7 +38,7 @@ const completedMissions = (surface: unknown, inferno: unknown) => {
 export const launcherPlayerProfile = async (viewer: User, id: number) => {
   const player = await postgres.em.findOne(User, { userid: id, archived_at: null, banned: false }, {
     fields: ["userid", "username", "server_role", "save.baseid", "save.points", "save.basevalue",
-      "save.quests", "save.mapversion", "save.worldid", "save.homebase", "infernosave.quests"],
+      "save.quests", "save.fan", "save.storedata", "save.mapversion", "save.worldid", "save.homebase", "infernosave.quests"],
     populate: ["save", "infernosave"],
   });
   if (!player) return null;
@@ -49,7 +50,7 @@ export const launcherPlayerProfile = async (viewer: User, id: number) => {
     username: player.username,
     moderator: player.server_role === ServerRole.MODERATOR,
     level: yard ? calculateBaseLevel(yard.points, yard.basevalue) : null,
-    missions: completedMissions(yard?.quests, player.infernosave?.quests),
+    missions: completedMissions(mergeFanQuest(yard?.quests, hasCompletedFanQuest(yard)), mergeFanQuest(player.infernosave?.quests, false)),
     locationShared: maySeeLocation,
   };
   if (!maySeeLocation || !yard?.worldid ||

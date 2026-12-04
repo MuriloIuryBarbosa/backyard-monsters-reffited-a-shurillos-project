@@ -5,6 +5,7 @@ import { User } from "../../database/models/user.model.js";
 import { FilterFrontendKeys } from "../../utils/FrontendKey.js";
 import { getOutpostOwnerSave } from "./getOutpostOwnerSave.js";
 import { isShinyLocked, visibleCredits } from "../user/shinyLock.js";
+import { hasCompletedFanQuest, mergeFanQuest } from "./fanQuest.js";
 
 type OwnerSave = Pick<Save, "resources">;
 
@@ -18,12 +19,13 @@ type OwnerSave = Pick<Save, "resources">;
  */
 const mapOwnerState = (user: User, userSave: Save) => ({
   credits: visibleCredits(user, userSave.credits),
-  fan: userSave.fan,
+  // Completion and payment travel in quests and credits; never trigger the old Flash claim.
+  fan: 0,
   resources: userSave.resources,
   lockerdata: userSave.lockerdata,
   academy: userSave.academy,
   outposts: userSave.outposts,
-  quests: userSave.quests,
+  quests: mergeFanQuest(userSave.quests, hasCompletedFanQuest(userSave)),
   stats: userSave.stats,
   points: userSave.points,
   basevalue: userSave.basevalue,

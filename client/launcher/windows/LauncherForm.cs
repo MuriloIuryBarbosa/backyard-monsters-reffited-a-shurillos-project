@@ -158,6 +158,7 @@ internal sealed partial class LauncherForm : Form
             ClearModerationDatabase();
             ClearModerationEvents();
             ClearModerationShiny();
+            fanQuestRequests.Rows.Clear();
         }
         ShowView(home, homeNav);
         if (user == null)

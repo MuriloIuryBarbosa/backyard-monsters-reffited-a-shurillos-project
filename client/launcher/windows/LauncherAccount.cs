@@ -46,6 +46,7 @@ internal sealed partial class LauncherForm
         var profile = SettingsCard(286);
         profile.Controls.Add(accountName);
         profile.Controls.Add(AsyncButton("Ver meu perfil", () => ViewPlayerProfile(account.id)));
+        profile.Controls.Add(AsyncButton("Missão Fan-Tástico", OpenFanQuest));
         profile.Controls.Add(Caption("E-mail atual"));
         profile.Controls.Add(currentAddress);
         profile.Controls.Add(Caption("Idioma do jogo"));

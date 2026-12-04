@@ -14,14 +14,14 @@ internal sealed partial class LauncherForm
     private Button databasePrevious, databaseNext;
     private DatabaseView databaseView;
     private int databasePage = 1;
-    private enum ModerationSection { Players, Overview, Yards, Gifts, Events, Shiny }
+    private enum ModerationSection { Players, Overview, Yards, Gifts, Events, Shiny, FanQuest }
     private readonly Dictionary<ModerationSection, Button> moderationSections = new Dictionary<ModerationSection, Button>();
 
     private void BuildModerationDatabase()
     {
-        var sections = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 6, RowCount = 1,
+        var sections = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 7, RowCount = 1,
             Padding = new Padding(10, 7, 2, 7) };
-        foreach (int width in new[] { 16, 21, 14, 18, 15, 16 }) sections.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, width));
+        foreach (int width in new[] { 14, 18, 12, 16, 12, 13, 15 }) sections.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, width));
         AddModerationSection(sections, ModerationSection.Players, "Jogadores", async () =>
         {
             ShowModerationPlayers();
@@ -32,6 +32,7 @@ internal sealed partial class LauncherForm
         AddModerationSection(sections, ModerationSection.Overview, "Dados da VPS", () => LoadDatabase(DatabaseView.Overview, 1));
         AddModerationSection(sections, ModerationSection.Yards, "Quintais", () => LoadDatabase(DatabaseView.Yards, 1));
         AddModerationSection(sections, ModerationSection.Gifts, "Presentes", () => LoadDatabase(DatabaseView.Gifts, 1));
+        AddModerationSection(sections, ModerationSection.FanQuest, "Fan-Tástico", () => LoadFanQuestRequests(1));
 
         var tools = Flow(false);
         tools.Controls.Add(Caption("Dados da VPS"));
@@ -49,6 +50,8 @@ internal sealed partial class LauncherForm
         content.Controls.Add(eventsPanel);
         BuildModerationShiny();
         content.Controls.Add(shinyPanel);
+        BuildModerationFanQuest();
+        content.Controls.Add(fanQuestPanel);
         var layout = new TableLayoutPanel { ColumnCount = 1, RowCount = 2, Dock = DockStyle.Fill };
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 54));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -77,6 +80,7 @@ internal sealed partial class LauncherForm
         databasePanel.Visible = panel == databasePanel;
         eventsPanel.Visible = panel == eventsPanel;
         shinyPanel.Visible = panel == shinyPanel;
+        fanQuestPanel.Visible = panel == fanQuestPanel;
         panel.BringToFront();
     }
 

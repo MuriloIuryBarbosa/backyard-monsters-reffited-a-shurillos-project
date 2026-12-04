@@ -39,6 +39,7 @@ import { mergeSavedRewards } from "../../../services/base/mergeSavedRewards.js";
 import { RESOURCE_CAPACITIES } from "../../../config/MapRoom3Config.js";
 import { ownedResourceOutposts, overworldResourcesWithCapacity } from "../../../services/base/overworldStorage.js";
 import { flushWithRaidLoot, raidLootForSave } from "../../../services/base/recordRaidLoot.js";
+import { hasCompletedFanQuest, mergeFanQuest } from "../../../services/base/fanQuest.js";
 
 /**
  * Controller responsible for saving the user's base data.
@@ -91,12 +92,28 @@ export const baseSave: KoaController = async (ctx) => {
   if (losesTownHall || exceedsSpurtzLimit) throw saveFailureErr();
 
   const storedHealthData = baseSave.buildinghealthdata;
+  const fanQuestCompleted = hasCompletedFanQuest(userSave);
 
   // Standard save logic
   for (const key of isAttack ? Save.attackSaveKeys : Save.saveKeys) {
     const value = body[key] as string;
 
     switch (key) {
+      case SaveKeys.QUESTS:
+        if (value) baseSave.quests = mergeFanQuest(value, (isOwnMainYard || isOutpostOwner) && fanQuestCompleted);
+        break;
+
+      case "storedata":
+        if (value) {
+          const storedata = JSON.parse(value);
+          if (storedata && typeof storedata === "object" && !Array.isArray(storedata)) {
+            delete storedata.QFAN;
+            if (isOwnMainYard && userSave.storedata?.QFAN) storedata.QFAN = userSave.storedata.QFAN;
+            baseSave.storedata = storedata;
+          }
+        }
+        break;
+
       case SaveKeys.RESOURCES:
         if (isOutpostOwner) {
           resourcesHandler(userSave, value, { skipCapacity: true });
@@ -174,7 +191,7 @@ export const baseSave: KoaController = async (ctx) => {
         }
     }
 
-    if (isOutpostOwner) updateOutposts(userSave, baseSave, key);
+    if (isOutpostOwner && (key !== SaveKeys.QUESTS || value)) updateOutposts(userSave, baseSave, key);
   }
 
   if (!isAttack) {
@@ -182,7 +199,7 @@ export const baseSave: KoaController = async (ctx) => {
     await acknowledgeGifts(user, saveData.sentgifts);
   }
 
-  if (!isAttack && saveData.purchase) purchaseHandler(ctx, saveData.purchase, userSave);
+  if (!isAttack && saveData.purchase && saveData.purchase[0] !== "QFAN") purchaseHandler(ctx, saveData.purchase, userSave);
 
   if (managesTerritory) {
     const outposts = baseSave.mapversion === MapRoomVersion.V3 ? await ownedResourceOutposts(baseSave) : [];
@@ -300,7 +317,7 @@ const updateOutposts = (
     userSave.buildingresources["t"] = getCurrentDateTime();
   }
 
-  if (key === SaveKeys.QUESTS) {
+  if (key === SaveKeys.QUESTS && baseSave.quests) {
     userSave.quests = baseSave.quests;
   }
 };

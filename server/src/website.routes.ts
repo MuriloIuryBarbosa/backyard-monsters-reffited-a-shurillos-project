@@ -29,6 +29,7 @@ import { SearchPlayersSchema } from "./schemas/FriendSchemas.js";
 import { postgres, redis } from "./server.js";
 import { getFriendList, searchPlayers } from "./services/friends/friendList.js";
 import { launcherAttackHistory } from "./services/launcher/attackHistory.js";
+import { approveFanQuest, fanQuestApprovalSchema, fanQuestRequestSchema, fanQuestStatus, pendingFanQuests, requestFanQuest } from "./services/launcher/fanQuestVerification.js";
 import { launcherAttackRanking, launcherOverview, launcherRanking } from "./services/launcher/community.js";
 import { moderationDatabaseOverview, moderationGifts, moderationYards } from "./services/launcher/moderationData.js";
 import {
@@ -265,6 +266,25 @@ website.get("/profiles/:id", websiteAuth, publicReadLimiter, async (ctx) => {
 });
 website.get("/news", websiteAuth, publicReadLimiter, async (ctx) => {
   ctx.body = await launcherNews();
+});
+
+website.get("/fan-quest", websiteAuth, publicReadLimiter, async (ctx) => {
+  ctx.body = await fanQuestStatus(ctx.authUser.userid);
+});
+
+website.put("/fan-quest", sameOrigin, websiteAuth, changeCredentialsLimiter, async (ctx) => {
+  const { handle } = fanQuestRequestSchema.parse(ctx.request.body);
+  ctx.body = await requestFanQuest(ctx.authUser.userid, handle);
+});
+
+website.get("/moderation/fan-quest", websiteAuth, moderatorOnly, publicReadLimiter, async (ctx) => {
+  ctx.body = await pendingFanQuests(rankingPage.parse(ctx.query.page));
+});
+
+website.post("/moderation/fan-quest/:id/approve", sameOrigin, websiteAuth, moderatorOnly, async (ctx) => {
+  const { code } = fanQuestApprovalSchema.parse(ctx.request.body);
+  await approveFanQuest(ctx.authUser.userid, playerId.parse(ctx.params.id), code);
+  ctx.body = { ok: true };
 });
 
 website.get("/moderation/news", websiteAuth, moderatorOnly, publicReadLimiter, async (ctx) => {
