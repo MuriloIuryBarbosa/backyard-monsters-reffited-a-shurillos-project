@@ -4,11 +4,12 @@ import bcrypt from "bcrypt";
 import type { Context, Next } from "koa";
 import z from "zod";
 import { clients } from "./chat/chatState.js";
-import { chatTokenKey } from "./chat/chatChannels.js";
+import { chatTokenKey, getChatChannel, getOrCreateChatToken } from "./chat/chatChannels.js";
 import { gameLoginResponse, issueSessionToken, login } from "./controllers/auth/login.js";
 import { logout } from "./controllers/auth/logout.js";
 import { registerUser } from "./controllers/auth/register.js";
 import { requireDiscord } from "./config/AccountPolicy.js";
+import { CHAT_ENABLED } from "./config/ChatConfig.js";
 import { GAME_LANGUAGES } from "./config/GameLanguages.js";
 import { getFriends } from "./controllers/friends/getFriends.js";
 import { removeFriend } from "./controllers/friends/removeFriend.js";
@@ -19,14 +20,16 @@ import { Save } from "./database/models/save.model.js";
 import { ServerRole, User } from "./database/models/user.model.js";
 import { BaseType } from "./enums/Base.js";
 import { Env } from "./enums/Env.js";
+import { MapRoomVersion } from "./enums/MapRoom.js";
 import { SessionType } from "./enums/SessionType.js";
 import { Status } from "./enums/StatusCodes.js";
-import { authenticateSession, verifyAccountStatus } from "./middleware/auth.js";
+import { authenticateSession, verifyAccountStatus, verifyUserAuth } from "./middleware/auth.js";
 import { ClientSafeError } from "./middleware/clientSafeError.js";
 import { changeCredentialsLimiter, friendInboxLimiter, friendRequestLimiter, giftLimiter, loginLimiter, publicReadLimiter, registerLimiter, searchPlayersLimiter } from "./middleware/rateLimiters.js";
 import { ChangeCredentialsSchema, UserLoginSchema, UserRegistrationSchema } from "./schemas/AuthSchemas.js";
 import { SearchPlayersSchema } from "./schemas/FriendSchemas.js";
 import { postgres, redis } from "./server.js";
+import { readNativeYard, updateNativeYard, yardAction } from "./services/base/nativeYard.js";
 import { getFriendList, searchPlayers } from "./services/friends/friendList.js";
 import { launcherAttackHistory } from "./services/launcher/attackHistory.js";
 import { approveFanQuest, fanQuestApprovalSchema, fanQuestRequestSchema, fanQuestStatus, pendingFanQuests, requestFanQuest } from "./services/launcher/fanQuestVerification.js";
@@ -111,6 +114,20 @@ const moderatorOnly = async (ctx: Context, next: Next) => {
 const sameOrigin = async (ctx: Context, next: Next) => {
   if (ctx.get("Origin") !== ctx.URL.origin) fail(Status.FORBIDDEN, "Origem da solicitação inválida.");
   await next();
+};
+
+function requireGameAccess(user: User) {
+  if (process.env.ENV === Env.PROD && requireDiscord && !user.discord_verified) {
+    fail(Status.FORBIDDEN, "Verifique sua conta no Discord para jogar.");
+  }
+}
+
+const gameAuth = async (ctx: Context, next: Next) => {
+  await verifyUserAuth(ctx, async () => {
+    if (ctx.sessionType !== SessionType.GAME) fail(Status.UNAUTHORIZED, "Sessão do jogo inválida.");
+    requireGameAccess(ctx.authUser);
+    await next();
+  });
 };
 
 website.use(async (ctx, next) => {
@@ -215,14 +232,35 @@ website.patch("/credentials", sameOrigin, websiteAuth, changeCredentialsLimiter,
 
 website.post("/game", sameOrigin, websiteAuth, async (ctx) => {
   const user = ctx.authUser;
-  if (process.env.ENV === Env.PROD && requireDiscord && !user.discord_verified) {
-    fail(Status.FORBIDDEN, "Verifique sua conta no Discord para jogar.");
-  }
+  requireGameAccess(user);
   const token = await issueSessionToken(user, SessionType.GAME, undefined, ctx.sessionId);
   ctx.body = {
     player: gameLoginResponse(user, token),
     language: user.game_language.toLowerCase(),
   };
+});
+
+website.post("/game/yard", sameOrigin, gameAuth, async (ctx) => {
+  const yard = await readNativeYard(ctx.authUser, true);
+  const externalPort = process.env.CHAT_WS_HOST?.match(/:(\d{1,5})$/)?.[1];
+  const port = Number(externalPort ?? process.env.CHAT_WS_PORT);
+  const chat = CHAT_ENABLED && (ctx.secure || (Number.isInteger(port) && port > 0 && port <= 65535))
+    ? {
+      userId: ctx.authUser.userid,
+      token: await getOrCreateChatToken(ctx.authUser.userid),
+      channel: getChatChannel(yard.mapVersion) ?? getChatChannel(MapRoomVersion.V1),
+      port,
+    }
+    : null;
+  ctx.body = { yard, chat };
+});
+
+website.get("/game/yard", gameAuth, async (ctx) => {
+  ctx.body = await readNativeYard(ctx.authUser);
+});
+
+website.patch("/game/yard", sameOrigin, gameAuth, async (ctx) => {
+  ctx.body = await updateNativeYard(ctx.authUser, yardAction.parse(ctx.request.body));
 });
 
 website.post("/logout", sameOrigin, websiteAuth, async (ctx) => {

@@ -41,7 +41,9 @@ Em **Caçada ao Krallen**, a moderação pode definir a abertura do evento, os m
 
 ## Operação do servidor
 
-O cliente Windows executa o SWF no Flash Player. No navegador, o site serve o cliente pelo Ruffle. A API usa Bun, TypeScript e Koa. O PostgreSQL armazena contas e quintais, e o Redis atende sessões e chat. Na VPS, o Caddy publica o site e a API por HTTPS.
+O navegador abre o **Modo nativo** por padrão. Nele, você pode navegar pelo quintal principal, consultar recursos, coletar o saldo já armazenado nos coletores, trocar de posição construções com a mesma área e acessar o chat público. As ações usam o mesmo quintal da conta e os menus do site ficam ao lado do jogo.
+
+O **Modo clássico** abre o SWF pelo Ruffle para as mecânicas em migração, como novas construções, melhorias, treinamento, campanhas e batalhas. O launcher Windows usa o Flash Player. A API usa Bun, TypeScript e Koa. O PostgreSQL armazena contas e quintais, e o Redis atende sessões e chat. Na VPS, o Caddy publica o site e a API por HTTPS.
 
 ### Ambiente local
 

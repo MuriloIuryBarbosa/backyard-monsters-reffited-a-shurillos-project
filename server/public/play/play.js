@@ -6,6 +6,8 @@ const message = document.querySelector("#game-message");
 const status = document.querySelector("#status");
 const retry = document.querySelector("#retry-game");
 const quality = document.querySelector("#graphics-quality");
+const classicQuality = document.querySelector("#classic-quality");
+const switchMode = document.querySelector("#switch-game-mode");
 const fullscreen = document.querySelector("#fullscreen");
 const QUALITY_PREFERENCE = "bymr-graphics-quality";
 
@@ -13,6 +15,8 @@ let engine;
 let player;
 let chatSocket;
 let generation = 0;
+let operation;
+let activeMode = "native";
 
 try {
   const preference = localStorage.getItem(QUALITY_PREFERENCE);
@@ -24,6 +28,7 @@ try {
 const graphicsProfile = () => GRAPHICS_PROFILES[quality.value] ?? GRAPHICS_PROFILES.performance;
 
 function fitStage() {
+  if (activeMode !== "classic") return;
   const { clientWidth: width, clientHeight: height } = game;
   const profile = graphicsProfile();
   // The self-hosted Ruffle build reads this cap for both its canvas and pointer coordinates.
@@ -139,6 +144,9 @@ window.bymrChatSend = (payload) => {
 
 export function stopGame() {
   ++generation;
+  document.querySelector("#game-title").textContent = "Seu quintal";
+  operation?.abort();
+  operation = undefined;
   window.bymrChatDisconnect();
   player?.remove();
   player = undefined;
@@ -146,29 +154,51 @@ export function stopGame() {
 
 export function showGameEntry(options) {
   stopGame();
+  activeMode = "native";
+  classicQuality.hidden = true;
+  switchMode.textContent = "Modo clássico";
+  switchMode.disabled = false;
+  switchMode.onclick = () => void startGame(options, "classic");
   showStatus("Sua conta está conectada.", () => void startGame(options));
 }
 
-export async function startGame({ requestPlayer, unauthorized }) {
+export async function startGame(options, mode = "native") {
+  const { requestPlayer, unauthorized } = options;
   stopGame();
+  activeMode = mode;
+  classicQuality.hidden = mode !== "classic";
+  switchMode.textContent = mode === "classic" ? "Modo nativo" : "Modo clássico";
+  switchMode.onclick = () => void startGame(options, mode === "classic" ? "native" : "classic");
+  switchMode.disabled = true;
+  const { signal } = (operation = new AbortController());
   const current = generation;
-  const restart = () => void startGame({ requestPlayer, unauthorized });
+  const restart = () => void startGame(options, mode);
+  const expired = async () => {
+    if (current !== generation) return;
+    stopGame();
+    const stopped = generation;
+    if (await unauthorized() && stopped === generation) {
+      showStatus("A sessão do jogo foi encerrada. Abra o jogo para continuar.", restart);
+    }
+  };
   showStatus("Carregando o jogo…");
   try {
+    if (mode === "native") {
+      const { openNativeYard } = await import("./native.js?v=1");
+      if (signal.aborted) return;
+      const { player: info } = await requestPlayer(signal);
+      if (signal.aborted) return;
+      await openNativeYard(info.token, signal, () => void expired());
+      if (current === generation) message.hidden = true;
+      return;
+    }
     await loadEngine();
     if (current !== generation) return;
-    const { player: info, language } = await requestPlayer();
+    const { player: info, language } = await requestPlayer(signal);
     if (current !== generation) return;
     player = window.RufflePlayer.newest().createPlayer();
     stage.append(player);
-    window.bymrGameUnauthorized = () => queueMicrotask(async () => {
-      if (current !== generation) return;
-      stopGame();
-      const stopped = generation;
-      if (await unauthorized() && stopped === generation) {
-        showStatus("A sessão do jogo foi encerrada. Abra o jogo para continuar.", restart);
-      }
-    });
+    window.bymrGameUnauthorized = () => queueMicrotask(expired);
     const gameScale = fitStage();
     const { stageQuality } = graphicsProfile();
     await player.ruffle().load({
@@ -194,5 +224,7 @@ export async function startGame({ requestPlayer, unauthorized }) {
     stopGame();
     showStatus(error.status === 403 ? error.message : "Não foi possível carregar o jogo.", restart);
     console.error("Falha ao iniciar o jogo no navegador.", error);
+  } finally {
+    if (activeMode === mode && (current === generation || !operation)) switchMode.disabled = false;
   }
 }

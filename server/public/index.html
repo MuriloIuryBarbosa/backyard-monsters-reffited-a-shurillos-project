@@ -7,8 +7,9 @@
     <title>Quintal dos Monstros</title>
     <link rel="icon" href="/brand/quintal.ico" sizes="any" />
     <link rel="stylesheet" href="/main.css?v=4" />
-    <link rel="stylesheet" href="/play/play.css?v=6" />
-    <script src="/account.js?v=11" type="module"></script>
+    <link rel="stylesheet" href="/play/play.css?v=7" />
+    <link rel="stylesheet" href="/play/native.css?v=1" />
+    <script src="/account.js?v=12" type="module"></script>
   </head>
   <body id="site">
     <header class="masthead">
@@ -22,8 +23,8 @@
     <main>
       <section id="game-workspace" aria-label="Jogo" hidden>
         <header id="game-settings" aria-label="Opções do jogo">
-          <strong>Seu quintal</strong>
-          <label class="graphics-quality">
+          <strong id="game-title">Seu quintal</strong>
+          <label class="graphics-quality" id="classic-quality" hidden>
             Qualidade
             <select id="graphics-quality">
               <option value="performance" selected>Desempenho</option>
@@ -31,10 +32,42 @@
               <option value="sharp">Nítida</option>
             </select>
           </label>
+          <button class="button" id="switch-game-mode" type="button">Modo clássico</button>
           <button class="button" id="fullscreen" type="button" title="Pressione Esc para sair da tela cheia" hidden>Tela cheia</button>
         </header>
         <div id="game" aria-label="Área do jogo">
           <div id="game-stage"></div>
+          <section id="native-yard" aria-label="Quintal no navegador" hidden>
+            <ul id="yard-resources" aria-label="Recursos"></ul>
+            <div class="yard-scene">
+              <canvas id="yard-canvas" aria-label="Planta do quintal" aria-describedby="yard-guide" tabindex="0"></canvas>
+              <div class="yard-camera" role="group" aria-label="Câmera">
+                <button type="button" class="button" id="yard-zoom-in" aria-label="Aproximar" title="Aproximar">+</button>
+                <button type="button" class="button" id="yard-zoom-out" aria-label="Afastar" title="Afastar">−</button>
+                <button type="button" class="button" id="yard-center">Centralizar</button>
+              </div>
+              <details id="yard-chat" hidden>
+                <summary>Chat público</summary>
+                <p id="yard-chat-status" role="status"></p>
+                <div id="yard-chat-log" role="log" aria-label="Mensagens"></div>
+                <form id="yard-chat-form">
+                  <input name="message" aria-label="Mensagem" placeholder="Escreva uma mensagem" maxlength="300" required />
+                  <button class="button" type="submit" disabled>Enviar</button>
+                </form>
+              </details>
+            </div>
+            <div class="yard-tools">
+              <div class="yard-action-row">
+                <label class="yard-building-label" for="yard-buildings">Construção</label>
+                <select id="yard-buildings"><option value="">Selecionar construção</option></select>
+                <button type="button" class="button" id="yard-swap" hidden>Trocar posição</button>
+                <button type="button" class="button primary" id="yard-collect" hidden>Coletar</button>
+                <button type="button" class="button" id="yard-refresh">Atualizar</button>
+              </div>
+              <p class="yard-note" id="yard-guide">Arraste para mover a câmera ou use as setas. Selecione uma construção para ver as ações.</p>
+              <p class="yard-note" id="yard-feedback" role="status" hidden></p>
+            </div>
+          </section>
           <div id="game-message">
             <p id="status" role="status">Carregando o jogo…</p>
             <button id="retry-game" class="button" type="button" hidden>Abrir o jogo</button>

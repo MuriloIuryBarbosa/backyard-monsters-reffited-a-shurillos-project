@@ -1,5 +1,5 @@
 import { createFriendsView } from "./friends.js?v=2";
-import { showGameEntry, startGame, stopGame } from "./play/play.js?v=11";
+import { showGameEntry, startGame, stopGame } from "./play/play.js?v=12";
 import { communityViews } from "./panel-community.js?v=1";
 import { moderationViews } from "./panel-moderation.js?v=1";
 
@@ -83,7 +83,7 @@ async function renderSession(user, openGame = true) {
   if (user) preferencesForm.elements.language.value = user.language;
   if (accountChanged) {
     if (user) {
-      const game = { requestPlayer: () => api("game", "POST"), unauthorized: () => syncSession(false) };
+      const game = { requestPlayer: (signal) => api("game", "POST", undefined, signal), unauthorized: () => syncSession(false) };
       if (openGame) void startGame(game);
       else showGameEntry(game);
       inboxTimer = setInterval(refreshInbox, 15_000);
