@@ -99,7 +99,7 @@ export const sendAttackAlert = async (attacker: User, defender: User, save: Save
     const baseName = attackDetails(save);
     
     const cdnUrl = publicServerUrl();
-    const playLink = new URL("/play/", cdnUrl).href;
+    const panelLink = new URL("/painel/#ataques", cdnUrl).href;
     const unsubscribe = unsubscribeLink(defender.userid);
 
     const template = await Bun.file(TEMPLATE_PATH).text();
@@ -107,7 +107,7 @@ export const sendAttackAlert = async (attacker: User, defender: User, save: Save
     const html = template
       .replace("{{attackerName}}", attackerName)
       .replace("{{baseName}}", baseName)
-      .replace("{{playLink}}", playLink)
+      .replace("{{panelLink}}", panelLink)
       .replace("{{unsubscribeLink}}", unsubscribe)
       .replaceAll("{{cdnUrl}}", cdnUrl);
 
@@ -116,7 +116,7 @@ export const sendAttackAlert = async (attacker: User, defender: User, save: Save
         from: mailFrom,
         to: defender.email,
         subject: `${attacker.username} is attacking ${baseName}! | BYM Refitted`,
-        text: `${attacker.username} is attacking ${baseName}!\n\nPlay now: ${playLink}\n\nYou are getting this because Attack Alerts are switched on in your Radio Tower. Unsubscribe: ${unsubscribe}`,
+        text: `${attacker.username} is attacking ${baseName}!\n\nOpen the player panel: ${panelLink}\n\nYou are getting this because Attack Alerts are switched on in your Radio Tower. Unsubscribe: ${unsubscribe}`,
         html,
         headers: {
           "List-Unsubscribe": `<${unsubscribe}>`,

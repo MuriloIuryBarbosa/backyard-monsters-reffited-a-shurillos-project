@@ -18,6 +18,7 @@ example.env
 **/*known_hosts*
 **/*known-hosts*
 node_modules/
+public/play/
 dist/
 data/
 logs/

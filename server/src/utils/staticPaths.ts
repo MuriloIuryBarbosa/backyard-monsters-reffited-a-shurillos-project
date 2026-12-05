@@ -25,8 +25,10 @@ const readPublicDir = (): StaticPaths => {
 
   try {
     for (const entry of readdirSync(PUBLIC_DIR, { withFileTypes: true })) {
-      if (entry.isDirectory()) prefixes.push(`/${entry.name}/`);
-      else files.add(`/${entry.name}`);
+      if (entry.isDirectory()) {
+        // A checkout may still contain the retired, generated browser client.
+        if (entry.name !== "play") prefixes.push(`/${entry.name}/`);
+      } else files.add(`/${entry.name}`);
     }
   } catch (error) {
     logger.error(`Could not read ${PUBLIC_DIR}, no static files will be served: ${error}`);

@@ -1,0 +1,82 @@
+.institutional .masthead { justify-content: space-between; }
+.institutional .masthead nav { gap: clamp(.85rem, 2vw, 1.75rem); }
+.institutional .masthead nav a { color: var(--muted); text-decoration: none; }
+.institutional .masthead nav a:hover { color: var(--accent); }
+.institutional main { padding-top: 1.25rem; }
+
+.landing-hero {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: center;
+  min-height: clamp(28rem, 69vh, 42rem);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--rail);
+}
+.hero-art, .landing-hero::after { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hero-art { object-fit: cover; object-position: 62% 55%; z-index: -2; }
+.landing-hero::after {
+  content: "";
+  z-index: -1;
+  background: linear-gradient(90deg, #0d151efc 5%, #0d151ee0 29%, #0d151e61 55%, #0d151e00 84%),
+    linear-gradient(0deg, #0d151e91, #0d151e00 35%);
+}
+.hero-content { max-width: 38rem; padding: clamp(1.5rem, 5vw, 4.5rem); }
+.hero-content h1 { font-size: clamp(2.7rem, 7.5vw, 6.5rem); }
+.hero-content h1 span { display: block; color: var(--accent); }
+.hero-content > p:not(.eyebrow) { max-width: 36ch; margin-block: 1.2rem 1.6rem; }
+.hero-content .button:not(.primary) { background: var(--rail); }
+.institutional .row-actions { flex-wrap: wrap; }
+
+.eyebrow {
+  margin-bottom: .75rem;
+  color: var(--accent);
+  font-size: .78rem;
+  font-weight: 750;
+  letter-spacing: .11em;
+  text-transform: uppercase;
+}
+.landing-overview, .landing-section { padding-block: clamp(1.75rem, 5vw, 4rem); border-bottom: 1px solid var(--border); }
+.landing-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(1rem, 4vw, 4rem);
+}
+.landing-overview h2, .landing-section h2 {
+  max-width: 21ch;
+  font: 750 clamp(1.7rem, 3.75vw, 3.15rem)/1.08 var(--display);
+  letter-spacing: -.026em;
+}
+.landing-overview p:not(.eyebrow) { max-width: 58ch; margin-bottom: .85rem; }
+.download-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
+.download-card { display: grid; align-content: start; justify-items: start; gap: .7rem; padding: clamp(1.15rem, 3vw, 2rem); }
+.download-card h3 { font: 750 1.5rem var(--display); margin: 0; }
+.download-card p { max-width: 50ch; }
+.platform-status { align-self: end; padding: .32rem .65rem; border: 1px solid var(--border); border-radius: .4rem; color: var(--muted); }
+.landing-footer {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .7rem;
+  width: min(83rem, calc(100% - 4rem));
+  margin-inline: auto;
+  padding-bottom: 1.75rem;
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+@media (max-width: 45rem) {
+  .institutional .masthead nav { order: 1; width: 100%; padding-block: .25rem; }
+  .landing-hero { min-height: 33rem; align-items: end; }
+  .hero-art { object-position: 70% 40%; }
+  .landing-hero::after { background: linear-gradient(0deg, #0d151e 4%, #0d151ee6 35%, #0d151e70 62%, #0d151e00 100%); }
+  .landing-overview, .download-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 29rem) {
+  .institutional .masthead { gap: .7rem; }
+  .institutional .masthead > .button { padding-inline: .45rem; }
+  .landing-footer { width: calc(100% - 2rem); }
+}

@@ -10,7 +10,7 @@ Quintal dos Monstros é o servidor comunitário administrado por Shurillo. Cada 
 2. Abra **Quintal dos Monstros** pelo atalho. Entre ou use **Criar conta** para escolher seu nome, cadastrar um e-mail e definir a senha.
 3. Depois de entrar, clique em **Jogar no Flash**. O jogo abre em uma janela própria com a mesma sessão do launcher. Na primeira vez, o servidor cria seu quintal.
 
-Também é possível jogar pelo navegador na [página do servidor](https://vps75388.publiccloud.com.br/play/). O site usa o mesmo cadastro e o mesmo progresso.
+O [site do projeto](https://vps75388.publiccloud.com.br/) reúne os downloads e o portfólio de Shurillo. No [painel do jogador](https://vps75388.publiccloud.com.br/painel/), use o mesmo e-mail e senha do launcher para gerenciar a conta e acessar os recursos da comunidade. O jogo abre pelo launcher para Windows. O aplicativo Android está previsto para uma próxima etapa.
 
 ### Atualizações do launcher
 
@@ -41,29 +41,25 @@ Em **Caçada ao Krallen**, a moderação pode definir a abertura do evento, os m
 
 ## Operação do servidor
 
-O navegador abre o **jogo completo em SWF** pelo Ruffle e mantém os menus do servidor ao lado. O perfil **Desempenho** usa uma resolução de renderização menor e mantém o tamanho lógico dos controles. Os perfis **Equilibrada** e **Nítida** estão disponíveis no seletor de qualidade.
-
-O **Quintal experimental** permite consultar e reorganizar parte do quintal principal e coletar o saldo já armazenado nos coletores. O launcher Windows usa o Flash Player. A API usa Bun, TypeScript e Koa. O PostgreSQL armazena contas e quintais, e o Redis atende sessões e chat. Na VPS, o Caddy publica o site e a API por HTTPS.
+O launcher Windows usa o Flash Player e inclui o cliente do jogo. A API usa Bun, TypeScript e Koa. O PostgreSQL armazena contas e quintais, e o Redis atende sessões e chat. Na VPS, o Caddy publica o site e a API por HTTPS.
 
 ### Ambiente local
 
-1. Com o Docker e o Compose disponíveis, compile o cliente com a tarefa **compile-local** do VS Code. Ela usa o Flex SDK e gera `bin/bymr-local.swf`.
-2. Na pasta `server`, prepare e inicie o ambiente.
+1. Na pasta `server`, prepare e inicie o ambiente.
 
    ```sh
    bun install --frozen-lockfile
    bun run build
-   bun run web:prepare
    docker compose up -d --build
    ```
 
-3. Abra `http://localhost:3001/play/`. Para verificar o servidor, use `docker compose ps` e `docker compose logs --tail=100 web db-init`. Para rodar as verificações do código, use `bun run typecheck` e `bun test` em `server`.
+2. Abra `http://localhost:3001/` para ver o site ou `http://localhost:3001/painel/` para acessar sua conta. Para verificar o servidor, use `docker compose ps` e `docker compose logs --tail=100 web db-init`. Para rodar as verificações do código, use `bun run typecheck` e `bun test` em `server`.
 
 ### VPS
 
 Configure `server/.env.production` a partir de `server/example.production.env`. Defina o domínio, as credenciais do banco, a chave de sessão e o SMTP. As portas públicas são 80 e 443. O banco e o Redis ficam na rede interna dos contêineres.
 
-Com o SWF da versão em `bin/bymr-local.swf`, execute em `server`:
+Na pasta `server`, construa a imagem e inicie os serviços.
 
 ```sh
 docker compose --env-file .env.production -f docker-compose.production.yml build web

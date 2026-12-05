@@ -35,9 +35,7 @@ services:
     image: ${BYMR_IMAGE:-bymr-production:local}
     build:
       context: .
-      target: browser
-      additional_contexts:
-        game_client: ../bin
+      target: server
     restart: unless-stopped
     environment:
       <<: *database

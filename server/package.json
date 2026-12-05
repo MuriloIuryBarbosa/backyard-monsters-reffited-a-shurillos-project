@@ -9,7 +9,6 @@
   "scripts": {
     "dev": "bun --watch src/server.ts",
     "build": "bun src/scripts/build-env.mjs",
-    "web:prepare": "bun src/scripts/prepare-web-client.mjs",
     "docker:up": "docker compose up",
     "docker:down": "docker compose down",
     "db:init": "bun run build && (bun --bun x mikro-orm schema:create -r || echo 'Schema already exists, continuing...') && bun --bun x mikro-orm migration:up",
@@ -54,7 +53,6 @@
   "devDependencies": {
     "@mikro-orm/cli": "7.2.0",
     "@mikro-orm/migrations": "7.2.0",
-    "@ruffle-rs/ruffle": "0.8.0",
     "@types/bcrypt": "6.0.0",
     "@types/jsonwebtoken": "9.0.10",
     "@types/koa": "3.0.3",

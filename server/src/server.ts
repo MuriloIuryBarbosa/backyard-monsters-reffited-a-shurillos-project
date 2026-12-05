@@ -71,7 +71,15 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   app.use(processLanguagesFile);
 
   const staticFiles = serve("public/");
-  app.use((ctx, next) => isStaticPath(ctx.path) ? staticFiles(ctx, next) : next());
+  app.use((ctx, next) => {
+    if (!isStaticPath(ctx.path)) return next();
+    if (["/", "/index.html", "/painel", "/painel/", "/painel/index.html"].includes(ctx.path)) {
+      ctx.set("Cache-Control", "no-cache");
+      ctx.set("Content-Security-Policy",
+        "default-src 'self'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+    }
+    return staticFiles(ctx, next);
+  });
 
   process.on("unhandledRejection", (reason, promise) => {
     logger.error(`Unhandled Rejection at: ${promise} reason: ${reason}`);

@@ -1,0 +1,41 @@
+.player-portal .masthead { justify-content: space-between; }
+.portal-header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem 1rem; }
+#nav-player-name { color: var(--accent); overflow-wrap: anywhere; }
+#panel-navigation [aria-current='page'] { color: var(--accent); background: var(--selected); border-color: var(--accent); }
+#mod-players .row-actions, .player-portal .pagination { flex-wrap: wrap; }
+#moderation-panel, #mod-players { margin-top: 1rem; }
+#player-home form { max-width: 25rem; }
+
+#panel-navigation, .panel-tabs { display: flex; flex-wrap: wrap; align-items: stretch; gap: .35rem; margin-bottom: 1rem; }
+#panel-navigation { border-bottom: 1px solid var(--border); padding-bottom: .85rem; }
+#panel-navigation .button, .panel-tabs .button { min-height: 2.25rem; padding: .35rem .6rem; font-size: .875rem; }
+.panel-tabs [aria-current="true"] { color: var(--accent); background: var(--selected); border-color: var(--accent); }
+.panel-tabs [aria-pressed="true"] { color: var(--accent); background: var(--selected); border-color: var(--accent); opacity: 1; }
+.count-badge { margin-inline-start: .35rem; border-radius: 1rem; padding: 0 .35rem; background: var(--accent); color: var(--ink); }
+.account-tools { margin-top: .75rem; }
+
+.section-stack { display: grid; gap: .75rem; min-width: 0; align-content: start; }
+.section-stack :is(h2, h3, p) { overflow-wrap: anywhere; }
+.section-stack h2 { font-family: var(--display); }
+.section-stack h3 { margin: 0; font-size: 1rem; }
+.panel-card { display: grid; gap: .65rem; min-width: 0; padding: .85rem; border-radius: .6rem; }
+.panel-card strong { overflow-wrap: anywhere; }
+.panel-card label { display: grid; gap: .35rem; }
+.panel-card label:has(input[type="checkbox"]) { display: flex; align-items: center; }
+.panel-card input[type="checkbox"] { width: 1rem; min-height: 1rem; accent-color: var(--accent); }
+.panel-card textarea { resize: vertical; min-width: 0; width: 100%; border: 1px solid var(--border-strong); border-radius: .45rem; background: var(--input); color: var(--paper); padding: .55rem; font: inherit; }
+.panel-card :is(.row-actions, .pagination) { flex-wrap: wrap; }
+.panel-card .button, .section-stack > .button { justify-self: start; }
+.article-body { white-space: pre-wrap; }
+.panel-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
+.panel-stat { padding: .65rem; border: 1px solid var(--border); border-radius: .5rem; background: var(--rail); }
+.panel-stat strong { display: block; color: var(--accent); font-size: 1.15rem; }
+.panel-hero { min-height: 10rem; align-content: end; background: linear-gradient(0deg, #101b25 4%, #101b2544 90%), var(--panel) url("/brand/fortaleza-qdm.jpg") center 42% / cover; }
+.mission-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: .5rem; }
+.mission-card { align-content: start; padding: .5rem; font-size: .875rem; }
+.mission-card img { width: 3rem; height: 3rem; object-fit: contain; }
+#moderation-title { margin-bottom: .65rem; }
+#guest-recovery, #account-recovery { display: contents; }
+#player-home { max-width: none; }
+#player-home form { display: grid; gap: .55rem; margin-block: 1rem; }
+#player-home form .button { margin-top: 0; }

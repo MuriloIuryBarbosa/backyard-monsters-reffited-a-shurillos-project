@@ -1,6 +1,5 @@
 import { createFriendsView } from "./friends.js?v=2";
-import { showGameEntry, startGame, stopGame } from "./play/play.js?v=13";
-import { communityViews } from "./panel-community.js?v=1";
+import { communityViews } from "./panel-community.js?v=2";
 import { moderationViews } from "./panel-moderation.js?v=1";
 
 const find = (selector) => document.querySelector(selector);
@@ -8,7 +7,6 @@ const loginForm = find("#login");
 const registerForm = find("#register");
 const preferencesForm = find("#preferences");
 const recoveryForm = find("#recovery");
-const site = find("#site");
 const filter = find("#player-filter");
 const rows = find("#player-rows");
 const dialog = find("#change");
@@ -55,7 +53,7 @@ function feedback(message = "", error = false) {
   note.classList.toggle("error", error);
 }
 
-async function renderSession(user, openGame = true) {
+async function renderSession(user) {
   const accountChanged = accountUser?.id !== user?.id;
   if (accountChanged) {
     ++requestNumber;
@@ -71,8 +69,8 @@ async function renderSession(user, openGame = true) {
   accountUser = user;
   find("#guest").hidden = Boolean(user);
   find("#account").hidden = !user;
-  find("#game-workspace").hidden = !user;
   find("#panel-navigation").hidden = !user;
+  find("#logout").hidden = !user;
   find("#account-role").textContent = user?.role === "moderator" ? "Moderação" : "Jogador";
   find("#account-title").textContent = user?.username ?? "";
   find("#account-email").textContent = user?.email ?? "";
@@ -81,16 +79,9 @@ async function renderSession(user, openGame = true) {
   playerName.hidden = !user;
   (user ? find("#account-recovery") : find("#guest-recovery")).append(recoveryForm);
   if (user) preferencesForm.elements.language.value = user.language;
-  if (accountChanged) {
-    if (user) {
-      const game = { requestPlayer: (signal) => api("game", "POST", undefined, signal), unauthorized: () => syncSession(false) };
-      if (openGame) void startGame(game);
-      else showGameEntry(game);
-      inboxTimer = setInterval(refreshInbox, 15_000);
-      void refreshInbox();
-    } else {
-      stopGame();
-    }
+  if (accountChanged && user) {
+    inboxTimer = setInterval(refreshInbox, 15_000);
+    void refreshInbox();
   }
   await showAccountView();
 }
@@ -104,10 +95,8 @@ async function showAccountView() {
   const recovery = view === "senha";
   const standard = ["conta", "amigos", "senha"];
   const current = accountUser && (standard.includes(view) || Object.hasOwn(communityViews, view) ||
-    (moderator && view === "moderacao")) ? view : "jogo";
+    (moderator && view === "moderacao")) ? view : "inicio";
   const modView = Object.hasOwn(moderationViews, argument) ? argument : "jogadores";
-  site.classList.toggle("playing", Boolean(accountUser));
-  find("#site-content").scrollTop = 0;
   find("#player-home").hidden = current !== "conta";
   find("#moderation").hidden = current !== "moderacao";
   find("#friends-panel").hidden = current !== "amigos";
@@ -121,7 +110,7 @@ async function showAccountView() {
   loginForm.hidden = recovery || view === "cadastro";
   registerForm.hidden = view !== "cadastro";
   recoveryForm.hidden = !recovery;
-  find("#recovery-back").href = accountUser ? "#conta" : "#jogo";
+  find("#recovery-back").href = accountUser ? "#conta" : "#inicio";
   find("#recovery-back").textContent = accountUser ? "Voltar à conta" : "Voltar ao login";
   const navView = ["perfil", "credenciais", "fan-tastico", "senha"].includes(current) ? "conta" : current;
   for (const link of document.querySelectorAll("[data-view]")) {
@@ -135,7 +124,6 @@ async function showAccountView() {
   }
   if (!accountUser) return;
   if (current === "amigos") {
-    focusInvitationSearch();
     await friendsView.refresh();
     return;
   }
@@ -201,7 +189,7 @@ async function refreshInbox() {
 
 async function endCredentialSession(kind, newEmail) {
   const email = newEmail || accountUser.email;
-  history.replaceState(null, "", "#jogo");
+  history.replaceState(null, "", "#inicio");
   accountChanges?.postMessage("session");
   await renderSession(null);
   loginForm.elements.email.value = email;
@@ -212,19 +200,6 @@ function showError(error) {
   if (error.status === 401) void renderSession(null);
   feedback(error.message, true);
 }
-
-let focusFriendName = false;
-function focusInvitationSearch() {
-  if (!focusFriendName) return;
-  focusFriendName = false;
-  find("#friend-name").focus();
-}
-
-window.bymrOpenFriends = (invite = false) => {
-  focusFriendName = invite === true;
-  if (location.hash === "#amigos") focusInvitationSearch();
-  else location.hash = "amigos";
-};
 
 function button(label, fn, { disabled = false, danger = false } = {}) {
   const element = document.createElement("button");
@@ -386,7 +361,7 @@ function submitForm(form, path, method, success) {
 }
 
 async function signedIn({ user, verificationRequired }) {
-  if (location.hash === "#cadastro") history.replaceState(null, "", "#jogo");
+  if (location.hash === "#cadastro") history.replaceState(null, "", "#inicio");
   loginForm.reset();
   registerForm.reset();
   if (verificationRequired) {
@@ -414,7 +389,7 @@ find("#logout").addEventListener("click", async (event) => {
   submit.disabled = true;
   try {
     await api("logout", "POST");
-    history.replaceState(null, "", "#jogo");
+    history.replaceState(null, "", "#inicio");
     accountChanges?.postMessage("session");
     filter.reset();
     page = 1;
@@ -442,10 +417,11 @@ window.addEventListener("hashchange", () => {
   void showAccountView();
 });
 
-async function syncSession(openGame = true) {
+async function syncSession() {
   try {
     const { user } = await api("session");
-    if (user.id !== accountUser?.id) await renderSession(user, openGame);
+    if (user.id !== accountUser?.id || user.role !== accountUser?.role ||
+        user.canManageRoles !== accountUser?.canManageRoles) await renderSession(user);
     return true;
   } catch (error) {
     if (error.status === 401 || !accountUser) await renderSession(null);
@@ -454,5 +430,5 @@ async function syncSession(openGame = true) {
   }
 }
 
-accountChanges?.addEventListener("message", () => void syncSession(false));
+accountChanges?.addEventListener("message", () => void syncSession());
 await syncSession();

@@ -19,6 +19,8 @@ async function home({ api, root, user, signal }) {
     element("div", { className: "panel panel-card panel-hero" }, heading(user.username)),
     heading("Servidor"), counters,
     actions(link("Ver meu perfil", "#perfil/" + user.id), link("Notícias do servidor", "#noticias")),
+    card(heading("Jogar no Windows", "h3"), note("Abra o launcher instalado e entre com esta mesma conta."),
+      link("Ver downloads", "/#downloads")),
   );
   refreshWhileOpen(signal, update);
 }
@@ -178,6 +180,6 @@ function shop({ root }) {
 }
 
 export const communityViews = {
-  jogo: home, ranking, ataques: attacks, noticias: news, perfil: profile,
+  inicio: home, ranking, ataques: attacks, noticias: news, perfil: profile,
   "fan-tastico": fanQuest, credenciais: credentials, loja: shop,
 };

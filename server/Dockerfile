@@ -17,8 +17,4 @@ EXPOSE 3001
 
 CMD ["bun", "src/server.ts"]
 
-FROM server AS browser
-COPY --from=game_client /bymr-local.swf /tmp/bymr-local.swf
-RUN bun run web:prepare /tmp/bymr-local.swf && rm /tmp/bymr-local.swf
-
 FROM server AS default

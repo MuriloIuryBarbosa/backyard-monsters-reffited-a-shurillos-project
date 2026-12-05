@@ -1,5 +1,4 @@
 import Router from "@koa/router";
-import { createReadStream } from "node:fs";
 import website from "./website.routes.js";
 
 import { logRequest } from "./middleware/logRequest.js";
@@ -125,15 +124,8 @@ const router = new Router();
 * ──────────────────────────────────────────────── */
 router.post("/init", logRequest, init);
 router.get("/connection", (ctx) => (ctx.status = Status.OK));
-router.get("/friends", (ctx) => ctx.redirect("/play/#amigos"));
-router.get("/play", (ctx) => {
-  if (ctx.path === "/play") {
-    ctx.redirect("/play/");
-    return;
-  }
-  ctx.type = "html";
-  ctx.body = createReadStream("public/index.html");
-});
+router.get("/friends", (ctx) => ctx.redirect("/painel/#amigos"));
+router.get(["/play", "/painel"], (ctx) => ctx.redirect("/painel/"));
 
 /**  ────────────────────────────────────────────────
 * 📦 Account & Auth
