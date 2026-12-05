@@ -63,7 +63,7 @@
 .section-intro p { color: var(--muted); justify-self: end; max-width: 35ch; }
 
 .download-grid, .feature-grid { display: grid; gap: 1rem; }
-.download-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.download-grid { grid-template-columns: minmax(0, 5fr) minmax(0, 2fr); align-items: start; }
 .download-card {
   display: flex;
   flex-wrap: wrap;
@@ -73,8 +73,25 @@
   gap: .9rem;
   padding: clamp(1.2rem, 2.4vw, 1.7rem);
 }
-.windows-card { background: linear-gradient(110deg, #1a322c, var(--panel) 76%); border-color: #39695e; }
-.windows-card .button { border-color: #4a766a; color: var(--accent); }
+.windows-card {
+  display: grid;
+  gap: 1rem;
+  background: linear-gradient(110deg, #1a322c, var(--panel) 76%);
+  border-color: #39695e;
+}
+.download-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .8rem; }
+.download-heading .button { min-height: 2.75rem; }
+.install-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .85rem 1.2rem;
+  margin: 0;
+  padding: 1rem 0 0 1.25rem;
+  border-top: 1px solid var(--border);
+}
+.install-steps li::marker { color: var(--accent); font-weight: 750; }
+.install-steps strong { display: block; margin-bottom: .25rem; }
+.install-steps a { color: var(--accent); text-underline-offset: .18em; }
 .download-card h3, .feature h3 { margin: 0 0 .3rem; font-size: 1.08rem; }
 .download-card p, .feature p { color: var(--muted); font-size: .94rem; }
 .platform-status { padding: .35rem .65rem; border: 1px solid var(--border); border-radius: 2rem; color: var(--muted); font-size: .8rem; }
@@ -105,6 +122,10 @@
 }
 .landing-footer nav { gap: 1rem; flex-wrap: wrap; }
 
+@media (max-width: 52rem) {
+  .download-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
 @media (max-width: 45rem) {
   .institutional { --page-width: calc(100% - 2rem); }
   .institutional .masthead { gap: .65rem; }
@@ -123,6 +144,10 @@
   .hero-content { grid-area: 1 / 1; padding: clamp(11rem, 45vw, 16rem) 0 2rem; }
   .hero-content h1 { font-size: clamp(2.8rem, 12vw, 4.5rem); }
   .hero-content > p:not(.eyebrow) { color: var(--paper); margin-block: 1rem 1.25rem; }
-  .section-intro, .download-grid, .feature-grid, .portfolio { grid-template-columns: minmax(0, 1fr); }
+  .section-intro, .feature-grid, .portfolio { grid-template-columns: minmax(0, 1fr); }
   .section-intro p { justify-self: start; }
+}
+
+@media (max-width: 34rem) {
+  .install-steps { grid-template-columns: minmax(0, 1fr); }
 }

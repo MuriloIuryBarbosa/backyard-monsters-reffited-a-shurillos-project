@@ -4,6 +4,8 @@ import { moderationViews } from "./panel-moderation.js?v=1";
 
 const find = (selector) => document.querySelector(selector);
 const loginForm = find("#login");
+const password = loginForm.elements.password;
+const showPasswordButton = find("#show-password");
 const registerForm = find("#register");
 const preferencesForm = find("#preferences");
 const recoveryForm = find("#recovery");
@@ -49,9 +51,19 @@ async function api(path, method = "GET", body, signal) {
 function feedback(message = "", error = false) {
   const note = find("#feedback");
   note.textContent = message;
-  note.hidden = !message;
   note.classList.toggle("error", error);
 }
+
+function showPassword(visible) {
+  password.type = visible ? "text" : "password";
+  showPasswordButton.textContent = visible ? "Ocultar senha" : "Mostrar senha";
+}
+
+showPasswordButton.addEventListener("click", () => showPassword(password.type === "password"));
+find("#skip-panel").addEventListener("click", (event) => {
+  event.preventDefault();
+  find("#conteudo").focus();
+});
 
 async function renderSession(user) {
   const accountChanged = accountUser?.id !== user?.id;
@@ -77,6 +89,9 @@ async function renderSession(user) {
   const playerName = find("#nav-player-name");
   playerName.textContent = user?.username ?? "";
   playerName.hidden = !user;
+  const feedbackSlot = find(user ? "#panel-feedback" : "#auth-feedback");
+  const status = find("#feedback");
+  if (status.parentElement !== feedbackSlot) feedbackSlot.append(status);
   (user ? find("#account-recovery") : find("#guest-recovery")).append(recoveryForm);
   if (user) preferencesForm.elements.language.value = user.language;
   if (accountChanged && user) {
@@ -108,6 +123,7 @@ async function showAccountView() {
   communityHost.replaceChildren();
   moderationHost.replaceChildren();
   loginForm.hidden = recovery || view === "cadastro";
+  if (loginForm.hidden || accountUser) showPassword(false);
   registerForm.hidden = view !== "cadastro";
   recoveryForm.hidden = !recovery;
   find("#recovery-back").href = accountUser ? "#conta" : "#inicio";
@@ -348,14 +364,26 @@ function submitForm(form, path, method, success) {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const submit = form.querySelector("button[type=submit]");
+    if (submit.disabled) return;
+    const label = submit.textContent;
+    const login = form === loginForm;
     submit.disabled = true;
+    form.setAttribute("aria-busy", "true");
+    if (submit.dataset.pending) submit.textContent = submit.dataset.pending;
+    if (login) {
+      showPassword(false);
+      showPasswordButton.disabled = true;
+    }
     feedback();
     try {
       await success(await api(path, method, Object.fromEntries(new FormData(form))));
     } catch (error) {
       showError(error);
     } finally {
+      submit.textContent = label;
+      form.removeAttribute("aria-busy");
       submit.disabled = false;
+      if (login) showPasswordButton.disabled = false;
     }
   });
 }
@@ -371,6 +399,7 @@ async function signedIn({ user, verificationRequired }) {
   }
   accountChanges?.postMessage("session");
   await renderSession(user);
+  if (user) find("#conteudo").focus();
 }
 
 submitForm(loginForm, "login", "POST", signedIn);
@@ -394,6 +423,7 @@ find("#logout").addEventListener("click", async (event) => {
     filter.reset();
     page = 1;
     await renderSession(null);
+    loginForm.elements.email.focus();
     feedback();
   } catch (error) {
     showError(error);

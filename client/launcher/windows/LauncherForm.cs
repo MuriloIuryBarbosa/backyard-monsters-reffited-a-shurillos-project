@@ -17,6 +17,7 @@ internal sealed partial class LauncherForm : Form
         AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft };
     private readonly TextBox email = new TextBox { AccessibleName = "E-mail" };
     private readonly TextBox password = new TextBox { AccessibleName = "Senha", UseSystemPasswordChar = true };
+    private readonly CheckBox revealPassword = new CheckBox { Text = "Mostrar senha", AutoSize = true };
     private readonly ComboBox language = Choices(Languages);
     private readonly Panel friendsTab = new Panel { Dock = DockStyle.Fill };
     private readonly Panel modTab = new Panel { Dock = DockStyle.Fill };
@@ -86,7 +87,11 @@ internal sealed partial class LauncherForm : Form
         loginPanel.Controls.Add(LauncherTheme.Field(email, AccountCardWidth));
         loginPanel.Controls.Add(Caption("Senha"));
         loginPanel.Controls.Add(LauncherTheme.Field(password, AccountCardWidth));
-        signInButton = AsyncButton("Entrar", SignIn);
+        revealPassword.ForeColor = LauncherTheme.Paper;
+        revealPassword.Margin = new Padding(0, 6, 0, 0);
+        revealPassword.CheckedChanged += delegate { password.UseSystemPasswordChar = !revealPassword.Checked; };
+        loginPanel.Controls.Add(revealPassword);
+        signInButton = AsyncButton("Entrar", () => RunWithButtonText(signInButton, "Entrando…", SignIn));
         LauncherTheme.Primary(signInButton);
         CardButton(signInButton, new Padding(0, 18, 0, 8));
         loginPanel.Controls.Add(signInButton);
@@ -97,10 +102,13 @@ internal sealed partial class LauncherForm : Form
         CardButton(reset, Padding.Empty);
         LauncherTheme.Link(reset);
         loginPanel.Controls.Add(reset);
+        accessFeedback.Visible = false;
+        loginPanel.Controls.Add(accessFeedback);
     }
 
     private async Task SignIn()
     {
+        revealPassword.Checked = false;
         if (string.IsNullOrWhiteSpace(email.Text) || string.IsNullOrEmpty(password.Text))
         {
             Note("Informe o e-mail e a senha.", true);
@@ -126,8 +134,14 @@ internal sealed partial class LauncherForm : Form
         identity.MaximumSize = new Size(AccountCardWidth, 0);
         signedInPanel.Controls.Add(identity);
         signedInPanel.Controls.Add(homeRole);
+        signedInPanel.Controls.Add(CardCopy("O Flash Player abre em outra janela com a conta acima."));
+        playButton = AsyncButton("Jogar no Flash", () => RunWithButtonText(playButton, "Abrindo o jogo…", Play));
+        LauncherTheme.Primary(playButton);
+        CardButton(playButton, new Padding(0, 4, 0, 8));
+        playButton.Height = 48;
+        signedInPanel.Controls.Add(playButton);
         var manage = Button("Gerenciar conta", OpenAccountSettings);
-        CardButton(manage, new Padding(0, 14, 0, 8));
+        CardButton(manage, new Padding(0, 0, 0, 8));
         signedInPanel.Controls.Add(manage);
     }
 
@@ -614,7 +628,7 @@ internal sealed partial class LauncherForm : Form
 
     private void OpenSite(string section)
     {
-        try { Process.Start(new ProcessStartInfo(new Uri(AccountApi.Server, "play/#" + section).AbsoluteUri) { UseShellExecute = true }); }
+        try { Process.Start(new ProcessStartInfo(new Uri(AccountApi.Server, "painel/#" + section).AbsoluteUri) { UseShellExecute = true }); }
         catch (System.ComponentModel.Win32Exception) { Note("Não foi possível abrir o navegador.", true); }
     }
 
@@ -670,8 +684,19 @@ internal sealed partial class LauncherForm : Form
 
     private void Note(string message, bool error = false)
     {
-        status.ForeColor = error ? LauncherTheme.Error : LauncherTheme.Muted;
-        status.Text = message;
+        bool onHome = currentView == home && !startupUpdate.Visible;
+        bool showOnCard = onHome && message.Length != 0;
+        Color tone = error ? LauncherTheme.Error : LauncherTheme.Muted;
+        status.ForeColor = tone;
+        status.Text = onHome ? "" : message;
+        accessFeedback.ForeColor = tone;
+        accessFeedback.Text = onHome ? message : "";
+        if (showOnCard)
+        {
+            FlowLayoutPanel active = account != null ? signedInPanel : registrationPanel.Visible ? registrationPanel : loginPanel;
+            if (accessFeedback.Parent != active) active.Controls.Add(accessFeedback);
+        }
+        accessFeedback.Visible = showOnCard;
     }
 
     private bool Confirm(string message)

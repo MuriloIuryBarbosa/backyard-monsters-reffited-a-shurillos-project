@@ -204,6 +204,8 @@ select {
 .button:disabled { opacity: .48; cursor: default; }
 .text-link { color: var(--accent); font-size: .875rem; text-underline-offset: .22em; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.skip-link { position: absolute; inset: .75rem auto auto .75rem; z-index: 3; }
+.skip-link:not(:focus) { clip-path: inset(50%); }
 
 .feedback {
   margin-bottom: 1.2rem;
@@ -214,6 +216,7 @@ select {
 }
 
 .feedback.error { background: #382622; border-color: #a76b5c; color: #ffdbd3; }
+#feedback:empty { margin: 0; padding: 0; border: 0; }
 .page-heading { margin-bottom: 1.7rem; }
 .page-heading h1 { font-size: clamp(2.15rem, 5vw, 3.5rem); overflow-wrap: anywhere; }
 .moderation { overflow: hidden; }

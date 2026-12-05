@@ -6,11 +6,12 @@
     <meta name="color-scheme" content="dark" />
     <title>Painel do jogador | Quintal dos Monstros</title>
     <link rel="icon" href="/brand/quintal.ico" sizes="any" />
-    <link rel="stylesheet" href="/main.css?v=6" />
-    <link rel="stylesheet" href="/painel/panel.css?v=2" />
-    <script src="/account.js?v=15" type="module"></script>
+    <link rel="stylesheet" href="/main.css?v=7" />
+    <link rel="stylesheet" href="/painel/panel.css?v=3" />
+    <script src="/account.js?v=16" type="module"></script>
   </head>
   <body class="player-portal">
+    <a class="button skip-link" id="skip-panel" href="#conteudo">Ir para o conteúdo</a>
     <header class="masthead">
       <a class="brand" href="/" aria-label="Quintal dos Monstros — página inicial">
         <span class="brand-mark" aria-hidden="true">Q</span>
@@ -35,8 +36,8 @@
         <a class="button subtle" href="#loja" data-view="loja">Loja de Shiny</a>
         <a class="button subtle" href="#moderacao" data-view="moderacao" hidden>Moderação</a>
       </nav>
-      <div class="portal-content">
-      <p id="feedback" class="feedback" role="status" hidden></p>
+      <div class="portal-content" id="conteudo" tabindex="-1">
+      <div id="panel-feedback"><p id="feedback" class="feedback" role="status" aria-atomic="true"></p></div>
       <noscript><p>Ative o JavaScript para entrar na sua conta.</p></noscript>
       <section id="guest" class="login-layout" aria-labelledby="portal-title" hidden>
         <div class="welcome">
@@ -48,11 +49,15 @@
         <div class="auth-stack">
           <form id="login" class="panel login-form">
             <h2 id="login-title">Entrar na conta</h2>
+            <p class="auth-copy">Use o mesmo e-mail e a mesma senha do launcher.</p>
             <label for="email">E-mail</label>
             <input id="email" name="email" type="email" autocomplete="username" required />
             <label for="password">Senha</label>
-            <input id="password" name="password" type="password" autocomplete="current-password" required />
-            <button class="button primary" type="submit">Entrar</button>
+            <div class="password-field">
+              <input id="password" name="password" type="password" autocomplete="current-password" required />
+              <button class="button subtle" id="show-password" type="button" aria-controls="password">Mostrar senha</button>
+            </div>
+            <button class="button primary" type="submit" data-pending="Entrando…">Entrar</button>
             <div class="auth-links">
               <a class="text-link" href="#cadastro">Criar conta</a>
               <a class="text-link" href="#senha">Esqueci minha senha</a>
@@ -70,10 +75,11 @@
             <small id="password-help">Use pelo menos 8 caracteres, incluindo um caractere especial.</small>
             <label for="register-language">Idioma do jogo</label>
             <select id="register-language" name="language" data-game-language required></select>
-            <button class="button primary" type="submit">Criar conta</button>
+            <button class="button primary" type="submit" data-pending="Criando conta…">Criar conta</button>
             <a class="text-link" href="#inicio">Já tenho conta</a>
           </form>
           <div id="guest-recovery"></div>
+          <div id="auth-feedback"></div>
         </div>
       </section>
 

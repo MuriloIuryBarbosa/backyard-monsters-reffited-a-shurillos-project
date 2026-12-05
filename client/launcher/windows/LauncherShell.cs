@@ -10,6 +10,7 @@ internal sealed partial class LauncherForm
     private readonly Panel startupUpdate = new Panel { Dock = DockStyle.Fill, Visible = false, BackColor = LauncherTheme.Canvas };
     private readonly Label startupUpdateTitle = new Label { AutoSize = true, Text = "Buscando atualizações…" };
     private readonly Label startupUpdateDetail = Caption("Consultando a versão publicada no GitHub.");
+    private readonly Label accessFeedback = CardCopy("");
     private readonly ProgressBar startupUpdateProgress = new ProgressBar { Width = 335, Height = 7, Style = ProgressBarStyle.Marquee };
     private readonly Label section = new Label { AutoSize = true };
     private readonly FlowLayoutPanel registrationPanel = Flow(true);
@@ -229,27 +230,14 @@ internal sealed partial class LauncherForm
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 364));
         var cover = new LauncherCover { Dock = DockStyle.Fill, Margin = Padding.Empty };
-        playButton = AsyncButton("Jogar no Flash", Play);
-        LauncherTheme.Primary(playButton);
-        playButton.AutoSize = false;
-        playButton.Height = 48;
-        playButton.Dock = DockStyle.Fill;
-        playButton.Margin = new Padding(0, 12, 0, 0);
-
-        var side = new TableLayoutPanel
+        var side = new Panel
         {
             Dock = DockStyle.Fill, BackColor = LauncherTheme.Surface, BorderStyle = BorderStyle.FixedSingle,
             Margin = new Padding(16, 0, 0, 0), Padding = new Padding(26, 24, 26, 24),
-            ColumnCount = 1, RowCount = 2,
         };
-        side.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        side.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        var forms = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
-        forms.Controls.Add(signedInPanel);
-        forms.Controls.Add(registrationPanel);
-        forms.Controls.Add(loginPanel);
-        side.Controls.Add(forms, 0, 0);
-        side.Controls.Add(playButton, 0, 1);
+        side.Controls.Add(signedInPanel);
+        side.Controls.Add(registrationPanel);
+        side.Controls.Add(loginPanel);
         layout.Controls.Add(cover, 0, 0);
         layout.Controls.Add(side, 1, 0);
         home.Controls.Add(layout);
@@ -270,7 +258,7 @@ internal sealed partial class LauncherForm
         registerLanguage.Width = AccountCardWidth;
         registerLanguage.AccessibleName = "Idioma do cadastro";
         registrationPanel.Controls.Add(registerLanguage);
-        registerButton = AsyncButton("Cadastrar", Register);
+        registerButton = AsyncButton("Criar conta", () => RunWithButtonText(registerButton, "Criando conta…", Register));
         LauncherTheme.Primary(registerButton);
         CardButton(registerButton, new Padding(0, 12, 0, 4));
         registrationPanel.Controls.Add(registerButton);
@@ -287,6 +275,7 @@ internal sealed partial class LauncherForm
         AcceptButton = account == null ? (show ? registerButton : signInButton) : null;
         registerPassword.Clear();
         password.Clear();
+        revealPassword.Checked = false;
         Note("");
     }
 
@@ -328,6 +317,7 @@ internal sealed partial class LauncherForm
     {
         currentView = view;
         section.Text = view == home && account == null ? "Acesso ao servidor" : selected.Text;
+        if (account != null) AcceptButton = view == home ? playButton : null;
         foreach (Button button in navigation)
             LauncherTheme.Navigation(button, button == selected);
         foreach (Control panel in workspace.Controls) panel.Visible = panel == view;
@@ -350,6 +340,14 @@ internal sealed partial class LauncherForm
             Text = text, AutoSize = true, MaximumSize = new Size(AccountCardWidth, 0), ForeColor = LauncherTheme.Muted,
             Font = LauncherTheme.Body, Margin = new Padding(0, 0, 0, 16),
         };
+    }
+
+    private async System.Threading.Tasks.Task RunWithButtonText(Button button, string pending, Func<System.Threading.Tasks.Task> action)
+    {
+        string label = button.Text;
+        button.Text = pending;
+        try { await action(); }
+        finally { if (!IsDisposed) button.Text = label; }
     }
 
     private static void CardButton(Button button, Padding margin)

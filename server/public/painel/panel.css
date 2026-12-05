@@ -8,7 +8,14 @@
 .login-layout .welcome h1 { text-wrap: balance; }
 .login-layout .auth-stack { padding-block: .75rem; }
 .login-form h2 { font: 700 1.55rem/1.2 var(--display); letter-spacing: -.035em; }
+.auth-copy { color: var(--muted); margin: -.45rem 0 .4rem; }
 .auth-links { display: flex; justify-content: space-between; gap: .45rem 1rem; flex-wrap: wrap; padding-top: .25rem; }
+.password-field { display: flex; gap: .5rem; }
+.password-field input { min-width: 0; }
+.login-form .password-field .button { margin: 0; }
+.auth-stack .button { min-height: 2.75rem; }
+.auth-links .text-link { display: inline-flex; align-items: center; min-height: 2.75rem; margin-top: 0; }
+#auth-feedback .feedback:not(:empty) { margin: 0 clamp(1.25rem, 3vw, 1.75rem) 1rem; }
 #mod-players .row-actions, .player-portal .pagination { flex-wrap: wrap; }
 #moderation-panel, #mod-players { margin-top: 1rem; }
 #player-home form { max-width: 25rem; }
@@ -69,7 +76,8 @@
   #panel-navigation { grid-template-columns: repeat(auto-fit, minmax(7.8rem, 1fr)); }
   #panel-navigation .button { justify-content: center; }
   .login-layout { grid-template-columns: minmax(0, 1fr); }
-  .login-layout .welcome { min-height: 14rem; }
+  .login-layout .auth-stack { grid-row: 1; }
+  .login-layout .welcome { min-height: 11rem; }
 }
 @media (max-width: 29rem) {
   .panel-hero { min-height: 11rem; }
