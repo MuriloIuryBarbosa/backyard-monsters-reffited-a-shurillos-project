@@ -503,7 +503,7 @@ package {
             var index:int = 0;
             for (; index < _BUILDINGTOPS.numChildren; ++index) {
                 var depth:Number = buildingDepth(_BUILDINGTOPS.getChildAt(index));
-                if (depth <= previousDepth) {
+                if (depth < previousDepth) {
                     break;
                 }
                 previousDepth = depth;
@@ -517,11 +517,13 @@ package {
                 _loc3_ = _BUILDINGTOPS.getChildAt(_loc5_);
                 _loc4_.push({
                             "depth": buildingDepth(_loc3_),
+                            "order": _loc5_,
                             "mc": _loc3_
                         });
                 _loc5_--;
             }
-            _loc4_.sortOn("depth", Array.NUMERIC);
+            // Equal depths keep their display order instead of swapping on each pass.
+            _loc4_.sortOn(["depth", "order"], [Array.NUMERIC, Array.NUMERIC]);
             _loc5_ = 0;
             while (_loc5_ < _loc4_.length) {
                 if (_BUILDINGTOPS.getChildIndex(_loc4_[_loc5_].mc) != _loc5_) {

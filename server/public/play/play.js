@@ -16,7 +16,9 @@ let player;
 let chatSocket;
 let generation = 0;
 let operation;
-let activeMode = "native";
+let activeMode = "classic";
+let layoutFrame;
+let appliedScale;
 
 try {
   const preference = localStorage.getItem(QUALITY_PREFERENCE);
@@ -36,23 +38,31 @@ function fitStage() {
   const layout = stageLayout(width, height, window.devicePixelRatio, profile);
   if (!layout) return;
   const { stageWidth, stageHeight, gameScale, displayScale } = layout;
-  if (displayScale === 1) {
-    stage.style.left = Math.round((width - stageWidth) / 2) + "px";
-    stage.style.top = Math.round((height - stageHeight) / 2) + "px";
-    stage.style.transform = "none";
-  } else {
-    stage.style.left = "50%";
-    stage.style.top = "50%";
-    stage.style.transform = "translate(-50%, -50%) scale(" + displayScale + ")";
+  const properties = displayScale === 1
+    ? { left: Math.round((width - stageWidth) / 2) + "px", top: Math.round((height - stageHeight) / 2) + "px", transform: "none" }
+    : { left: "50%", top: "50%", transform: "translate(-50%, -50%) scale(" + displayScale + ")" };
+  properties.width = stageWidth + "px";
+  properties.height = stageHeight + "px";
+  for (const [property, value] of Object.entries(properties)) {
+    if (stage.style[property] !== value) stage.style[property] = value;
   }
-  stage.style.width = stageWidth + "px";
-  stage.style.height = stageHeight + "px";
-  player?.ruffle().callExternalInterface("bymrGameScale", gameScale);
+  if (player && appliedScale !== gameScale) {
+    appliedScale = gameScale;
+    player.ruffle().callExternalInterface("bymrGameScale", gameScale);
+  }
   return gameScale;
 }
 
-new ResizeObserver(fitStage).observe(game);
-window.addEventListener("resize", fitStage);
+function scheduleLayout() {
+  if (layoutFrame !== undefined) return;
+  layoutFrame = requestAnimationFrame(() => {
+    layoutFrame = undefined;
+    fitStage();
+  });
+}
+
+new ResizeObserver(scheduleLayout).observe(game);
+window.addEventListener("resize", scheduleLayout);
 quality.addEventListener("change", () => {
   fitStage();
   player?.ruffle().callExternalInterface("bymrGameQuality", graphicsProfile().stageQuality);
@@ -79,7 +89,7 @@ if (document.fullscreenEnabled && gameWorkspace.requestFullscreen) {
   });
   document.addEventListener("fullscreenchange", () => {
     fullscreen.textContent = document.fullscreenElement ? "Sair da tela cheia" : "Tela cheia";
-    fitStage();
+    scheduleLayout();
   });
 }
 
@@ -150,24 +160,25 @@ export function stopGame() {
   window.bymrChatDisconnect();
   player?.remove();
   player = undefined;
+  appliedScale = undefined;
 }
 
 export function showGameEntry(options) {
   stopGame();
-  activeMode = "native";
-  classicQuality.hidden = true;
-  switchMode.textContent = "Modo clássico";
+  activeMode = "classic";
+  classicQuality.hidden = false;
+  switchMode.textContent = "Quintal experimental";
   switchMode.disabled = false;
-  switchMode.onclick = () => void startGame(options, "classic");
+  switchMode.onclick = () => void startGame(options, "native");
   showStatus("Sua conta está conectada.", () => void startGame(options));
 }
 
-export async function startGame(options, mode = "native") {
+export async function startGame(options, mode = "classic") {
   const { requestPlayer, unauthorized } = options;
   stopGame();
   activeMode = mode;
   classicQuality.hidden = mode !== "classic";
-  switchMode.textContent = mode === "classic" ? "Modo nativo" : "Modo clássico";
+  switchMode.textContent = mode === "classic" ? "Quintal experimental" : "Jogo completo";
   switchMode.onclick = () => void startGame(options, mode === "classic" ? "native" : "classic");
   switchMode.disabled = true;
   const { signal } = (operation = new AbortController());
@@ -192,6 +203,8 @@ export async function startGame(options, mode = "native") {
       if (current === generation) message.hidden = true;
       return;
     }
+    // Establish the logical stage and pixel ratio before Ruffle creates its canvas.
+    const gameScale = fitStage();
     await loadEngine();
     if (current !== generation) return;
     const { player: info, language } = await requestPlayer(signal);
@@ -199,13 +212,13 @@ export async function startGame(options, mode = "native") {
     player = window.RufflePlayer.newest().createPlayer();
     stage.append(player);
     window.bymrGameUnauthorized = () => queueMicrotask(expired);
-    const gameScale = fitStage();
+    const currentScale = fitStage() ?? gameScale;
     const { stageQuality } = graphicsProfile();
     await player.ruffle().load({
-      url: location.origin + "/play/game.swf?v=10",
+      url: location.origin + "/play/game.swf?v=11",
       parameters: {
         serverUrl: location.origin + "/", webClient: "true", language,
-        player: JSON.stringify(info), gameScale, gameQuality: stageQuality,
+        player: JSON.stringify(info), gameScale: currentScale, gameQuality: stageQuality,
       },
       allowScriptAccess: true,
       autoplay: "on",
@@ -213,6 +226,8 @@ export async function startGame(options, mode = "native") {
       unmuteOverlay: "hidden",
     });
     if (current === generation) {
+      appliedScale = undefined;
+      fitStage();
       const latestQuality = graphicsProfile().stageQuality;
       if (latestQuality !== stageQuality) player.ruffle().callExternalInterface("bymrGameQuality", latestQuality);
       message.hidden = true;

@@ -1,5 +1,5 @@
 import { createFriendsView } from "./friends.js?v=2";
-import { showGameEntry, startGame, stopGame } from "./play/play.js?v=12";
+import { showGameEntry, startGame, stopGame } from "./play/play.js?v=13";
 import { communityViews } from "./panel-community.js?v=1";
 import { moderationViews } from "./panel-moderation.js?v=1";
 
