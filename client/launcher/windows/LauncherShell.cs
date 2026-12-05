@@ -52,7 +52,7 @@ internal sealed partial class LauncherForm
         var name = new Label
         {
             Text = "Quintal dos\r\nMonstros", AutoSize = true, Font = LauncherTheme.Brand,
-            ForeColor = LauncherTheme.Paper, Margin = new Padding(0, 0, 0, 20),
+            ForeColor = LauncherTheme.Paper, Margin = new Padding(0, 0, 0, 22),
         };
         menu.Controls.Add(new LauncherMark());
         menu.Controls.Add(name);
@@ -98,7 +98,7 @@ internal sealed partial class LauncherForm
         sidebarIdentity.Width = 146;
         sidebarIdentity.AutoEllipsis = true;
         sidebarIdentity.AutoSize = false;
-        sidebarIdentity.Height = 33;
+        sidebarIdentity.Height = 34;
         sidebarIdentity.Font = LauncherTheme.Strong;
         sidebarIdentity.ForeColor = LauncherTheme.Accent;
         menu.Controls.Add(sidebarIdentity);
@@ -124,8 +124,8 @@ internal sealed partial class LauncherForm
     private static void SidebarButton(Button button)
     {
         button.AutoSize = false;
-        button.Size = new Size(146, 39);
-        button.Margin = new Padding(0, 0, 0, 6);
+        button.Size = new Size(146, 40);
+        button.Margin = new Padding(0, 0, 0, 4);
         button.Padding = new Padding(12, 0, 0, 0);
         button.TextAlign = ContentAlignment.MiddleLeft;
     }
@@ -186,7 +186,7 @@ internal sealed partial class LauncherForm
         BuildHome();
         frame.Controls.Add(header, 0, 0);
         frame.Controls.Add(workspace, 0, 1);
-        var footer = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
+        var footer = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty, BackColor = LauncherTheme.Rail };
         footer.Controls.Add(status);
         footer.Controls.Add(BuildIncomingFriendsNotice());
         footer.Controls.Add(new Label
@@ -212,10 +212,6 @@ internal sealed partial class LauncherForm
         card.BackColor = LauncherTheme.Surface;
         card.Padding = new Padding(26, 22, 26, 24);
         card.Controls.Add(new LauncherMark());
-        var brand = Caption("QUINTAL DOS MONSTROS");
-        brand.ForeColor = LauncherTheme.Accent;
-        brand.Font = LauncherTheme.Strong;
-        card.Controls.Add(brand);
         startupUpdateTitle.ForeColor = LauncherTheme.Paper;
         startupUpdateTitle.Font = LauncherTheme.Heading;
         card.Controls.Add(startupUpdateTitle);

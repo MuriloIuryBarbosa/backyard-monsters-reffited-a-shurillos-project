@@ -1,24 +1,46 @@
 .player-portal .masthead { justify-content: space-between; }
 .portal-header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem 1rem; }
-#nav-player-name { color: var(--accent); overflow-wrap: anywhere; }
-#panel-navigation [aria-current='page'] { color: var(--accent); background: var(--selected); border-color: var(--accent); }
+#nav-player-name { padding: .28rem .7rem; border-radius: 2rem; background: var(--selected); color: var(--accent); overflow-wrap: anywhere; }
+#site-content:has(#panel-navigation:not([hidden])) { display: grid; grid-template-columns: 12.25rem minmax(0, 1fr); gap: clamp(1rem, 3vw, 2.25rem); align-items: start; }
+.portal-content { min-width: 0; }
+.login-layout { grid-template-columns: minmax(0, 1fr) minmax(20rem, 25rem); }
+.login-layout .welcome { min-height: 31rem; align-items: end; background-position: 64% center; }
+.login-layout .welcome h1 { text-wrap: balance; }
+.login-layout .auth-stack { padding-block: .75rem; }
+.login-form h2 { font: 700 1.55rem/1.2 var(--display); letter-spacing: -.035em; }
+.auth-links { display: flex; justify-content: space-between; gap: .45rem 1rem; flex-wrap: wrap; padding-top: .25rem; }
 #mod-players .row-actions, .player-portal .pagination { flex-wrap: wrap; }
 #moderation-panel, #mod-players { margin-top: 1rem; }
 #player-home form { max-width: 25rem; }
 
 #panel-navigation, .panel-tabs { display: flex; flex-wrap: wrap; align-items: stretch; gap: .35rem; margin-bottom: 1rem; }
-#panel-navigation { border-bottom: 1px solid var(--border); padding-bottom: .85rem; }
-#panel-navigation .button, .panel-tabs .button { min-height: 2.25rem; padding: .35rem .6rem; font-size: .875rem; }
+#panel-navigation {
+  display: grid;
+  margin: 0;
+  padding: .6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--rail);
+}
+#panel-navigation .button {
+  justify-content: flex-start;
+  min-height: 2.65rem;
+  border-color: transparent;
+  padding-inline: .75rem;
+  color: var(--muted);
+}
+#panel-navigation [aria-current="page"] { color: var(--accent); background: var(--selected); border-color: #46766a; }
+.panel-tabs .button { min-height: 2.25rem; padding: .35rem .6rem; font-size: .875rem; }
 .panel-tabs [aria-current="true"] { color: var(--accent); background: var(--selected); border-color: var(--accent); }
 .panel-tabs [aria-pressed="true"] { color: var(--accent); background: var(--selected); border-color: var(--accent); opacity: 1; }
 .count-badge { margin-inline-start: .35rem; border-radius: 1rem; padding: 0 .35rem; background: var(--accent); color: var(--ink); }
 .account-tools { margin-top: .75rem; }
 
-.section-stack { display: grid; gap: .75rem; min-width: 0; align-content: start; }
+.section-stack { display: grid; gap: 1rem; min-width: 0; align-content: start; }
 .section-stack :is(h2, h3, p) { overflow-wrap: anywhere; }
-.section-stack h2 { font-family: var(--display); }
+.section-stack h2, .friends-heading h2, #moderation-title { font: 730 clamp(1.45rem, 3vw, 2.1rem)/1.1 var(--display); letter-spacing: -.04em; }
 .section-stack h3 { margin: 0; font-size: 1rem; }
-.panel-card { display: grid; gap: .65rem; min-width: 0; padding: .85rem; border-radius: .6rem; }
+.panel-card { display: grid; gap: .65rem; min-width: 0; padding: clamp(.95rem, 2vw, 1.35rem); }
 .panel-card strong { overflow-wrap: anywhere; }
 .panel-card label { display: grid; gap: .35rem; }
 .panel-card label:has(input[type="checkbox"]) { display: flex; align-items: center; }
@@ -27,10 +49,12 @@
 .panel-card :is(.row-actions, .pagination) { flex-wrap: wrap; }
 .panel-card .button, .section-stack > .button { justify-self: start; }
 .article-body { white-space: pre-wrap; }
-.panel-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
-.panel-stat { padding: .65rem; border: 1px solid var(--border); border-radius: .5rem; background: var(--rail); }
-.panel-stat strong { display: block; color: var(--accent); font-size: 1.15rem; }
-.panel-hero { min-height: 10rem; align-content: end; background: linear-gradient(0deg, #101b25 4%, #101b2544 90%), var(--panel) url("/brand/fortaleza-qdm.jpg") center 42% / cover; }
+.panel-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; }
+.panel-stat { display: grid; gap: .3rem; padding: clamp(.8rem, 2vw, 1.2rem); border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); }
+.panel-stat strong { display: block; color: var(--accent); font-size: clamp(1.35rem, 4vw, 2.2rem); font-variant-numeric: tabular-nums; line-height: 1.05; }
+.panel-hero { min-height: 13.5rem; align-content: end; gap: .9rem; background: linear-gradient(90deg, #101a1ef5, #101a1eae 55%, #101a1e42), var(--panel) url("/brand/fortaleza-qdm.jpg") center 47% / cover; }
+.panel-hero h1 { font-size: clamp(1.9rem, 5vw, 3.4rem); letter-spacing: -.035em; overflow-wrap: anywhere; }
+.launcher-card { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .mission-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: .5rem; }
 .mission-card { align-content: start; padding: .5rem; font-size: .875rem; }
 .mission-card img { width: 3rem; height: 3rem; object-fit: contain; }
@@ -39,3 +63,15 @@
 #player-home { max-width: none; }
 #player-home form { display: grid; gap: .55rem; margin-block: 1rem; }
 #player-home form .button { margin-top: 0; }
+
+@media (max-width: 54rem) {
+  #site-content:has(#panel-navigation:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
+  #panel-navigation { grid-template-columns: repeat(auto-fit, minmax(7.8rem, 1fr)); }
+  #panel-navigation .button { justify-content: center; }
+  .login-layout { grid-template-columns: minmax(0, 1fr); }
+  .login-layout .welcome { min-height: 14rem; }
+}
+@media (max-width: 29rem) {
+  .panel-hero { min-height: 11rem; }
+  .launcher-card { grid-template-columns: minmax(0, 1fr); }
+}

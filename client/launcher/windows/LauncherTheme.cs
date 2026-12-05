@@ -10,23 +10,24 @@ internal static class LauncherTheme
     private const int ImmersiveDarkMode = 20;
     private const int CaptionColor = 35;
     private const int CaptionTextColor = 36;
-    internal static readonly Color Canvas = Color.FromArgb(13, 21, 30);
-    internal static readonly Color Rail = Color.FromArgb(16, 27, 37);
-    internal static readonly Color Surface = Color.FromArgb(22, 35, 46);
-    internal static readonly Color Raised = Color.FromArgb(29, 45, 57);
-    internal static readonly Color FieldFill = Color.FromArgb(16, 26, 36);
-    internal static readonly Color Line = Color.FromArgb(49, 69, 83);
-    internal static readonly Color Paper = Color.FromArgb(243, 247, 251);
-    internal static readonly Color Muted = Color.FromArgb(172, 187, 200);
-    internal static readonly Color Accent = Color.FromArgb(122, 232, 193);
-    internal static readonly Color Ink = Color.FromArgb(11, 33, 27);
+    internal static readonly Color Canvas = Color.FromArgb(13, 21, 23);
+    internal static readonly Color Rail = Color.FromArgb(17, 28, 30);
+    internal static readonly Color Surface = Color.FromArgb(21, 34, 37);
+    internal static readonly Color Raised = Color.FromArgb(29, 45, 48);
+    internal static readonly Color FieldFill = Color.FromArgb(16, 26, 29);
+    internal static readonly Color Line = Color.FromArgb(44, 64, 67);
+    internal static readonly Color Paper = Color.FromArgb(241, 246, 243);
+    internal static readonly Color Muted = Color.FromArgb(170, 192, 189);
+    internal static readonly Color Accent = Color.FromArgb(137, 229, 196);
+    internal static readonly Color Ink = Color.FromArgb(16, 41, 33);
     internal static readonly Color Error = Color.FromArgb(255, 171, 158);
-    private static readonly Color Selected = Color.FromArgb(36, 64, 55);
+    internal static readonly Color Selected = Color.FromArgb(32, 62, 55);
+    internal static readonly Color AccentBorder = Color.FromArgb(76, 118, 107);
 
     internal static readonly Font Body = new Font("Segoe UI", 10);
     internal static readonly Font Small = new Font("Segoe UI", 9);
     internal static readonly Font Strong = new Font("Segoe UI", 10, FontStyle.Bold);
-    internal static readonly Font Heading = new Font("Bahnschrift", 18, FontStyle.Bold);
+    internal static readonly Font Heading = new Font("Segoe UI", 18, FontStyle.Bold);
     internal static readonly Font Brand = new Font("Segoe UI", 14, FontStyle.Bold);
 
     [DllImport("dwmapi.dll")]
@@ -62,7 +63,7 @@ internal static class LauncherTheme
         button.BackColor = Accent;
         button.ForeColor = Ink;
         button.FlatAppearance.BorderColor = Accent;
-        button.FlatAppearance.MouseOverBackColor = Color.FromArgb(162, 245, 216);
+        button.FlatAppearance.MouseOverBackColor = Color.FromArgb(169, 244, 216);
         button.FlatAppearance.MouseDownBackColor = Color.FromArgb(95, 195, 159);
     }
 
@@ -70,7 +71,7 @@ internal static class LauncherTheme
     {
         button.BackColor = active ? Selected : Rail;
         button.ForeColor = active ? Accent : Muted;
-        button.FlatAppearance.BorderColor = active ? Accent : Rail;
+        button.FlatAppearance.BorderColor = active ? AccentBorder : Rail;
     }
 
     internal static void Link(Button button)
@@ -175,14 +176,23 @@ internal sealed class LauncherMark : Control
 
     protected override void OnPaint(PaintEventArgs args)
     {
-        int w = ClientSize.Width, h = ClientSize.Height;
-        if (w < 1 || h < 1) return;
-        int cut = Math.Max(1, w / 5);
+        int w = ClientSize.Width - 2, h = ClientSize.Height - 2;
+        if (w < 4 || h < 4) return;
+        int corner = Math.Max(2, Math.Min(w, h) / 3);
         args.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        using (var color = new SolidBrush(LauncherTheme.Accent))
-            args.Graphics.FillPolygon(color, new[] { new Point(cut, 0), new Point(w, 0), new Point(w, h - cut),
-                new Point(w - cut, h), new Point(0, h), new Point(0, cut) });
-        TextRenderer.DrawText(args.Graphics, "Q", LauncherTheme.Heading, ClientRectangle, LauncherTheme.Ink,
+        using (var shape = new GraphicsPath())
+        using (var color = new SolidBrush(LauncherTheme.Selected))
+        using (var border = new Pen(LauncherTheme.AccentBorder))
+        {
+            shape.AddArc(1, 1, corner, corner, 180, 90);
+            shape.AddArc(1 + w - corner, 1, corner, corner, 270, 90);
+            shape.AddArc(1 + w - corner, 1 + h - corner, corner, corner, 0, 90);
+            shape.AddArc(1, 1 + h - corner, corner, corner, 90, 90);
+            shape.CloseFigure();
+            args.Graphics.FillPath(color, shape);
+            args.Graphics.DrawPath(border, shape);
+        }
+        TextRenderer.DrawText(args.Graphics, "Q", LauncherTheme.Heading, ClientRectangle, LauncherTheme.Accent,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
     }
 }
@@ -209,26 +219,30 @@ internal sealed class LauncherCover : Panel
         float width = artwork.Width * scale;
         float height = artwork.Height * scale;
         args.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
-        args.Graphics.DrawImage(artwork, (bounds.Width - width) * 0.65f, (bounds.Height - height) / 2, width, height);
+        args.Graphics.DrawImage(artwork, (bounds.Width - width) * 0.72f, (bounds.Height - height) / 2, width, height);
+        Color clearCanvas = Color.FromArgb(0, LauncherTheme.Canvas);
         using (var shade = new LinearGradientBrush(bounds, Color.FromArgb(232, LauncherTheme.Canvas),
-            Color.FromArgb(10, LauncherTheme.Canvas), LinearGradientMode.Horizontal))
+            clearCanvas, LinearGradientMode.Horizontal))
+            args.Graphics.FillRectangle(shade, bounds);
+        using (var shade = new LinearGradientBrush(bounds, clearCanvas,
+            Color.FromArgb(225, LauncherTheme.Canvas), LinearGradientMode.Vertical))
             args.Graphics.FillRectangle(shade, bounds);
 
-        float titleSize = Math.Min(LogicalToDevice(61), (bounds.Width - 2 * Inset) / 7f);
+        float titleSize = Math.Min(LogicalToDevice(68), (bounds.Width - 2 * Inset) / 6.4f);
         if (titleSize < 1) return;
-        int y = Math.Max(LogicalToDevice(42), (int)(bounds.Height * 0.47 - titleSize * 1.15));
-        using (var rule = new SolidBrush(LauncherTheme.Accent))
-            args.Graphics.FillRectangle(rule, Inset, y - LogicalToDevice(18), LogicalToDevice(42), LogicalToDevice(3));
-        using (var title = new Font("Bahnschrift", titleSize, FontStyle.Bold, GraphicsUnit.Pixel))
+        int y = Math.Max(LogicalToDevice(44), bounds.Height - (int)(titleSize * 2.1) - LogicalToDevice(94));
+        TextRenderer.DrawText(args.Graphics, "SERVIDOR COMUNITÁRIO", LauncherTheme.Strong,
+            new Point(Inset, y - LogicalToDevice(27)), LauncherTheme.Accent, TextFormatFlags.NoPadding);
+        using (var title = new Font("Segoe UI", titleSize, FontStyle.Bold, GraphicsUnit.Pixel))
         {
-            TextRenderer.DrawText(args.Graphics, "Seu quintal,", title, new Point(Inset, y),
+            TextRenderer.DrawText(args.Graphics, "Quintal dos", title, new Point(Inset, y),
                 LauncherTheme.Paper, TextFormatFlags.NoPadding);
-            TextRenderer.DrawText(args.Graphics, "seu território.", title, new Point(Inset, y + (int)titleSize),
+            TextRenderer.DrawText(args.Graphics, "Monstros", title, new Point(Inset, y + (int)titleSize),
                 LauncherTheme.Accent, TextFormatFlags.NoPadding);
         }
         var copy = new Rectangle(Inset, y + (int)(titleSize * 2) + LogicalToDevice(17),
             bounds.Width - 2 * Inset, LogicalToDevice(63));
-        TextRenderer.DrawText(args.Graphics, "Construa, evolua e defenda seu quintal.", LauncherTheme.Body,
+        TextRenderer.DrawText(args.Graphics, "Construa seu quintal e defenda seu território.", LauncherTheme.Body,
             copy, LauncherTheme.Paper, TextFormatFlags.NoPadding | TextFormatFlags.WordBreak);
         using (var border = new Pen(LauncherTheme.Line))
             args.Graphics.DrawRectangle(border, 0, 0, bounds.Width - 1, bounds.Height - 1);

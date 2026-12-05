@@ -6,15 +6,15 @@
     <meta name="color-scheme" content="dark" />
     <title>Painel do jogador | Quintal dos Monstros</title>
     <link rel="icon" href="/brand/quintal.ico" sizes="any" />
-    <link rel="stylesheet" href="/main.css?v=5" />
-    <link rel="stylesheet" href="/painel/panel.css?v=1" />
-    <script src="/account.js?v=14" type="module"></script>
+    <link rel="stylesheet" href="/main.css?v=6" />
+    <link rel="stylesheet" href="/painel/panel.css?v=2" />
+    <script src="/account.js?v=15" type="module"></script>
   </head>
   <body class="player-portal">
     <header class="masthead">
       <a class="brand" href="/" aria-label="Quintal dos Monstros — página inicial">
         <span class="brand-mark" aria-hidden="true">Q</span>
-        <span>Quintal dos Monstros</span>
+        <span>Quintal dos<br />Monstros</span>
       </a>
       <div class="portal-header-actions">
         <a class="text-link" href="/#downloads">Downloads</a>
@@ -35,12 +35,13 @@
         <a class="button subtle" href="#loja" data-view="loja">Loja de Shiny</a>
         <a class="button subtle" href="#moderacao" data-view="moderacao" hidden>Moderação</a>
       </nav>
+      <div class="portal-content">
       <p id="feedback" class="feedback" role="status" hidden></p>
       <noscript><p>Ative o JavaScript para entrar na sua conta.</p></noscript>
-      <section id="guest" class="login-layout" aria-labelledby="login-title" hidden>
+      <section id="guest" class="login-layout" aria-labelledby="portal-title" hidden>
         <div class="welcome">
           <div class="welcome-copy">
-            <h1>Painel do<br /><span>jogador.</span></h1>
+            <h1 id="portal-title">Painel do <span>jogador</span></h1>
             <p>Use a conta do jogo para acessar seu perfil, amigos, ranking e notícias.</p>
           </div>
         </div>
@@ -52,8 +53,10 @@
             <label for="password">Senha</label>
             <input id="password" name="password" type="password" autocomplete="current-password" required />
             <button class="button primary" type="submit">Entrar</button>
-            <a class="text-link" href="#cadastro">Criar conta</a>
-            <a class="text-link" href="#senha">Esqueci minha senha</a>
+            <div class="auth-links">
+              <a class="text-link" href="#cadastro">Criar conta</a>
+              <a class="text-link" href="#senha">Esqueci minha senha</a>
+            </div>
           </form>
           <form id="register" class="panel login-form" hidden>
             <h2>Criar conta</h2>
@@ -184,6 +187,7 @@
         <button class="button primary" type="submit">Enviar link</button>
         <a id="recovery-back" class="text-link" href="#inicio">Voltar ao login</a>
       </form>
+      </div>
       </div>
     </main>
 

@@ -1,15 +1,7 @@
 .account {
   width: min(calc(100% - 2rem), 25rem);
   margin-block: clamp(2rem, 10vh, 6rem);
-  padding: 1.75rem;
-  border: 1px solid var(--border);
-  border-top-color: var(--accent);
-  border-radius: .85rem;
-  background: var(--panel);
-}
-
-.account a {
-  color: var(--accent);
+  padding: clamp(1.15rem, 5vw, 1.75rem);
 }
 
 .account h1 {
@@ -22,24 +14,4 @@
   gap: 0.75rem;
 }
 
-.account input,
-.account button {
-  border: 1px solid var(--border-strong);
-  border-radius: 0.375rem;
-  padding: 0.75rem;
-  font: inherit;
-}
-
-.account input {
-  background: var(--input);
-  color: var(--paper);
-}
-
-.account button {
-  background: var(--accent);
-  color: var(--ink);
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.account button:hover { background: var(--accent-hover); }
+.account #feedback:not(:empty) { margin-top: 1rem; }

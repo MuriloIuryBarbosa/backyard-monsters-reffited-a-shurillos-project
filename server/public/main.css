@@ -1,20 +1,21 @@
 :root {
   color-scheme: dark;
   font-family: "Segoe UI", system-ui, sans-serif;
-  --canvas: #0d151e;
-  --rail: #101b25;
-  --panel: #16232e;
-  --raised: #1d2d39;
-  --input: #101a24;
-  --border: #314553;
-  --border-strong: #4a6273;
-  --paper: #f3f7fb;
-  --muted: #acbbc8;
-  --accent: #7ae8c1;
-  --accent-hover: #a2f5d8;
-  --selected: #244037;
-  --ink: #0b211b;
-  --display: Bahnschrift, "Arial Narrow", "Segoe UI", system-ui, sans-serif;
+  --canvas: #0d1517;
+  --rail: #111c1e;
+  --panel: #152225;
+  --raised: #1d2d30;
+  --input: #101a1d;
+  --border: #2c4043;
+  --border-strong: #496267;
+  --paper: #f1f6f3;
+  --muted: #aac0bd;
+  --accent: #89e5c4;
+  --accent-hover: #a9f4d8;
+  --selected: #203e37;
+  --ink: #102921;
+  --display: "Segoe UI", system-ui, sans-serif;
+  --radius: .9rem;
   color: var(--paper);
   background: var(--canvas);
 }
@@ -25,6 +26,7 @@
 body {
   min-height: 100vh;
   margin: 0;
+  line-height: 1.45;
 }
 
 .masthead, main {
@@ -57,10 +59,11 @@ body {
   flex: none;
   width: 2.05rem;
   height: 2.05rem;
-  clip-path: polygon(18% 0, 100% 0, 100% 80%, 80% 100%, 0 100%, 0 20%);
-  background: var(--accent);
-  color: var(--ink);
-  font: 800 1.375rem/1 var(--display);
+  border: 1px solid #518271;
+  border-radius: .55rem;
+  background: var(--selected);
+  color: var(--accent);
+  font: 750 1.15rem/1 var(--display);
 }
 
 nav, .row-actions, .pagination, .dialog-actions {
@@ -85,18 +88,9 @@ main { padding-block: clamp(1.25rem, 4vw, 3rem); }
   border: 1px solid var(--border);
   border-radius: .85rem;
   background:
-    linear-gradient(90deg, #0d151ee8, #0d151e40 65%, #0d151e0a),
-    linear-gradient(0deg, #0d151e84, transparent 48%),
+    linear-gradient(90deg, #0d1517f0, #0d151754 72%, #0d151714),
+    linear-gradient(0deg, #0d15178c, transparent 48%),
     var(--panel) url("/brand/fortaleza-qdm.jpg") 62% center / cover no-repeat;
-}
-
-.welcome-copy::before {
-  content: "";
-  display: block;
-  width: 2.75rem;
-  height: .2rem;
-  margin-bottom: 1.1rem;
-  background: var(--accent);
 }
 
 .auth-stack {
@@ -104,8 +98,7 @@ main { padding-block: clamp(1.25rem, 4vw, 3rem); }
   align-content: center;
   min-width: 0;
   border: 1px solid var(--border);
-  border-top-color: var(--accent);
-  border-radius: .85rem;
+  border-radius: var(--radius);
   background: var(--panel);
 }
 
@@ -139,7 +132,7 @@ h2 { font-size: 1.375rem; }
 
 .panel {
   border: 1px solid var(--border);
-  border-radius: .85rem;
+  border-radius: var(--radius);
   background: var(--panel);
 }
 
@@ -170,7 +163,7 @@ input, select {
   background: var(--input);
   color: inherit;
   border: 1px solid var(--border-strong);
-  border-radius: .45rem;
+  border-radius: .55rem;
 }
 
 select {
@@ -187,9 +180,10 @@ select {
   align-items: center;
   justify-content: center;
   min-height: 2.5rem;
-  padding: .45rem .85rem;
+  gap: .55rem;
+  padding: .45rem .95rem;
   border: 1px solid var(--border-strong);
-  border-radius: .45rem;
+  border-radius: .55rem;
   background: var(--raised);
   color: inherit;
   font-weight: 650;
@@ -200,6 +194,7 @@ select {
 }
 
 .button:hover { background: var(--selected); }
+.button:active:not(:disabled) { filter: brightness(.92); }
 .button.subtle { background: transparent; }
 .button.subtle:hover { background: var(--raised); }
 .button[aria-current="page"] { background: var(--selected); border-color: var(--accent); color: var(--accent); }
@@ -310,7 +305,6 @@ dialog p { margin-block: .75rem; line-height: 1.55; }
   .login-form { padding: 1.25rem; }
   .welcome { min-height: 13rem; }
   .welcome h1 { font-size: clamp(2rem, 10vw, 2.5rem); }
-  .welcome-copy::before { margin-bottom: .7rem; }
   table { display: block; min-width: 0; }
   thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   tbody { display: block; }

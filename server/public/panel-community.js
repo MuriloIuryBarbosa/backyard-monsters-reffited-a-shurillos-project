@@ -16,10 +16,12 @@ async function home({ api, root, user, signal }) {
   }
   await update();
   root.replaceChildren(
-    element("div", { className: "panel panel-card panel-hero" }, heading(user.username)),
-    heading("Servidor"), counters,
-    actions(link("Ver meu perfil", "#perfil/" + user.id), link("Notícias do servidor", "#noticias")),
-    card(heading("Jogar no Windows", "h3"), note("Abra o launcher instalado e entre com esta mesma conta."),
+    element("header", { className: "panel panel-card panel-hero" },
+      heading("Olá, " + user.username, "h1"),
+      actions(link("Ver meu perfil", "#perfil/" + user.id), link("Notícias do servidor", "#noticias"))),
+    counters,
+    element("div", { className: "panel panel-card launcher-card" },
+      element("div", {}, heading("Jogar no Windows", "h3"), note("Use esta mesma conta no launcher.")),
       link("Ver downloads", "/#downloads")),
   );
   refreshWhileOpen(signal, update);
