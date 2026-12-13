@@ -10,7 +10,7 @@ Quintal dos Monstros é o servidor comunitário administrado por Shurillo. Cada 
 2. Abra **Quintal dos Monstros** pelo atalho. Entre ou use **Criar conta** para escolher seu nome, cadastrar um e-mail e definir a senha.
 3. Depois de entrar, clique em **Jogar no Flash**. O jogo abre em uma janela própria com a mesma sessão do launcher. Na primeira vez, o servidor cria seu quintal.
 
-O [site do projeto](https://vps75388.publiccloud.com.br/) reúne os downloads e o portfólio de Shurillo. No [painel do jogador](https://vps75388.publiccloud.com.br/painel/), use o mesmo e-mail e senha do launcher para gerenciar a conta e acessar os recursos da comunidade. O jogo abre pelo launcher para Windows. O aplicativo Android está previsto para uma próxima etapa.
+A [página do Quintal dos Monstros](https://vps75388.publiccloud.com.br/quintal-dos-monstros/) reúne os downloads e as informações do servidor. O [portfólio de Shurillo](https://vps75388.publiccloud.com.br/) é a entrada para os projetos. No [painel do jogador](https://vps75388.publiccloud.com.br/painel/), use o mesmo e-mail e senha do launcher para gerenciar a conta e acessar os recursos da comunidade. O jogo abre pelo launcher para Windows. O aplicativo Android está previsto para uma próxima etapa.
 
 ### Atualizações do launcher
 
@@ -58,6 +58,8 @@ O launcher Windows usa o Flash Player e inclui o cliente do jogo. A API usa Bun,
 ### VPS
 
 Configure `server/.env.production` a partir de `server/example.production.env`. Defina o domínio, as credenciais do banco, a chave de sessão e o SMTP. As portas públicas são 80 e 443. O banco e o Redis ficam na rede interna dos contêineres.
+
+Na VPS de Shurillo, o `docker-compose.production.yml` combina `docker-compose.game.yml` com o proxy do [portfolio-core](https://github.com/MuriloIuryBarbosa/portfolio-core). Aplique atualizações da configuração-base do jogo em `docker-compose.game.yml` e use o arquivo de entrada nos comandos abaixo. As rotas públicas compartilhadas são mantidas no core.
 
 Na pasta `server`, construa a imagem e inicie os serviços.
 
