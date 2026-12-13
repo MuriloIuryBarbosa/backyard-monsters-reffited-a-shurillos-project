@@ -22,6 +22,18 @@ internal sealed partial class LauncherForm
         return ViewPlayerProfile(player == null ? 0 : player.id);
     }
 
+    private Task ViewSelectedModerationProfile()
+    {
+        if (!Moderator) return Task.FromResult(0);
+        var player = Selected<ModeratedPlayer>(playerRows);
+        if (player == null || ViewingArchived || player.banned)
+        {
+            Note("Selecione uma conta ativa para abrir o perfil.", true);
+            return Task.FromResult(0);
+        }
+        return ViewPlayerProfile(player.id);
+    }
+
     private async Task ViewPlayerProfile(int id)
     {
         if (id <= 0)

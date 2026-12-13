@@ -148,6 +148,7 @@ public sealed class ModeratedPlayer
 {
     public int id { get; set; }
     public string username { get; set; }
+    public string email { get; set; }
     public string role { get; set; }
     public bool roleProtected { get; set; }
     public bool banned { get; set; }

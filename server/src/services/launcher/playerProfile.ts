@@ -44,7 +44,8 @@ export const launcherPlayerProfile = async (viewer: User, id: number) => {
   if (!player) return null;
 
   const yard = player.save;
-  const maySeeLocation = viewer.userid === id || Boolean(yard && await areFriends(viewer.userid, id));
+  const maySeeLocation = viewer.userid === id || viewer.server_role === ServerRole.MODERATOR ||
+    Boolean(yard && await areFriends(viewer.userid, id));
   const profile = {
     id: player.userid,
     username: player.username,

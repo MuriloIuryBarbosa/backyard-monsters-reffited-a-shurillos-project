@@ -21,7 +21,7 @@ A atualização automática está disponível a partir da versão **1.3.0**. Que
 ## Comunidade e jogo
 
 - **Amigos e presentes.** Envie convites, receba notificações no launcher e envie um presente por amigo a cada 24 horas. Os botões de amizade e presentes do jogo abrem a área correspondente no launcher.
-- **Perfis e ranking.** Veja as missões concluídas, o ranking por nível e a quantidade de jogadores cadastrados e online. As coordenadas do quintal no mapa aparecem para o dono e para amigos confirmados.
+- **Perfis e ranking.** Veja as missões concluídas, o ranking por nível e a quantidade de jogadores cadastrados e online. As coordenadas do quintal no mapa aparecem para o dono, amigos confirmados e moderadores.
 - **Ranking de ataques.** Em **Ranking**, veja quem mais roubou recursos em **Maior ladrão** e quem mais perdeu em **Maior vítima**. As listas somam os quatro recursos de saques registrados contra quintais, postos avançados e bases do Inferno de jogadores. A contagem começa com a versão 1.7.0, que passou a guardar o total de cada saque.
 - **Histórico de ataques.** Em **Ataques → Recebidos**, veja quem atacou seus quintais, quando e quanto saqueou. Use **Ver saque** para conferir cada recurso e **Realizados** para consultar os ataques que você fez.
 - **Fan-Tástico.** Em **Minha conta → Missão Fan-Tástico**, gere um código e envie-o por mensagem direta ao perfil **@shurillo** no TikTok. A moderação confere o seguidor e, ao confirmar, o servidor conclui a missão e credita 50 Shiny.
@@ -32,6 +32,8 @@ A atualização automática está disponível a partir da versão **1.3.0**. Que
 ## Moderação
 
 O launcher exibe **Moderação** para as contas com esse papel. O painel permite consultar contas, quintais e presentes, arquivar ou restaurar contas, ajustar Shiny e configurar a Caçada ao Krallen. Só moderadores com permissão de gestão de papéis podem conceder ou retirar a moderação de outra conta.
+
+Em **Moderação → Jogadores** do launcher 1.11.1, a lista exibe o e-mail cadastrado. Selecione uma conta ativa e use **Ver perfil** para consultar as coordenadas do quintal quando disponíveis, inclusive de jogadores fora da sua lista de amigos.
 
 Em **Moderação → Distribuir Shiny**, a promoção de cadastro define o saldo inicial, o período e um limite opcional para as primeiras contas. O padrão do formulário é 5.000 Shiny. O servidor reserva o saldo no cadastro elegível e o coloca no primeiro quintal principal do jogador. Para eventos, o envio em massa seleciona quintais principais salvos no intervalo informado. O painel exibe a prévia, pede confirmação e registra quantas contas receberam o crédito.
 

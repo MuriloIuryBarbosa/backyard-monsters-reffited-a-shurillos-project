@@ -352,7 +352,7 @@ website.get("/players", websiteAuth, moderatorOnly, async (ctx) => {
   if (search) where.username = { $ilike: "%" + search.replace(/[\\%_]/g, "\\$&") + "%" };
 
   const [players, total] = await postgres.em.findAndCount(User, where, {
-    fields: ["userid", "username", "server_role", "can_manage_roles", "banned", "shiny_locked", "archived_at", "save.credits"],
+    fields: ["userid", "username", "email", "server_role", "can_manage_roles", "banned", "shiny_locked", "archived_at", "save.credits"],
     populate: ["save"],
     orderBy: { userid: "ASC" },
     limit: PAGE_SIZE,
@@ -362,6 +362,7 @@ website.get("/players", websiteAuth, moderatorOnly, async (ctx) => {
     players: players.map((player) => ({
       id: player.userid,
       username: player.username,
+      email: player.email,
       role: player.server_role,
       roleProtected: canManageRoles(ctx.authUser) && player.can_manage_roles,
       banned: player.banned,

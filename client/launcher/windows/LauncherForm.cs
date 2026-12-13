@@ -32,7 +32,7 @@ internal sealed partial class LauncherForm : Form
     private readonly DataGridView friendRows = LauncherTheme.PlayerList("Jogador", "Nível", "Presença", "Vínculo", "Presente");
     private readonly TextBox modSearch = new TextBox { Width = 205, MaxLength = 40 };
     private readonly ComboBox playerState = Choices("Ativas", "Arquivadas");
-    private readonly DataGridView playerRows = LauncherTheme.PlayerList("Jogador", "Conta", "Shiny");
+    private readonly DataGridView playerRows = LauncherTheme.PlayerList("Jogador", "Conta", "Shiny", "E-mail cadastrado");
     private readonly Label pageLabel = Caption("");
     private readonly Dictionary<string, Guid> pendingShiny = new Dictionary<string, Guid>();
     private readonly CancellationTokenSource closing = new CancellationTokenSource();
@@ -348,6 +348,8 @@ internal sealed partial class LauncherForm : Form
             page = 1;
             await LoadPlayers();
         }));
+        toolbar.Controls.Add(AsyncButton("Ver perfil", ViewSelectedModerationProfile));
+        playerRows.Columns[3].FillWeight = 190;
         playerState.SelectedIndexChanged += async delegate
         {
             page = 1;
@@ -386,7 +388,8 @@ internal sealed partial class LauncherForm : Form
         {
             string balance = player.credits.HasValue ? player.credits.Value.ToString("N0") : "Sem quintal";
             AddRow(playerRows, player, player.username + "  #" + player.id, PlayerRoleLabel(player),
-                balance + (player.shinyLocked ? " · oculto" : ""));
+                balance + (player.shinyLocked ? " · oculto" : ""),
+                string.IsNullOrWhiteSpace(player.email) ? "—" : player.email);
         }
         playerRows.ClearSelection();
         pageLabel.Text = page + " de " + pages;
