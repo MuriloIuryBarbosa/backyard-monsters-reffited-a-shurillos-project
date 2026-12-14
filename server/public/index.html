@@ -8,7 +8,8 @@
     <title>Quintal dos Monstros | Portfólio de Shurillo</title>
     <link rel="icon" href="/brand/quintal.ico" sizes="any" />
     <link rel="stylesheet" href="/main.css?v=7" />
-    <link rel="stylesheet" href="/institucional.css?v=3" />
+    <link rel="stylesheet" href="/institucional.css?v=4" />
+    <script src="/landing-status.js" defer></script>
   </head>
   <body class="institutional">
     <a class="button skip-link" href="#conteudo">Ir para o conteúdo</a>
@@ -36,6 +37,17 @@
             <a class="button primary" href="https://github.com/MuriloIuryBarbosa/backyard-monsters-reffited-a-shurillos-project/releases/latest/download/Quintal-dos-Monstros-Setup.exe">Baixar para Windows</a>
             <a class="button" href="#downloads">Como começar</a>
           </div>
+          <dl class="hero-stats" aria-label="Jogadores do servidor">
+            <div>
+              <dt>Jogadores cadastrados</dt>
+              <dd id="registered-players">—</dd>
+            </div>
+            <div>
+              <dt>Jogadores online</dt>
+              <dd id="online-players">—</dd>
+            </div>
+          </dl>
+          <small id="server-status-feedback" class="server-status-feedback" role="status" hidden>Dados do servidor indisponíveis no momento.</small>
         </div>
       </section>
 

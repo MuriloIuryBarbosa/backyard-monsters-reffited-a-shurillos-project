@@ -253,8 +253,9 @@ website.post("/friends/respond", sameOrigin, websiteAuth, respondFriendRequest);
 website.post("/friends/remove", sameOrigin, websiteAuth, removeFriend);
 website.post("/friends/gift", sameOrigin, websiteAuth, verifyAccountStatus, giftLimiter, sendGift);
 
-website.get("/overview", websiteAuth, publicReadLimiter, async (ctx) => {
-  ctx.body = await launcherOverview();
+website.get("/overview", publicReadLimiter, async (ctx) => {
+  const { registered, online } = await launcherOverview();
+  ctx.body = { registered, online };
 });
 website.get("/ranking", websiteAuth, publicReadLimiter, async (ctx) => {
   const page = rankingPage.parse(ctx.query.page);
