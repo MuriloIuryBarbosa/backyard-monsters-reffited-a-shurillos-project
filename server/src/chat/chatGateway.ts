@@ -1,4 +1,5 @@
 import { logger } from "../utils/logger.js";
+import { resolveGlobalChannel } from "./chatChannels.js";
 import { type ChatControlMessage } from "./chatControl.js";
 import {
   ClientMessageType,
@@ -98,7 +99,7 @@ const dispatch = async (ws: ServerWebSocket<SocketData>, data: string | Buffer) 
 
   const client = clients.get(ws.data.userId);
 
-  if (!client) {
+  if (!client || client.ws !== ws) {
     send(ws, { type: ServerMessageType.Error, code: ErrorCode.NotAuthenticated });
     return;
   }
@@ -114,18 +115,19 @@ const dispatch = async (ws: ServerWebSocket<SocketData>, data: string | Buffer) 
 
       joinChannel(client, resolved.key, resolved.info);
 
-      const history = await getChannelHistory(resolved.key, resolved.info);
+      const history = await getChannelHistory(resolved.info);
+      const channel = resolved.info.type === ChannelType.Global ? message.channel : resolved.key;
 
-      send(ws, { type: ServerMessageType.Joined, channel: resolved.key, history });
+      send(ws, { type: ServerMessageType.Joined, channel, history });
       return;
     }
 
     case ClientMessageType.Leave:
-      leaveChannel(client, message.channel);
+      leaveChannel(client, resolveGlobalChannel(message.channel) ?? message.channel);
       return;
 
     case ClientMessageType.Say:
-      await postMessage(client, message.channel, message.message);
+      await postMessage(client, resolveGlobalChannel(message.channel) ?? message.channel, message.message);
       return;
 
     case ClientMessageType.GetIgnore:

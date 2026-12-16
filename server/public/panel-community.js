@@ -90,10 +90,17 @@ async function attacks({ api, run, root }) {
   await load("received");
 }
 
+const friendshipLabels = {
+  friends: "Amigos",
+  pending_incoming: "Pedido recebido",
+  pending_outgoing: "Pedido enviado",
+};
+
 let missionCatalog;
-async function profile({ api, root, argument, run, feedback }) {
+async function profile(context) {
+  const { api, root, argument, run, feedback, signal } = context;
   if (!/^[1-9][0-9]{0,9}$/.test(argument)) throw new Error("Jogador inválido.");
-  const profile = await api("profiles/" + argument);
+  const player = await api("profiles/" + argument);
   missionCatalog ??= fetch("/quest-catalog.json?v=1").then(async (response) => {
     if (!response.ok) throw new Error();
     return await response.json();
@@ -103,21 +110,37 @@ async function profile({ api, root, argument, run, feedback }) {
   });
   const { missions = [], fallbackImage = "popups/completequest.png" } = await missionCatalog;
   const byId = new Map(missions.map((item) => [item.region + "/" + item.id, item]));
-  const location = profile.location;
-  root.replaceChildren(heading(profile.username), note(
-    [profile.level ? "Nível " + profile.level : "Sem quintal", profile.moderator ? "Moderação" : ""].filter(Boolean).join(" · ")),
+  const location = player.location;
+  const friendship = actions();
+  const friendshipLabel = friendshipLabels[player.relation];
+  if (friendshipLabel) friendship.append(note(friendshipLabel));
+  if (player.relation === "none") {
+    friendship.append(action("Adicionar como amigo", run(async () => {
+      feedback();
+      const { status } = await api("friends/request", "POST", { userid: player.id });
+      if (signal.aborted) return;
+      const accepted = status === "accepted";
+      friendship.replaceChildren(note(friendshipLabels[accepted ? "friends" : "pending_outgoing"]));
+      if (accepted) await profile(context);
+      feedback(accepted ? player.username + " entrou na sua lista de amigos." : "Pedido enviado a " + player.username + ".");
+    }), { primary: true }));
+  }
+
+  root.replaceChildren(heading(player.username), note(
+    [player.level ? "Nível " + player.level : "Sem quintal", player.moderator ? "Moderação" : ""].filter(Boolean).join(" · ")),
+    ...(friendship.childElementCount ? [friendship] : []),
     card(heading("Localização do quintal", "h3"), ...(location ? [
       note(`Mapa ${location.mapVersion} · ${location.world} · (${location.x}, ${location.y})`),
       ...(navigator.clipboard ? [action("Copiar coordenadas", run(async () => {
         await navigator.clipboard.writeText(location.x + ", " + location.y);
         feedback("Coordenadas copiadas.");
       }))] : []),
-    ] : [note(!profile.level ? "O jogador ainda precisa criar o quintal."
-      : profile.locationShared ? "O quintal ainda está sem coordenadas no mapa mundial."
+    ] : [note(!player.level ? "O jogador ainda precisa criar o quintal."
+      : player.locationShared ? "O quintal ainda está sem coordenadas no mapa mundial."
         : "As coordenadas do quintal são compartilhadas com amigos.")])),
     heading("Missões concluídas", "h3"));
   for (const [region, label] of [["surface", "Superfície"], ["inferno", "Inferno"]]) {
-    const entries = profile.missions.filter((item) => item.region === region);
+    const entries = player.missions.filter((item) => item.region === region);
     if (!entries.length) continue;
     root.append(note(label), element("div", { className: "mission-list" }, ...entries.map((item) => {
       const mission = byId.get(item.region + "/" + item.id);
@@ -128,7 +151,7 @@ async function profile({ api, root, argument, run, feedback }) {
         note(item.claimed ? "Recompensa recebida" : "Recompensa disponível"));
     })));
   }
-  if (!profile.missions.length) root.append(note("Nenhuma missão concluída."));
+  if (!player.missions.length) root.append(note("Nenhuma missão concluída."));
 }
 
 async function fanQuest({ api, root, run, feedback }) {

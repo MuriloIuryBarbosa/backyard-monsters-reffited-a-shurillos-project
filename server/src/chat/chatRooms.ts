@@ -9,7 +9,7 @@ import {
 import { AllianceMessageType } from "../enums/Alliance.js";
 import {
   allianceChannelKey,
-  validateChannel,
+  resolveGlobalChannel,
 } from "./chatChannels.js";
 import { getHistory, pushMessage } from "./chatHistory.js";
 import {
@@ -41,7 +41,7 @@ const MAX_MSG_LEN = 200;
 /**
  * Resolves the channel a client is asking to join into a real channel key.
  *
- * Global rooms are validated against the fixed set the server issues at base load.
+ * The current and legacy public channel names all resolve to the same room.
  * Alliance chat is different: the client sends only the ALLIANCE_CHANNEL_ALIAS
  * and the key is derived from the player's own membership, so no client can name
  * another alliance's channel regardless of what it sends.
@@ -64,7 +64,7 @@ export const authorizeJoin = async (userid: number, requestedChannel: string): P
     return { key, info: { type: ChannelType.Alliance, allianceId: user.alliance_id } };
   }
 
-  const key = validateChannel(requestedChannel);
+  const key = resolveGlobalChannel(requestedChannel);
 
   if (!key) return null;
 
@@ -148,12 +148,11 @@ export const leaveAllChannels = (client: ChatClient) => {
 /**
  * Returns the entries shown when a channel is joined.
  *
- * @param {string} channel - The channel being joined.
  * @param {ChannelInfo} info - What kind of channel it is.
  * @returns {Promise<HistoryEntry[]>} Entries ordered oldest to newest.
  */
-export const getChannelHistory = async (channel: string, info: ChannelInfo): Promise<HistoryEntry[]> => {
-  if (info.type !== ChannelType.Alliance) return await getHistory(channel);
+export const getChannelHistory = async (info: ChannelInfo): Promise<HistoryEntry[]> => {
+  if (info.type !== ChannelType.Alliance) return await getHistory();
 
   const em = postgres.orm.em.fork();
   return await getAllianceMessages(info.allianceId, em);
@@ -211,7 +210,7 @@ export const postMessage = async (client: ChatClient, channel: string, body: str
   } else {
     entry = { ...fields, displayName: client.displayName, ts: now };
 
-    await pushMessage(channel, entry);
+    await pushMessage(entry);
   }
 
   const outgoing: ServerMessage = {

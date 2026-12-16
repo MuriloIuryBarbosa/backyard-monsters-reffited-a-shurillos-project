@@ -1,5 +1,4 @@
-import { ALLIANCE_CHANNEL_PREFIX, CHANNELS, INFERNO_CHAT_CHANNEL } from "../config/ChatConfig.js";
-import { MapRoomVersion } from "../enums/MapRoom.js";
+import { ALLIANCE_CHANNEL_PREFIX, GLOBAL_CHAT_CHANNEL, LEGACY_GLOBAL_CHAT_CHANNELS } from "../config/ChatConfig.js";
 import { redis } from "../server.js";
 
 /**
@@ -10,24 +9,10 @@ import { redis } from "../server.js";
  */
 export const allianceChannelKey = (allianceId: number) => `${ALLIANCE_CHANNEL_PREFIX}${allianceId}`;
 
-const VALID_CHANNELS = new Set([...Object.values(CHANNELS), INFERNO_CHAT_CHANNEL]);
+const GLOBAL_CHANNEL_NAMES = new Set<string>([GLOBAL_CHAT_CHANNEL, ...LEGACY_GLOBAL_CHAT_CHANNELS]);
 
-/**
- * Validates a server-issued global chat channel key echoed back by the client.
- * The server computes the channel during base load and sends it as `chatchannel`.
- * The client echoes it unchanged on join — no parsing or mapping needed here.
- *
- * Alliance channels are not covered here: they are resolved from the joining
- * player's membership instead of being accepted from the client.
- *
- * @param {string} channel - The channel key sent by the client.
- * @returns {string | null} The validated channel key, or null if invalid.
- */
-export const validateChannel = (channel: string): string | null => {
-  if (!channel) return null;
-
-  return VALID_CHANNELS.has(channel) ? channel : null;
-};
+export const resolveGlobalChannel = (channel: string): string | null =>
+  GLOBAL_CHANNEL_NAMES.has(channel) ? GLOBAL_CHAT_CHANNEL : null;
 
 /**
  * Returns the Redis key used to store a player's chat authentication token.
@@ -46,14 +31,6 @@ export const chatTokenKey = (userId: number) => `chat-token:${userId}`;
 export const chatIgnoreKey = (userId: number) => `chat-ignore:${userId}`;
 
 /**
- * Returns the appropriate global chat channel for a player based on their map version.
- *
- * @param {MapRoomVersion} mapversion - The player's current map room version.
- * @returns {string} The chat channel key for the given map version.
- */
-export const getChatChannel = (mapversion: MapRoomVersion) => CHANNELS[mapversion];
-
-/**
  * Returns the player's existing chat token from Redis, creating and caching one if absent.
  * Tokens expire after 24 hours.
  *
@@ -61,11 +38,6 @@ export const getChatChannel = (mapversion: MapRoomVersion) => CHANNELS[mapversio
  * @returns {Promise<string>} The player's chat authentication token.
  */
 export const getOrCreateChatToken = async (userId: number): Promise<string> => {
-  const existing = await redis.get(chatTokenKey(userId));
-  
-  if (existing) return existing;
-
   const token = crypto.randomUUID();
-  await redis.setex(chatTokenKey(userId), 86400, token);
-  return token;
+  return (await redis.set(chatTokenKey(userId), token, "EX", "86400", "NX", "GET")) ?? token;
 };

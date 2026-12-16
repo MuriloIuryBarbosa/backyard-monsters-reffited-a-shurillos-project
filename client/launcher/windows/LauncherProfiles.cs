@@ -42,10 +42,13 @@ internal sealed partial class LauncherForm
             return;
         }
         var profile = await api.Send<LauncherPlayerProfile>("GET", "profiles/" + id);
-        if (!IsDisposed) ShowPlayerProfile(profile);
+        if (IsDisposed) return;
+        string relation = profile.relation;
+        await ShowPlayerProfile(profile);
+        if (!IsDisposed && currentView == friendsTab && relation != profile.relation) await LoadFriends();
     }
 
-    private void ShowPlayerProfile(LauncherPlayerProfile profile)
+    private async Task ShowPlayerProfile(LauncherPlayerProfile profile)
     {
         var missionImages = new Dictionary<string, Image>();
         using (var stream = typeof(LauncherForm).Assembly.GetManifestResourceStream("mission-assets.zip"))
@@ -81,6 +84,25 @@ internal sealed partial class LauncherForm
             header.Controls.Add(title);
             string role = profile.moderator ? "Moderador" : "Jogador";
             header.Controls.Add(Caption(profile.level.HasValue ? role + "  ·  Nível " + profile.level.Value : role + "  ·  Sem quintal"));
+            Task friendRequest = null;
+            switch (profile.relation)
+            {
+                case "none":
+                    var addFriend = LauncherTheme.Button("Adicionar como amigo");
+                    LauncherTheme.Primary(addFriend);
+                    addFriend.Click += delegate { friendRequest = RequestProfileFriendship(profile, dialog, addFriend); };
+                    header.Controls.Add(addFriend);
+                    break;
+                case "friends":
+                    header.Controls.Add(Caption("Amigos"));
+                    break;
+                case "pending_incoming":
+                    header.Controls.Add(Caption("Pedido recebido"));
+                    break;
+                case "pending_outgoing":
+                    header.Controls.Add(Caption("Pedido enviado"));
+                    break;
+            }
             header.Controls.Add(BuildProfileLocation(profile));
             header.Controls.Add(CardTitle(missions.Length == 1 ? "1 missão concluída" : missions.Length + " missões concluídas"));
 
@@ -110,11 +132,33 @@ internal sealed partial class LauncherForm
                 }
                 LauncherTheme.StyleCaption(dialog.Handle);
                 dialog.ShowDialog(this);
+                if (friendRequest != null) await friendRequest;
             }
             finally
             {
                 foreach (var image in missionImages.Values) image.Dispose();
             }
+        }
+    }
+
+    private async Task RequestProfileFriendship(LauncherPlayerProfile profile, Form dialog, Button button)
+    {
+        button.Enabled = false;
+        button.Text = "Enviando pedido…";
+        try
+        {
+            var result = await api.Send<ProfileFriendRequestResponse>("POST", "friends/request", new { userid = profile.id });
+            bool accepted = result.status == "accepted";
+            profile.relation = accepted ? "friends" : "pending_outgoing";
+            button.Text = accepted ? "Amigos" : "Pedido enviado";
+        }
+        catch (Exception error)
+        {
+            button.Text = "Adicionar como amigo";
+            button.Enabled = true;
+            string message = error is AccountApiException ? error.Message : "Não foi possível enviar o pedido. Tente novamente.";
+            if (dialog.Visible) MessageBox.Show(dialog, message, "Pedido de amizade", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            else Note(message, true);
         }
     }
 
@@ -208,12 +252,19 @@ internal sealed partial class LauncherForm
 
 public sealed class LauncherPlayerProfile
 {
+    public int id { get; set; }
     public string username { get; set; }
     public bool moderator { get; set; }
     public int? level { get; set; }
+    public string relation { get; set; }
     public PlayerMission[] missions { get; set; }
     public bool locationShared { get; set; }
     public PlayerMapLocation location { get; set; }
+}
+
+public sealed class ProfileFriendRequestResponse
+{
+    public string status { get; set; }
 }
 
 public sealed class PlayerMission

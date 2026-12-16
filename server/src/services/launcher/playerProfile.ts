@@ -3,11 +3,12 @@ import { World } from "../../database/models/world.model.js";
 import { WorldMapCell } from "../../database/models/worldmapcell.model.js";
 import { MapRoom2, MapRoom3, MapRoomCell, MapRoomVersion } from "../../enums/MapRoom.js";
 import { EnumYardType } from "../../enums/EnumYardType.js";
+import { FriendRelation } from "../../enums/Friend.js";
 import { postgres } from "../../server.js";
 import type { JsonObject } from "../../types/JsonObject.js";
 import { calculateBaseLevel } from "../base/calculateBaseLevel.js";
 import { hasCompletedFanQuest, mergeFanQuest } from "../base/fanQuest.js";
-import { areFriends } from "../friends/friendList.js";
+import { getFriendRelation } from "../friends/friendList.js";
 
 const questProgress = (value: unknown): JsonObject => {
   if (typeof value === "string") {
@@ -37,20 +38,24 @@ const completedMissions = (surface: unknown, inferno: unknown) => {
 
 export const launcherPlayerProfile = async (viewer: User, id: number) => {
   const player = await postgres.em.findOne(User, { userid: id, archived_at: null, banned: false }, {
-    fields: ["userid", "username", "server_role", "save.baseid", "save.points", "save.basevalue",
+    fields: ["userid", "username", "server_role", "blockedUsers", "save.baseid", "save.points", "save.basevalue",
       "save.quests", "save.fan", "save.storedata", "save.mapversion", "save.worldid", "save.homebase", "infernosave.quests"],
     populate: ["save", "infernosave"],
   });
   if (!player) return null;
 
   const yard = player.save;
-  const maySeeLocation = viewer.userid === id || viewer.server_role === ServerRole.MODERATOR ||
-    Boolean(yard && await areFriends(viewer.userid, id));
+  const ownProfile = viewer.userid === id;
+  const relation = ownProfile ? null : await getFriendRelation(viewer.userid, id);
+  const blocked = viewer.blockedUsers.includes(id) || player.blockedUsers.includes(viewer.userid);
+  const maySeeLocation = ownProfile || viewer.server_role === ServerRole.MODERATOR ||
+    Boolean(yard && relation === FriendRelation.FRIENDS);
   const profile = {
     id: player.userid,
     username: player.username,
     moderator: player.server_role === ServerRole.MODERATOR,
     level: yard ? calculateBaseLevel(yard.points, yard.basevalue) : null,
+    relation: blocked ? null : relation,
     missions: completedMissions(mergeFanQuest(yard?.quests, hasCompletedFanQuest(yard)), mergeFanQuest(player.infernosave?.quests, false)),
     locationShared: maySeeLocation,
   };

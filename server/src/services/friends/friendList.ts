@@ -173,6 +173,11 @@ const relationOf = (row: RelationRow | undefined, selfId: number): FriendRelatio
   return row.requester.userid === selfId ? FriendRelation.PENDING_OUTGOING : FriendRelation.PENDING_INCOMING;
 };
 
+export const getFriendRelation = async (userId: number, otherId: number): Promise<FriendRelation> => {
+  const row = await postgres.em.findOne(Friendship, pairScope(userId, otherId), { fields: RELATION_FIELDS });
+  return relationOf(row ?? undefined, userId);
+};
+
 /**
  * Whether two players are friends, for the features that are friends only.
  *

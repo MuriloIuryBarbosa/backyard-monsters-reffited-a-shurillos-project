@@ -41,11 +41,11 @@ import { getKrallenData } from "../../../services/events/krallen/krallenRound.js
 import { getEventSettings } from "../../../services/events/eventSettings.js";
 import { clearExpiredStoreItems } from "../../../services/base/clearExpiredStoreItems.js";
 import { extractTownHall } from "../../../utils/extractTownHall.js";
-import { getChatChannel, getOrCreateChatToken } from "../../../chat/chatChannels.js";
+import { getOrCreateChatToken } from "../../../chat/chatChannels.js";
 import { getAllianceData } from "../../../services/alliance/allianceData.js";
 import { runningPowerups } from "../../../services/alliance/powerups.js";
 import { cellRelationship, findRelationships } from "../../../services/alliance/relationships.js";
-import { CHAT_ENABLED, INFERNO_CHAT_CHANNEL } from "../../../config/ChatConfig.js";
+import { CHAT_ENABLED, GLOBAL_CHAT_CHANNEL } from "../../../config/ChatConfig.js";
 import { isEventBase, loadEventBase } from "../../../services/events/replayable/eventBases.js";
 import { getHalloweenData } from "../../../services/events/halloween/halloween.js";
 
@@ -321,7 +321,7 @@ export const baseLoad: KoaController = async (ctx) => {
   }
 
   const avatar = baseOwner?.pic_square;
-  let chattoken: string | undefined;
+  const chattoken = CHAT_ENABLED ? await getOrCreateChatToken(user.userid) : undefined;
 
   const showsGifts = isOwner && !isInferno;
 
@@ -329,13 +329,6 @@ export const baseLoad: KoaController = async (ctx) => {
   const sentgifts = showsGifts ? await getAcceptedGifts(user) : [];
 
   const updates = type === BaseMode.BUILD ? await takeBaseUpdates(userSave.baseid) : [];
-
-  let chatchannel: string | undefined;
-
-  if (isOwner && CHAT_ENABLED) {
-    chattoken = await getOrCreateChatToken(user.userid);
-    chatchannel = isInferno ? INFERNO_CHAT_CHANNEL : getChatChannel(userSave.mapversion);
-  }
 
   const isOwnMainYard = isOwner && !isInferno;
   const isOverworldAttack = isAttack && !isInferno;
@@ -366,14 +359,17 @@ export const baseLoad: KoaController = async (ctx) => {
     tutorialstage: isTutorialEnabled,
     currenttime: getCurrentDateTime(),
     pic_square: avatar,
-    ...(CHAT_ENABLED && { chatservers: [process.env.CHAT_WS_HOST!] }),
+    chatenabled: CHAT_ENABLED ? 1 : 0,
+    ...(CHAT_ENABLED && {
+      chatservers: [process.env.CHAT_WS_HOST!],
+      chattoken,
+      chatchannel: GLOBAL_CHAT_CHANNEL,
+    }),
     ...(isAttack && { attpowerups }),
     ...(isOwner && {
       gifts,
       sentgifts,
       updates,
-      chatenabled: CHAT_ENABLED ? 1 : 0,
-      ...(CHAT_ENABLED && { chattoken, chatchannel }),
       ...(alliance && { alliancedata: alliance }),
       powerups,
     }),
