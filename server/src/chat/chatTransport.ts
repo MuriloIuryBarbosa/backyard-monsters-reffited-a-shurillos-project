@@ -26,7 +26,7 @@ export const initTransport = (onReady: () => void) => {
   });
 
   redisSub.onclose = (err) => logger.error(`Chat Redis subscriber disconnected: ${err.message}`);
-  redisSub.connect();
+  return redisSub.connect();
 };
 
 /**
@@ -68,7 +68,8 @@ const subscribe = (channel: string, listener: (message: string) => void) => {
  *
  * @param {string} channel - The channel to subscribe to.
  */
-export const subscribeToChannel = (channel: string) => subscribe(channel, (msg) => fanOut(channel, msg));
+export const subscribeToChannel = (channel: string, listener = (msg: string) => fanOut(channel, msg)) =>
+  subscribe(channel, listener);
 
 /**
  * Subscribes to the control channel the API side publishes membership events on.

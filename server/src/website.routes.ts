@@ -5,6 +5,7 @@ import type { Context, Next } from "koa";
 import z from "zod";
 import { clients } from "./chat/chatState.js";
 import { chatTokenKey } from "./chat/chatChannels.js";
+import { chatCursor, chatPost, readCommunityChat, sendCommunityMessage } from "./chat/communityChat.js";
 import { gameLoginResponse, issueSessionToken, login } from "./controllers/auth/login.js";
 import { logout } from "./controllers/auth/logout.js";
 import { registerUser } from "./controllers/auth/register.js";
@@ -23,7 +24,7 @@ import { SessionType } from "./enums/SessionType.js";
 import { Status } from "./enums/StatusCodes.js";
 import { authenticateSession, verifyAccountStatus } from "./middleware/auth.js";
 import { ClientSafeError } from "./middleware/clientSafeError.js";
-import { changeCredentialsLimiter, friendInboxLimiter, friendRequestLimiter, giftLimiter, loginLimiter, publicReadLimiter, registerLimiter, searchPlayersLimiter } from "./middleware/rateLimiters.js";
+import { changeCredentialsLimiter, communityChatLimiter, friendInboxLimiter, friendRequestLimiter, giftLimiter, loginLimiter, publicReadLimiter, registerLimiter, searchPlayersLimiter } from "./middleware/rateLimiters.js";
 import { ChangeCredentialsSchema, UserLoginSchema, UserRegistrationSchema } from "./schemas/AuthSchemas.js";
 import { SearchPlayersSchema } from "./schemas/FriendSchemas.js";
 import { postgres, redis } from "./server.js";
@@ -176,6 +177,25 @@ website.post("/register", sameOrigin, registerLimiter, async (ctx) => {
 
 website.get("/session", websiteAuth, async (ctx) => {
   ctx.body = { user: identity(ctx.authUser) };
+});
+
+website.get("/chat", websiteAuth, async (ctx) => {
+  const after = chatCursor.parse(ctx.query.after);
+  const controller = new AbortController();
+  const disconnect = () => controller.abort();
+  ctx.res.once("close", disconnect);
+  if (ctx.res.destroyed) disconnect();
+  try {
+    const result = await readCommunityChat(after, controller.signal);
+    if (!controller.signal.aborted) ctx.body = result;
+  } finally {
+    ctx.res.off("close", disconnect);
+  }
+});
+
+website.post("/chat", sameOrigin, websiteAuth, communityChatLimiter, async (ctx) => {
+  await sendCommunityMessage(ctx.authUser, chatPost.parse(ctx.request.body));
+  ctx.status = Status.NO_CONTENT;
 });
 
 website.patch("/preferences", sameOrigin, websiteAuth, async (ctx) => {

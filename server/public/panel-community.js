@@ -1,5 +1,6 @@
 import { action, actions, card, choices, dateTime, element, field, form, heading, link, note,
   number, pageControls, stats, yardName } from "./panel-ui.js";
+import { communityChat } from "./panel-chat.js?v=1";
 
 function articles(items) {
   return items.length ? items.map((article) => card(
@@ -205,6 +206,6 @@ function shop({ root }) {
 }
 
 export const communityViews = {
-  inicio: home, ranking, ataques: attacks, noticias: news, perfil: profile,
+  inicio: home, chat: communityChat, ranking, ataques: attacks, noticias: news, perfil: profile,
   "fan-tastico": fanQuest, credenciais: credentials, loja: shop,
 };

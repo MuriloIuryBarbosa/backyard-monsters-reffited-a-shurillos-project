@@ -19,17 +19,20 @@ import {
   postMessage,
 } from "./chatRooms.js";
 import { clients, type SocketData } from "./chatState.js";
-import { initTransport, subscribeControl } from "./chatTransport.js";
+import { initTransport, subscribeControl, subscribeToChannel } from "./chatTransport.js";
 import { ChannelType, ChatControlType } from "../enums/Chat.js";
+import { CHAT_ENABLED, COMMUNITY_CHAT_CHANNEL } from "../config/ChatConfig.js";
+import { notifyCommunityChat } from "./communityChat.js";
 
 type ServerWebSocket<T> = import("bun").ServerWebSocket<T>;
 
 /**
- * Brings the gateway up: opens the Redis subscriber and, once it connects,
- * subscribes to the control channel. Must be called once before any WebSocket
- * connections are accepted.
+ * Opens the Redis subscriber for community updates and the game's gateway control.
  */
-export const initGateway = () => initTransport(() => subscribeControl(handleControlMessage));
+export const initGateway = () => initTransport(() => {
+  subscribeToChannel(COMMUNITY_CHAT_CHANNEL, notifyCommunityChat);
+  if (CHAT_ENABLED) subscribeControl(handleControlMessage);
+});
 
 /**
  * Handles a control message published by the API side.

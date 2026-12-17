@@ -1,6 +1,6 @@
 import type { TCPSocketListenOptions } from "bun";
 import { logger } from "../utils/logger.js";
-import { initGateway, handleOpen, handleMessage, handleClose } from "./chatGateway.js";
+import { handleOpen, handleMessage, handleClose } from "./chatGateway.js";
 import { type SocketData } from "./chatState.js";
 import { publicServerUrl } from "../config/publicServerUrl.js";
 import { Env } from "../enums/Env.js";
@@ -56,8 +56,7 @@ const startPolicyServer = () => {
 };
 
 /**
- * Initialises the chat subsystem: Redis pub/sub gateway, Flash socket policy server, 
- * and WebSocket server.
+ * Starts the game's Flash socket policy and WebSocket servers.
  */
 export const startChatServer = () => {
   const PORT = Number(process.env.CHAT_WS_PORT);
@@ -70,7 +69,6 @@ export const startChatServer = () => {
     logger.error(`Uncaught exception in chat process: ${err.stack ?? err}`);
   });
 
-  initGateway();
   if (process.env.FLASH_SOCKET_POLICY !== "false") startPolicyServer();
 
   const options = {

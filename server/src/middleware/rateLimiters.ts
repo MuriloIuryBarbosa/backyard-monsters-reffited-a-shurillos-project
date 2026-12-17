@@ -17,6 +17,17 @@ import type { Context } from "koa";
  */
 const byUser = (prefixKey: string) => async (ctx: Context) => `${prefixKey}|${ctx.authUser?.userid ?? ctx.ip}`;
 
+export const communityChatLimiter = RateLimit.middleware({
+  interval: { min: 1 },
+  max: 30,
+  prefixKey: "community-chat",
+  keyGenerator: byUser("community-chat"),
+  handler: async (ctx: Context) => {
+    ctx.status = Status.TOO_MANY_REQUESTS;
+    ctx.body = { error: "Você enviou muitas mensagens. Aguarde um pouco para continuar." };
+  },
+});
+
 export const friendInboxLimiter = RateLimit.middleware({
   interval: { min: 1 },
   max: 30,

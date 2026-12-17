@@ -55,6 +55,29 @@
 .panel-card textarea { resize: vertical; min-width: 0; width: 100%; border: 1px solid var(--border-strong); border-radius: .45rem; background: var(--input); color: var(--paper); padding: .55rem; font: inherit; }
 .panel-card :is(.row-actions, .pagination) { flex-wrap: wrap; }
 .panel-card .button, .section-stack > .button { justify-self: start; }
+.chat-panel { gap: .8rem; }
+.chat-log {
+  height: clamp(13rem, 50vh, 31rem);
+  overflow-y: auto;
+  list-style: none;
+  margin: 0;
+  padding: .25rem .75rem;
+  background: var(--input);
+  border: 1px solid var(--border);
+  border-radius: .55rem;
+}
+.chat-log li { padding: .65rem .25rem; border-bottom: 1px solid var(--border); }
+.chat-log li:last-child { border-bottom: 0; }
+.chat-log p { margin: .25rem 0 0; }
+.chat-message-header { display: flex; align-items: baseline; flex-wrap: wrap; gap: .35rem .55rem; }
+.chat-message-header time { color: var(--muted); font-size: .8rem; }
+.chat-role { padding: .1rem .45rem; border: 1px solid currentColor; border-radius: 1rem; font-size: .74rem; font-weight: 700; }
+.chat-role.admin { color: #f7c77c; }
+.chat-role.moderator { color: #a1e0d0; }
+.chat-compose { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .45rem .6rem; }
+.chat-compose label { grid-column: 1 / -1; }
+.chat-compose input { min-width: 0; }
+.chat-compose .button { margin: 0; }
 .article-body { white-space: pre-wrap; }
 .panel-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; }
 .panel-stat { display: grid; gap: .3rem; padding: clamp(.8rem, 2vw, 1.2rem); border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); }

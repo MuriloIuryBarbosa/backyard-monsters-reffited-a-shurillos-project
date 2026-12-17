@@ -4,6 +4,7 @@ using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 
@@ -11,7 +12,6 @@ internal sealed class AccountApi : IDisposable
 {
     internal static readonly Uri Server = new Uri(LauncherBuild.PublicOrigin);
     private readonly HttpClient http;
-    private readonly JavaScriptSerializer json = new JavaScriptSerializer();
 
     internal AccountApi()
     {
@@ -24,19 +24,21 @@ internal sealed class AccountApi : IDisposable
         http.Timeout = TimeSpan.FromSeconds(15);
     }
 
-    internal async Task<T> Send<T>(string method, string path, object body = null)
+    internal async Task<T> Send<T>(string method, string path, object body = null,
+        CancellationToken cancellation = default(CancellationToken))
     {
+        var json = new JavaScriptSerializer();
         using (var request = new HttpRequestMessage(new HttpMethod(method), new Uri(Server, "account/" + path)))
         {
             if (method != "GET") request.Headers.TryAddWithoutValidation("Origin", Server.GetLeftPart(UriPartial.Authority));
             if (body != null) request.Content = new StringContent(json.Serialize(body), Encoding.UTF8, "application/json");
-            using (HttpResponseMessage response = await http.SendAsync(request).ConfigureAwait(false))
+            using (HttpResponseMessage response = await http.SendAsync(request, cancellation).ConfigureAwait(false))
             {
                 if (response.StatusCode == HttpStatusCode.NoContent) return default(T);
                 string message = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
                 if (!response.IsSuccessStatusCode)
                 {
-                    throw new AccountApiException(response.StatusCode, ReadError(message));
+                    throw new AccountApiException(response.StatusCode, ReadError(message, json));
                 }
                 return json.Deserialize<T>(message);
             }
@@ -51,10 +53,10 @@ internal sealed class AccountApi : IDisposable
             || !session.player.TryGetValue("userid", out playerId) || !object.Equals(playerId, accountId)
             || !session.player.TryGetValue("token", out token) || string.IsNullOrWhiteSpace(token as string))
             throw new InvalidDataException("O servidor não confirmou a sessão de jogo desta conta.");
-        return Encoding.UTF8.GetBytes(json.Serialize(session));
+        return Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(session));
     }
 
-    private string ReadError(string message)
+    private static string ReadError(string message, JavaScriptSerializer json)
     {
         const string fallback = "Não foi possível concluir a operação.";
         try

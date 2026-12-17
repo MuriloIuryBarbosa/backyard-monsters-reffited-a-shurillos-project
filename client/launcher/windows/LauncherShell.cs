@@ -69,6 +69,7 @@ internal sealed partial class LauncherForm
             ShowView(friendsTab, friendsNav);
             await LoadFriends();
         });
+        chatNav = Button("Chat", () => ShowView(chatTab, chatNav));
         modNav = AsyncButton("Moderação", async delegate
         {
             if (!Moderator) return;
@@ -95,7 +96,7 @@ internal sealed partial class LauncherForm
             ShowNewsReader();
             await LoadNews();
         });
-        navigation = new[] { homeNav, friendsNav, rankingNav, attackNav, newsNav, accountNav, shopNav, modNav };
+        navigation = new[] { homeNav, friendsNav, chatNav, rankingNav, attackNav, newsNav, accountNav, shopNav, modNav };
         sidebarIdentity.Width = 146;
         sidebarIdentity.AutoEllipsis = true;
         sidebarIdentity.AutoSize = false;
@@ -182,7 +183,7 @@ internal sealed partial class LauncherForm
         header.Controls.Add(serverCounters);
         header.Controls.Add(server);
         workspace.Margin = new Padding(24, 0, 24, 0);
-        workspace.Controls.AddRange(new Control[] { home, accountTab, friendsTab, rankingTab, attackHistoryTab, newsTab, shopTab, modTab });
+        workspace.Controls.AddRange(new Control[] { home, accountTab, friendsTab, chatTab, rankingTab, attackHistoryTab, newsTab, shopTab, modTab });
         workspace.Controls.Add(BuildStartupUpdate());
         BuildHome();
         frame.Controls.Add(header, 0, 0);
@@ -315,6 +316,7 @@ internal sealed partial class LauncherForm
 
     private void ShowView(Panel view, Button selected)
     {
+        if (view != chatTab) StopChat();
         currentView = view;
         section.Text = view == home && account == null ? "Acesso ao servidor" : selected.Text;
         if (account != null) AcceptButton = view == home ? playButton : null;
@@ -322,6 +324,7 @@ internal sealed partial class LauncherForm
             LauncherTheme.Navigation(button, button == selected);
         foreach (Control panel in workspace.Controls) panel.Visible = panel == view;
         Note("");
+        if (view == chatTab) StartChat();
     }
 
     private static Label CardTitle(string text)

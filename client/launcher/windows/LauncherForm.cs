@@ -68,6 +68,7 @@ internal sealed partial class LauncherForm : Form
         BuildAccountSettings();
         BuildShinyShop();
         BuildFriends();
+        BuildChat();
         BuildModeration();
         BuildCommunity();
         BuildAttackHistory();
@@ -158,6 +159,7 @@ internal sealed partial class LauncherForm : Form
 
     private void SetAccount(PlayerAccount user)
     {
+        ResetChat();
         account = user;
         ClearAttackHistory();
         ShowRegistration(false);
@@ -675,6 +677,7 @@ internal sealed partial class LauncherForm : Form
 
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
+        StopChat();
         closing.Cancel();
         closing.Dispose();
         if (activeHandoff != null) activeHandoff.Dispose();
