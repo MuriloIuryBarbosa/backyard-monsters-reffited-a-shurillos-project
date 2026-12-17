@@ -139,6 +139,7 @@ internal sealed partial class LauncherForm
         manageNewsButton.Visible = Moderator;
         logoffButton.Visible = signedIn;
         serverCounters.Visible = signedIn;
+        serverCounters.LinkArea = new LinkArea(0, 0);
         if (signedIn)
         {
             serverCounters.Text = "Atualizando contadores…";
@@ -159,6 +160,7 @@ internal sealed partial class LauncherForm
         logoffButton.Enabled = enabled;
         rankingTab.Enabled = newsTab.Enabled = attackHistoryTab.Enabled = enabled;
         incomingFriendsNotice.Enabled = enabled;
+        serverCounters.Enabled = enabled;
     }
 
     private Control BuildWorkspace()

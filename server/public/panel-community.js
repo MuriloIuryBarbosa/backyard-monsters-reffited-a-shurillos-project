@@ -1,5 +1,5 @@
 import { action, actions, card, choices, dateTime, element, field, form, heading, link, note,
-  number, pageControls, stats, yardName } from "./panel-ui.js";
+  number, pageControls, yardName } from "./panel-ui.js";
 import { communityChat } from "./panel-chat.js?v=1";
 
 function articles(items) {
@@ -9,11 +9,35 @@ function articles(items) {
   )) : [note("Nenhuma notícia publicada.")];
 }
 
-async function home({ api, root, user, signal }) {
-  const counters = element("div", { "ariaLive": "off" });
+async function home({ api, root, run, user, signal }) {
+  const registeredCount = element("strong");
+  const onlineCount = element("strong");
+  const onlineTitle = element("h2", { id: "online-players-title" }, "Jogadores online");
+  const onlineList = element("div", { className: "online-players-list" });
+  const onlineDialog = element("dialog", { className: "panel online-players-dialog" }, onlineTitle, onlineList,
+    element("form", { method: "dialog", className: "dialog-actions" },
+      element("button", { type: "submit", className: "button", autofocus: true }, "Fechar")));
+  onlineDialog.setAttribute("aria-labelledby", onlineTitle.id);
+  const onlineButton = action("Jogadores online", run(async () => {
+    const { registered, players } = await api("overview/online");
+    if (signal.aborted) return;
+    registeredCount.textContent = number(registered);
+    onlineCount.textContent = number(players.length);
+    onlineList.replaceChildren(players.length
+      ? element("ul", {}, ...players.map((name) => element("li", {}, name)))
+      : note("Nenhum jogador online agora."));
+    onlineDialog.showModal();
+  }));
+  onlineButton.className = "panel-stat online-counter";
+  onlineButton.setAttribute("aria-haspopup", "dialog");
+  onlineButton.replaceChildren(element("span", { className: "secondary" }, "Jogadores online"), onlineCount);
+  onlineDialog.addEventListener("close", () => onlineButton.focus());
+  const counters = element("div", { className: "panel-stats", ariaLive: "off" },
+    element("div", { className: "panel-stat" }, note("Cadastrados"), registeredCount), onlineButton);
   async function update() {
     const { registered, online } = await api("overview");
-    counters.replaceChildren(stats([["Cadastrados", registered], ["Jogadores online", online]]));
+    registeredCount.textContent = number(registered);
+    onlineCount.textContent = number(online);
   }
   await update();
   root.replaceChildren(
@@ -24,6 +48,7 @@ async function home({ api, root, user, signal }) {
     element("div", { className: "panel panel-card launcher-card" },
       element("div", {}, heading("Jogar no Windows", "h3"), note("Use esta mesma conta no launcher.")),
       link("Ver downloads", "/#downloads")),
+    onlineDialog,
   );
   refreshWhileOpen(signal, update);
 }

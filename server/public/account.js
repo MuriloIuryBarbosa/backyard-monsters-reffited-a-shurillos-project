@@ -1,6 +1,6 @@
 import { createFriendsView } from "./friends.js?v=2";
-import { communityViews } from "./panel-community.js?v=5";
-import { moderationViews } from "./panel-moderation.js?v=1";
+import { communityViews } from "./panel-community.js?v=6";
+import { moderationViews } from "./panel-moderation.js?v=2";
 
 const find = (selector) => document.querySelector(selector);
 const loginForm = find("#login");

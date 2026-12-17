@@ -4,9 +4,11 @@ import { postgres, redis } from "../../server.js";
 import { calculateBaseLevel } from "../base/calculateBaseLevel.js";
 
 const rankingPageSize = 25;
-const overviewCacheKey = "launcher:overview";
+const presenceCacheKey = "launcher:presence";
+const playerNameOrder = new Intl.Collator("pt-BR", { sensitivity: "base" });
+type Presence = { registered: number; players: string[] };
 
-const countOnline = async (): Promise<number> => {
+const onlinePlayerNames = async (): Promise<string[]> => {
   const online = new Set<number>();
   let cursor = "0";
   do {
@@ -17,21 +19,29 @@ const countOnline = async (): Promise<number> => {
     }
     cursor = next;
   } while (cursor !== "0");
-  if (!online.size) return 0;
-  return postgres.em.count(User, { userid: { $in: [...online] }, archived_at: null, banned: false });
+  if (!online.size) return [];
+  const players = await postgres.em.find(User, {
+    userid: { $in: [...online] }, archived_at: null, banned: false,
+  }, { fields: ["username"] });
+  return players.map(({ username }) => username).sort(playerNameOrder.compare);
+};
+
+export const launcherPresence = async (): Promise<Presence> => {
+  const cached = await redis.get(presenceCacheKey);
+  if (cached) return JSON.parse(cached) as Presence;
+
+  const [registered, players] = await Promise.all([
+    postgres.em.count(User, { archived_at: null }),
+    onlinePlayerNames(),
+  ]);
+  const presence = { registered, players };
+  await redis.setex(presenceCacheKey, 30, JSON.stringify(presence));
+  return presence;
 };
 
 export const launcherOverview = async () => {
-  const cached = await redis.get(overviewCacheKey);
-  if (cached) return JSON.parse(cached) as { registered: number; online: number };
-
-  const [registered, online] = await Promise.all([
-    postgres.em.count(User, { archived_at: null }),
-    countOnline(),
-  ]);
-  const overview = { registered, online };
-  await redis.setex(overviewCacheKey, 30, JSON.stringify(overview));
-  return overview;
+  const { registered, players } = await launcherPresence();
+  return { registered, online: players.length };
 };
 
 type RankingRow = { id: number; username: string; points: string; basevalue: string };

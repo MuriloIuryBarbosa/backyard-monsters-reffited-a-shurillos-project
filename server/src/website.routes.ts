@@ -31,7 +31,8 @@ import { postgres, redis } from "./server.js";
 import { getFriendList, searchPlayers } from "./services/friends/friendList.js";
 import { launcherAttackHistory } from "./services/launcher/attackHistory.js";
 import { approveFanQuest, fanQuestApprovalSchema, fanQuestRequestSchema, fanQuestStatus, pendingFanQuests, requestFanQuest } from "./services/launcher/fanQuestVerification.js";
-import { launcherAttackRanking, launcherOverview, launcherRanking } from "./services/launcher/community.js";
+import { launcherAttackRanking, launcherOverview, launcherPresence, launcherRanking } from "./services/launcher/community.js";
+import { moderationAlliances, moderationAllianceTable } from "./services/launcher/moderationAlliances.js";
 import { moderationDatabaseOverview, moderationGifts, moderationYards } from "./services/launcher/moderationData.js";
 import {
   moderationEvents, updateEventSettingsSchema, updateModerationEventSettings,
@@ -277,6 +278,9 @@ website.get("/overview", publicReadLimiter, async (ctx) => {
   const { registered, online } = await launcherOverview();
   ctx.body = { registered, online };
 });
+website.get("/overview/online", websiteAuth, publicReadLimiter, async (ctx) => {
+  ctx.body = await launcherPresence();
+});
 website.get("/ranking", websiteAuth, publicReadLimiter, async (ctx) => {
   const page = rankingPage.parse(ctx.query.page);
   const category = rankingCategory.parse(ctx.query.type);
@@ -337,6 +341,13 @@ website.get("/moderation/database/yards", websiteAuth, moderatorOnly, publicRead
 
 website.get("/moderation/database/gifts", websiteAuth, moderatorOnly, publicReadLimiter, async (ctx) => {
   ctx.body = await moderationGifts(rankingPage.parse(ctx.query.page));
+});
+
+website.get("/moderation/database/alliances", websiteAuth, moderatorOnly, publicReadLimiter, async (ctx) => {
+  const table = moderationAllianceTable.parse(ctx.query.table);
+  const page = rankingPage.parse(ctx.query.page);
+  const search = z.string().trim().max(60).default("").parse(ctx.query.search);
+  ctx.body = await moderationAlliances(table, page, search);
 });
 
 website.get("/moderation/events", websiteAuth, moderatorOnly, publicReadLimiter, async (ctx) => {

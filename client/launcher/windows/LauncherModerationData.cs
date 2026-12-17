@@ -6,22 +6,27 @@ using System.Windows.Forms;
 
 internal sealed partial class LauncherForm
 {
-    private enum DatabaseView { Overview, Yards, Gifts }
+    private enum DatabaseView { Overview, Yards, Gifts, Alliances }
 
     private readonly Panel databasePanel = new Panel { Dock = DockStyle.Fill };
     private readonly DataGridView databaseRows = LauncherTheme.PlayerList("Indicador", "Total");
     private readonly Label databasePageLabel = Caption("");
+    private readonly ComboBox allianceTable = Choices("Alianças", "Membros", "Estatísticas", "Convites", "Relações", "Poderes", "Mensagens e eventos");
+    private static readonly string[] AllianceTables = { "alliances", "members", "stats", "invites", "relationships", "powerups", "messages" };
+    private readonly TextBox allianceSearch = new TextBox { AccessibleName = "Nome ou ID da aliança", MaxLength = 60 };
+    private Control[] allianceFilters;
+    private string allianceSearchTerm = "";
     private Button databasePrevious, databaseNext;
     private DatabaseView databaseView;
     private int databasePage = 1;
-    private enum ModerationSection { Players, Overview, Yards, Gifts, Events, Shiny, FanQuest }
+    private enum ModerationSection { Players, Overview, Yards, Gifts, Alliances, Events, Shiny, FanQuest }
     private readonly Dictionary<ModerationSection, Button> moderationSections = new Dictionary<ModerationSection, Button>();
 
     private void BuildModerationDatabase()
     {
-        var sections = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 7, RowCount = 1,
+        var sections = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 8, RowCount = 1,
             Padding = new Padding(10, 7, 2, 7) };
-        foreach (int width in new[] { 14, 18, 12, 16, 12, 13, 15 }) sections.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, width));
+        foreach (int width in new[] { 12, 16, 10, 15, 10, 12, 11, 14 }) sections.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, width));
         AddModerationSection(sections, ModerationSection.Players, "Jogadores", async () =>
         {
             ShowModerationPlayers();
@@ -32,11 +37,27 @@ internal sealed partial class LauncherForm
         AddModerationSection(sections, ModerationSection.Overview, "Dados da VPS", () => LoadDatabase(DatabaseView.Overview, 1));
         AddModerationSection(sections, ModerationSection.Yards, "Quintais", () => LoadDatabase(DatabaseView.Yards, 1));
         AddModerationSection(sections, ModerationSection.Gifts, "Presentes", () => LoadDatabase(DatabaseView.Gifts, 1));
+        AddModerationSection(sections, ModerationSection.Alliances, "Alianças", () => LoadDatabase(DatabaseView.Alliances, 1));
         AddModerationSection(sections, ModerationSection.FanQuest, "Fan-Tástico", () => LoadFanQuestRequests(1));
 
         var tools = Flow(false);
         tools.Controls.Add(Caption("Dados da VPS"));
         tools.Controls.Add(AsyncButton("Atualizar", () => LoadDatabase(databaseView, databasePage)));
+        allianceTable.Width = 155;
+        allianceTable.AccessibleName = "Tabela de alianças";
+        allianceTable.SelectedIndexChanged += async delegate
+        {
+            if (databaseView == DatabaseView.Alliances) await Perform(() => LoadDatabase(DatabaseView.Alliances, 1));
+        };
+        allianceFilters = new Control[] {
+            allianceTable, Caption("Nome ou ID"), LauncherTheme.Field(allianceSearch, 175),
+            AsyncButton("Buscar", async delegate
+            {
+                allianceSearchTerm = allianceSearch.Text.Trim();
+                await LoadDatabase(DatabaseView.Alliances, 1);
+            }),
+        };
+        tools.Controls.AddRange(allianceFilters);
         var pages = Flow(false);
         databasePrevious = AsyncButton("Anterior", () => LoadDatabase(databaseView, databasePage - 1));
         databaseNext = AsyncButton("Próxima", () => LoadDatabase(databaseView, databasePage + 1));
@@ -96,6 +117,9 @@ internal sealed partial class LauncherForm
         databaseRows.Rows.Clear();
         databasePage = 1;
         databaseView = DatabaseView.Overview;
+        allianceSearchTerm = "";
+        allianceSearch.Clear();
+        allianceTable.SelectedIndex = 0;
         databasePanel.Visible = false;
     }
 
@@ -128,6 +152,14 @@ internal sealed partial class LauncherForm
                             DatabaseDate(gift.sentAt, "—"), DatabaseDate(gift.claimedAt, "Pendente"));
                     more = gifts.hasMore;
                     break;
+                case DatabaseView.Alliances:
+                    var table = await api.Send<AllianceDatabasePage>("GET", url + "/alliances" + query +
+                        "&table=" + AllianceTables[allianceTable.SelectedIndex] + "&search=" + Uri.EscapeDataString(allianceSearchTerm));
+                    SetDatabaseColumns(table.columns);
+                    foreach (var row in table.rows)
+                        AddRow(databaseRows, null, Array.ConvertAll(row, value => value ?? "—"));
+                    more = table.hasMore;
+                    break;
                 default:
                     var overview = await api.Send<ModerationDatabaseOverview>("GET", url);
                     SetDatabaseColumns("Grupo", "Indicador", "Total");
@@ -156,13 +188,17 @@ internal sealed partial class LauncherForm
         }
         databaseView = view;
         databasePage = number;
+        foreach (var control in allianceFilters) control.Visible = view == DatabaseView.Alliances;
+        databaseRows.AutoSizeColumnsMode = view == DatabaseView.Alliances
+            ? DataGridViewAutoSizeColumnsMode.DisplayedCells : DataGridViewAutoSizeColumnsMode.Fill;
         databasePrevious.Visible = databaseNext.Visible = databasePageLabel.Visible = view != DatabaseView.Overview;
         databasePrevious.Enabled = number > 1;
         databaseNext.Enabled = more;
         databasePageLabel.Text = "Página " + number;
         databaseRows.ClearSelection();
         var section = view == DatabaseView.Yards ? ModerationSection.Yards
-            : view == DatabaseView.Gifts ? ModerationSection.Gifts : ModerationSection.Overview;
+            : view == DatabaseView.Gifts ? ModerationSection.Gifts
+            : view == DatabaseView.Alliances ? ModerationSection.Alliances : ModerationSection.Overview;
         ShowModerationSurface(databasePanel, section);
         Note(databaseRows.Rows.Count == 0 ? "Nenhum registro nesta página." : "");
     }
@@ -185,6 +221,13 @@ internal sealed partial class LauncherForm
         return DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out date)
             ? date.ToLocalTime().ToString("dd/MM/yyyy HH:mm") : fallback;
     }
+}
+
+public sealed class AllianceDatabasePage
+{
+    public string[] columns { get; set; }
+    public string[][] rows { get; set; }
+    public bool hasMore { get; set; }
 }
 
 public sealed class DatabasePage<T>

@@ -13,11 +13,12 @@ internal sealed partial class LauncherForm
     private readonly DataGridView rankedPlayers = LauncherTheme.PlayerList("Posição", "Jogador", "Nível", "Ataques");
     private readonly Label rankPageLabel = Caption("");
     private readonly Label rankRule = Caption("");
-    private readonly Label serverCounters = new Label
+    private readonly LinkLabel serverCounters = new LinkLabel
     {
         Dock = DockStyle.Right, Width = 275, TextAlign = ContentAlignment.MiddleRight, AutoEllipsis = true,
-        ForeColor = LauncherTheme.Accent, Font = LauncherTheme.Strong,
-        AccessibleName = "Jogadores cadastrados e online",
+        ForeColor = LauncherTheme.Accent, LinkColor = LauncherTheme.Accent, ActiveLinkColor = LauncherTheme.Paper,
+        LinkBehavior = LinkBehavior.AlwaysUnderline, Font = LauncherTheme.Strong, LinkArea = new LinkArea(0, 0),
+        AccessibleName = "Ver jogadores online",
     };
     private readonly Timer overviewTimer = new Timer { Interval = 30000 };
     private readonly Panel newsReader = new Panel { Dock = DockStyle.Fill, BackColor = LauncherTheme.Surface, Padding = new Padding(18) };
@@ -76,6 +77,7 @@ internal sealed partial class LauncherForm
 
         overviewTimer.Tick += RefreshOverview;
         overviewTimer.Tick += RefreshOpenNews;
+        serverCounters.LinkClicked += async delegate { await Perform(ShowOnlinePlayers); };
     }
 
     private Task LoadRanking(int pageNumber)
@@ -182,13 +184,70 @@ internal sealed partial class LauncherForm
         {
             var overview = await requestApi.Send<ServerOverview>("GET", "overview");
             if (requestApi == api && account != null && !IsDisposed)
-                serverCounters.Text = overview.registered.ToString("N0") + " cadastrados   •   " + overview.online.ToString("N0") + " online";
+                SetServerCounts(overview.registered, overview.online);
         }
         catch (Exception)
         {
             if (requestApi == api && account != null && !IsDisposed)
+            {
+                serverCounters.LinkArea = new LinkArea(0, 0);
                 serverCounters.Text = "Contadores indisponíveis";
+            }
         }
         finally { if (fetchingOverview == requestApi) fetchingOverview = null; }
+    }
+
+    private void SetServerCounts(int registered, int online)
+    {
+        string totals = registered.ToString("N0") + " cadastrados   •   ";
+        string onlineText = online.ToString("N0") + " online";
+        serverCounters.Text = totals + onlineText;
+        serverCounters.LinkArea = new LinkArea(totals.Length, onlineText.Length);
+    }
+
+    private async Task ShowOnlinePlayers()
+    {
+        var requestApi = api;
+        var presence = await requestApi.Send<ServerPresence>("GET", "overview/online");
+        if (requestApi != api || account == null || IsDisposed) return;
+
+        var players = presence.players;
+        SetServerCounts(presence.registered, players.Length);
+        using (var dialog = new Form
+        {
+            Text = "Jogadores online", StartPosition = FormStartPosition.CenterParent,
+            ClientSize = new Size(370, 430), MinimumSize = new Size(300, 260),
+            BackColor = LauncherTheme.Canvas, ForeColor = LauncherTheme.Paper,
+            Font = LauncherTheme.Body, ShowInTaskbar = false, MinimizeBox = false,
+        })
+        {
+            var layout = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Padding = new Padding(16),
+            };
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            if (players.Length == 0)
+                layout.Controls.Add(Caption("Nenhum jogador online agora."), 0, 0);
+            else
+            {
+                var list = new ListBox
+                {
+                    Dock = DockStyle.Fill, IntegralHeight = false, BackColor = LauncherTheme.FieldFill,
+                    ForeColor = LauncherTheme.Paper, AccessibleName = "Jogadores online",
+                };
+                list.Items.AddRange(players);
+                layout.Controls.Add(list, 0, 0);
+            }
+
+            var close = LauncherTheme.Button("Fechar");
+            close.Anchor = AnchorStyles.Right;
+            close.DialogResult = DialogResult.Cancel;
+            dialog.CancelButton = close;
+            layout.Controls.Add(close, 0, 1);
+            dialog.Controls.Add(layout);
+            LauncherTheme.StyleCaption(dialog.Handle);
+            dialog.ShowDialog(this);
+        }
     }
 }

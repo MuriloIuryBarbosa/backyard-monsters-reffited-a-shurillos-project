@@ -1,4 +1,4 @@
-import { action, actions, card, dateTime, element, epoch, field, form, heading, localInput,
+import { action, actions, card, choices, dateTime, element, epoch, field, form, heading, localInput,
   note, number, pageControls, stats, yardName } from "./panel-ui.js";
 
 async function database({ api, root }) {
@@ -32,6 +32,37 @@ const yards = paginated("Quintais da VPS", "moderation/database/yards", "Nenhum 
 const gifts = paginated("Presentes na VPS", "moderation/database/gifts", "Nenhum presente registrado.", (row) =>
   card(heading(`${row.sender} enviou para ${row.recipient}`, "h3"), note(`#${row.id} · ${dateTime(row.sentAt)}`),
     note(row.claimedAt ? "Resgatado em " + dateTime(row.claimedAt) : "Aguardando resgate")));
+
+async function alliances({ api, root, run, signal }) {
+  const tables = { alliances: "Alianças", members: "Membros", stats: "Estatísticas", invites: "Convites",
+    relationships: "Relações", powerups: "Poderes", messages: "Mensagens e eventos" };
+  let latest = 0;
+
+  async function load(table = "alliances", page = 1, search = "") {
+    const request = ++latest;
+    const params = new URLSearchParams({ table, page, search });
+    const { columns, rows, hasMore } = await api("moderation/database/alliances?" + params);
+    if (signal.aborted || request !== latest) return;
+
+    const filter = form([field("Nome ou ID da aliança", "search", "search", { maxLength: 60, value: search, required: false })],
+      "Buscar", run(({ search }) => load(table, 1, search.trim())));
+    filter.classList.add("alliance-search");
+    const result = element("div", { className: "panel table-scroll alliance-table", tabIndex: 0 },
+      element("table", {},
+        element("thead", {}, element("tr", {}, ...columns.map((column) => element("th", { scope: "col" }, column)))),
+        element("tbody", {}, ...rows.map((row) => element("tr", {}, ...row.map((value) => element("td", {}, value ?? "—")))))));
+    result.setAttribute("aria-label", tables[table]);
+
+    root.replaceChildren(heading("Alianças"),
+      choices(tables, table, run((next) => load(next, 1, search))),
+      filter,
+      action("Atualizar", run(() => load(table, page, search))),
+      ...(rows.length ? [result] : [note("Nenhum registro encontrado.")]),
+      pageControls(page, hasMore, run((next) => load(table, next, search))));
+  }
+
+  await load();
+}
 
 const fans = paginated("Verificações Fan-Tástico", "moderation/fan-quest", "Nenhuma verificação pendente.",
   (request, { api, run, feedback }, reload) =>
@@ -172,5 +203,5 @@ async function publications({ api, root, run, feedback }) {
 }
 
 export const moderationViews = {
-  vps: database, quintais: yards, presentes: gifts, krallen, shiny, noticias: publications, "fan-tastico": fans,
+  vps: database, quintais: yards, presentes: gifts, aliancas: alliances, krallen, shiny, noticias: publications, "fan-tastico": fans,
 };

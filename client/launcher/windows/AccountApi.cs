@@ -117,6 +117,11 @@ public sealed class ServerOverview
     public int registered { get; set; }
     public int online { get; set; }
 }
+public sealed class ServerPresence
+{
+    public int registered { get; set; }
+    public string[] players { get; set; }
+}
 public sealed class RankingPage
 {
     public int page { get; set; }
