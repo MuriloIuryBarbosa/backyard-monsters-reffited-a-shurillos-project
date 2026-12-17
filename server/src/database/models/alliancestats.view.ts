@@ -24,7 +24,8 @@ const ALLIANCE_STATS_VIEW = `
     member_count,
     empire_points,
     rank() over (PARTITION BY world_id    ORDER BY empire_points DESC)::int AS world_rank,
-    rank() over (PARTITION BY map_version ORDER BY empire_points DESC)::int AS global_rank
+    rank() over (PARTITION BY map_version ORDER BY empire_points DESC)::int AS global_rank,
+    rank() over (ORDER BY empire_points DESC)::int AS server_rank
   FROM (
     SELECT
       a.id AS alliance_id,
@@ -55,4 +56,7 @@ export class AllianceStats {
 
   @Property({ type: "number" })
   global_rank!: number;
+
+  @Property({ type: "number" })
+  server_rank!: number;
 }

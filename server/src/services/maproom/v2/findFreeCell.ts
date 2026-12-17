@@ -1,68 +1,66 @@
 import { MapRoom2, Terrain } from "../../../enums/MapRoom.js";
-import { World } from "../../../database/models/world.model.js";
-import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
-import { logger } from "../../../utils/logger.js";
 import { generateNoise, getTerrainHeight } from "./generateMap.js";
-import { setTimeout } from "timers/promises";
-import type { PostgresEM } from "../../../types/PostgresEM.js";
 
-/**
- * Interface representing a single cell
- */
-interface Cell {
-  x: number | null;
-  y: number | null;
-  terrainHeight: number | null;
-}
+export type MapPosition = { x: number; y: number };
 
-/**
- * Finds a free cell in a given world that is not water and not occupied by another player.
- *
- * @param {World} world - The world in which to find a free cell.
- * @param {PostgresEM} em - The entity manager for database operations.
- * @returns {Promise<Cell>} - The coordinates and terrain height of the free cell.
- * @throws {Error} - If no free cell is found after several attempts.
- */
-export const findFreeCell = async (world: World, em: PostgresEM) => {
-  let cell: Cell = { x: null, y: null, terrainHeight: null };
-  let maxAttempts = 10;
+const { WIDTH, HEIGHT } = MapRoom2;
+const FIRST_FLINGER_RANGE = 4;
 
-  for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    const x = Math.floor(Math.random() * MapRoom2.WIDTH);
-    const y = Math.floor(Math.random() * MapRoom2.HEIGHT);
+const wrap = (value: number, size: number) => (value + size) % size;
+const indexOf = (x: number, y: number) => wrap(y, HEIGHT) * WIDTH + wrap(x, WIDTH);
 
-    // Skip the origin cell — reserved for tribe conquest
-    if (x === 0 && y === 0) continue;
+/** Finds the closest valid land tile on the same wrapping hex grid the client uses. */
+export const findFreeCell = (worldid: string, occupied: MapPosition[], neighbours: MapPosition[]) => {
+  const noise = generateNoise(worldid);
+  const blocked = new Set(occupied.map(({ x, y }) => indexOf(x, y)));
+  blocked.add(0); // Reserved for tribe conquest.
 
-    // Generate noise based on the world's seed
-    const noise = generateNoise(world.uuid);
-    const terrainHeight = getTerrainHeight(noise, x, y);
+  const homes = new Set(neighbours.map(({ x, y }) => indexOf(x, y)));
+  const anchors = neighbours.map(({ x, y }) => {
+    const axialY = y - Math.floor(x / 2);
+    let nearby = 0;
+    for (let dx = -FIRST_FLINGER_RANGE; dx <= FIRST_FLINGER_RANGE; dx++) {
+      const minY = Math.max(-FIRST_FLINGER_RANGE, -dx - FIRST_FLINGER_RANGE);
+      const maxY = Math.min(FIRST_FLINGER_RANGE, -dx + FIRST_FLINGER_RANGE);
+      for (let dy = minY; dy <= maxY; dy++) {
+        if (homes.has(indexOf(x + dx, axialY + dy + Math.floor((x + dx) / 2)))) nearby++;
+      }
+    }
+    return { index: indexOf(x, y), nearby };
+  });
+  // For equally close sites, start from the yards with more neighbours in flinger range.
+  anchors.sort((a, b) => b.nearby - a.nearby);
 
-    // Skip if the cell is water
-    if (terrainHeight <= Terrain.WATER3) {
-      logger.info(`Tile (${x}, ${y}) is water. Skipping.`);
-      continue;
+  const queue = anchors.length > 0
+    ? [...new Set(anchors.map(({ index }) => index))]
+    : [indexOf(Math.floor(WIDTH / 2), Math.floor(HEIGHT / 2))];
+  const visited = new Uint8Array(WIDTH * HEIGHT);
+  for (const index of queue) visited[index] = 1;
+
+  const enqueue = (x: number, y: number) => {
+    const index = indexOf(x, y);
+    if (visited[index]) return;
+    visited[index] = 1;
+    queue.push(index);
+  };
+
+  for (let cursor = 0; cursor < queue.length; cursor++) {
+    const index = queue[cursor];
+    const x = index % WIDTH;
+    const y = Math.floor(index / WIDTH);
+    if (!blocked.has(index)) {
+      const terrainHeight = getTerrainHeight(noise, x, y);
+      if (terrainHeight > Terrain.WATER3) return { x, y, terrainHeight };
     }
 
-    // Skip if the cell is already occupied
-    const existingCell = await em.findOne(WorldMapCell, { world, x, y });
-    if (existingCell) {
-      logger.info(`Tile (${x}, ${y}) is occupied by another player. Skipping.`);
-      
-      // Note: this is a self solving issue (gets better over time we promise, says the Promise)
-      await setTimeout(200);
-      continue;
-    }
-
-    // Valid cell found
-    cell = { x, y, terrainHeight };
-    break;
+    const diagonal = (x & 1) === 0 ? y - 1 : y + 1;
+    enqueue(x, y - 1);
+    enqueue(x, y + 1);
+    enqueue(x - 1, y);
+    enqueue(x - 1, diagonal);
+    enqueue(x + 1, y);
+    enqueue(x + 1, diagonal);
   }
 
-  // TODO: Should not fail, put on another world?
-  if (cell.x === null || cell.y === null || cell.terrainHeight === null) {
-    throw new Error("Failed to find land position after several attempts");
-  }
-
-  return cell as { x: number; y: number; terrainHeight: number };
+  return null;
 };

@@ -104,6 +104,8 @@ internal sealed partial class LauncherForm
                     break;
             }
             header.Controls.Add(BuildProfileLocation(profile));
+            if (profile.location != null && profile.location.sameWorld == false)
+                header.Controls.Add(Caption("Este quintal fica fora do seu mapa atual."));
             header.Controls.Add(CardTitle(missions.Length == 1 ? "1 missão concluída" : missions.Length + " missões concluídas"));
 
             var grid = Flow(false);
@@ -280,6 +282,7 @@ public sealed class PlayerMapLocation
     public string world { get; set; }
     public int x { get; set; }
     public int y { get; set; }
+    public bool? sameWorld { get; set; }
 }
 
 public sealed class MissionCatalog

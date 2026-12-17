@@ -1,3 +1,4 @@
+import { LockMode } from "@mikro-orm/core";
 import { BaseType } from "../../../enums/Base.js";
 import { MapRoomCell, MapRoomVersion } from "../../../enums/MapRoom.js";
 import { MigrateStatus } from "../../../enums/MigrateStatus.js";
@@ -143,7 +144,7 @@ export const acceptMigrateInvite = async (user: User, baseid: string, threadid: 
   if (!isFriend) throw permissionErr();
 
   const [world, inviterSave] = await Promise.all([
-    postgres.em.findOne(World, { uuid: outpostCell.world.uuid }),
+    postgres.em.findOne(World, { uuid: outpostCell.world.uuid, map_version: MapRoomVersion.V2 }),
 
     postgres.em.findOne(
       Save,
@@ -154,39 +155,46 @@ export const acceptMigrateInvite = async (user: User, baseid: string, threadid: 
 
   if (!world || !inviterSave) throw loadFailureErr();
 
-  chargeForMove(user, save, useShiny);
+  return postgres.em.transactional(async (em) => {
+    const lockedThread = await em.refresh(thread, { lockMode: LockMode.PESSIMISTIC_WRITE });
+    if (lockedThread?.migratestate !== MigrateStatus.REQUESTED || lockedThread.migrate_baseid !== baseid) throw permissionErr();
 
-  const { x, y, terrainHeight } = outpostCell;
+    const destination = await em.findOne(WorldMapCell, {
+      cellid: outpostCell.cellid, baseid, uid: inviterId, world: world.uuid,
+      base_type: MapRoomCell.OUTPOST, map_version: MapRoomVersion.V2,
+    }, { lockMode: LockMode.PESSIMISTIC_WRITE, populate: ["save"], refresh: true });
+    if (!destination?.save) throw loadFailureErr();
 
-  await leaveWorld(user, save);
-  await postgres.em.refresh(world);
+    if (!await em.refresh(save, { lockMode: LockMode.PESSIMISTIC_WRITE })) throw loadFailureErr();
+    if (save.cantmovetill && save.cantmovetill > currenttime) return { cantMoveTill: save.cantmovetill, currenttime };
+    chargeForMove(user, save, useShiny);
+    await leaveWorld(user, save, em);
+    await em.refresh(world, { lockMode: LockMode.PESSIMISTIC_WRITE });
 
-  world.playerCount += 1;
+    world.playerCount += 1;
 
-  const homeCell = new WorldMapCell(world, x, y, terrainHeight);
+    const { x, y, terrainHeight } = destination;
+    const homeCell = new WorldMapCell(world, x, y, terrainHeight);
+    homeCell.uid = user.userid;
+    homeCell.base_type = MapRoomCell.HOMECELL;
+    homeCell.baseid = save.baseid;
+    homeCell.map_version = MapRoomVersion.V2;
 
-  homeCell.uid = user.userid;
-  homeCell.base_type = MapRoomCell.HOMECELL;
-  homeCell.baseid = save.baseid;
+    save.usemap = 1;
+    save.mapversion = MapRoomVersion.V2;
+    save.mr2upgraded = true;
+    save.worldid = world.uuid;
+    save.cell = homeCell;
+    save.homebase = [x.toString(), y.toString()];
+    save.cantmovetill = currenttime + COOLDOWN_PERIOD;
 
-  save.usemap = 1;
-  save.worldid = world.uuid;
-  save.cell = homeCell;
-  save.homebase = [x.toString(), y.toString()];
-  save.cantmovetill = currenttime + COOLDOWN_PERIOD;
+    handOverOutpost(inviterSave, baseid);
+    thread.migratestate = MigrateStatus.ACCEPTED;
 
-  handOverOutpost(inviterSave, baseid);
-
-  thread.migratestate = MigrateStatus.ACCEPTED;
-
-  await postgres.em.transactional(async (em) => {
     em.persist([world, homeCell, save, inviterSave, thread]);
-    em.remove([outpostCell.save!, outpostCell]);
-
-    await em.flush();
+    em.remove([destination.save, destination]);
+    return { coords: [x, y] };
   });
-
-  return { coords: [x, y] };
 };
 
 /**

@@ -8,10 +8,9 @@ import { postgres } from "../../server.js";
 import { SearchAlliancesSchema } from "../../schemas/AllianceSchemas.js";
 import { findRelationships, type RelationshipLookup } from "../../services/alliance/relationships.js";
 import { getLeaderBaseIds } from "../../services/alliance/allianceLeaders.js";
-import { getWorldMapVersion } from "../../services/maproom/knownWorlds.js";
 import type { KoaController } from "../../utils/KoaController.js";
 import { escapeLike } from "../../utils/escapeLike.js";
-import { allianceNoWorldErr, unknownWorldErr } from "../../errors/errors.js";
+import { allianceNoWorldErr } from "../../errors/errors.js";
 
 const PAGE_SIZE = 10;
 
@@ -19,8 +18,7 @@ const PAGE_SIZE = 10;
  * Search alliances for the Browse tab - a leaderboard the client
  * paginates 10 rows at a time.
  *
- * "This World" narrows to the player's own world; "All" spans every world on their
- * Map Room version. Neither ever crosses versions.
+ * "This World" narrows to the player's own world. "All" lists the whole server.
  *
  * @param {Context} ctx - Koa context.
  */
@@ -32,20 +30,11 @@ export const searchAlliances: KoaController = async (ctx) => {
 
   if (search) where.name = { $ilike: `%${escapeLike(search)}%` };
 
-  await postgres.em.populate(user, ["save"], { fields: ["save.worldid"] });
-
-  const worldid = user.save?.worldid;
-
-  if (!worldid) throw allianceNoWorldErr();
-
   if (world) {
+    await postgres.em.populate(user, ["save"], { fields: ["save.worldid"] });
+    const worldid = user.save?.worldid;
+    if (!worldid) throw allianceNoWorldErr();
     where.world_id = worldid;
-  } else {
-    const mapVersion = await getWorldMapVersion(worldid);
-
-    if (mapVersion === undefined) throw unknownWorldErr();
-
-    where.map_version = mapVersion;
   }
 
   const searchOptions = {
@@ -63,7 +52,7 @@ export const searchAlliances: KoaController = async (ctx) => {
   const allianceIds = alliances.map((alliance) => alliance.id);
   const relationships: RelationshipLookup = await findRelationships(user.alliance_id, allianceIds);
 
-  const rankField = world ? "world_rank" : "global_rank";
+  const rankField = world ? "world_rank" : "server_rank";
 
   const results = alliances.map((alliance) => ({
     alliance_id: alliance.id,

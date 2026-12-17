@@ -71,6 +71,7 @@ package com.monsters.alliances.tabs {
         private var _searchField:TextField;
         private var _resultsLayer:MovieClip;
         private var _loading:Boolean = false;
+        private var _searchPending:Boolean = false;
 
         public function BrowseTab() {
             super();
@@ -94,6 +95,7 @@ package com.monsters.alliances.tabs {
          */
         private function _fetch():void {
             if (_loading) {
+                _searchPending = true;
                 return;
             }
             _loading = true;
@@ -116,6 +118,11 @@ package com.monsters.alliances.tabs {
         private function _onSearchComplete(response:Object):void {
             _loading = false;
             if (stage == null) {
+                return;
+            }
+            if (_searchPending) {
+                _searchPending = false;
+                _fetch();
                 return;
             }
             _clearResults();
@@ -143,12 +150,7 @@ package com.monsters.alliances.tabs {
         }
 
         private function _onSearchFail(e:IOErrorEvent):void {
-            _loading = false;
-            if (stage == null) {
-                return;
-            }
-            _clearResults();
-            _showStatus(KEYS.Get("alliance_browse_no_results"));
+            _onSearchComplete(null);
         }
 
         /**

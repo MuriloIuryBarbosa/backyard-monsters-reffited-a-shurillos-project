@@ -11,9 +11,8 @@ import {
 } from "../../../services/base/updateResources.js";
 import { overworldResourcesWithCapacity } from "../../../services/base/overworldStorage.js";
 import { joinOrCreateWorld } from "../../../services/maproom/v2/joinOrCreateWorld.js";
-import { leaveWorld } from "../../../services/maproom/v2/leaveWorld.js";
-import { MapRoomCell } from "../../../enums/MapRoom.js";
-import { mustLeaveAllianceToChangeWorldErr, relocateOutpostErr, shinyLockedErr } from "../../../errors/errors.js";
+import { MapRoomCell, MapRoomVersion } from "../../../enums/MapRoom.js";
+import { shinyLockedErr } from "../../../errors/errors.js";
 import { MigrateBaseSchema } from "../../../schemas/MigrateBaseSchema.js";
 import { isShinyLocked } from "../../../services/user/shinyLock.js";
 
@@ -62,10 +61,6 @@ export const migrateBase: KoaController = async (ctx) => {
 
   // User is relocating due to their empire being overrun.
   if (type === BaseType.RANDOM) {
-    if (userSave.outposts.length > 0) throw relocateOutpostErr();
-    if (currentUser.alliance_id) throw mustLeaveAllianceToChangeWorldErr();
-
-    await leaveWorld(currentUser, userSave);
     await joinOrCreateWorld(currentUser, userSave, postgres.em, true);
 
     ctx.status = Status.OK;
@@ -74,15 +69,19 @@ export const migrateBase: KoaController = async (ctx) => {
   }
 
   // Otherwise, fetch the outpost cell (destination) and the user's homeCell (origin) for migration.
+  if (!userSave.worldid || userSave.mapversion !== MapRoomVersion.V2) throw new Error("Invalid Map Room 2 world");
   const cells = await postgres.em.find(
     WorldMapCell,
     {
-      baseid: { $in: [baseid, userSave.baseid] }
+      world: userSave.worldid,
+      map_version: MapRoomVersion.V2,
+      uid: currentUser.userid,
+      baseid: { $in: [baseid, userSave.baseid] },
     },
     { populate: ["save"] }
   );
 
-  const outpostCell = cells.find((cell) => cell.baseid === baseid);
+  const outpostCell = cells.find((cell) => cell.baseid === baseid && cell.base_type === MapRoomCell.OUTPOST);
 
   const homeCell = cells.find(
     (cell) =>

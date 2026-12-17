@@ -16,8 +16,8 @@ import { lazyEncoding, type LazyEncoding } from "./terrainMap.js";
  *
  * One payload covers every MR2 alliance across all worlds: the alliance row,
  * its member uids, and the relationship flags it has set on other alliances.
- * Kept as JSON alongside brotli and gzip copies and an ETag, rebuilt at most
- * once every five minutes.
+ * Kept as JSON alongside brotli and gzip copies and an ETag for up to five minutes.
+ * Alliance creation invalidates the cached payload after the database commits.
  */
 
 export interface AllianceSnapshot {
@@ -70,9 +70,11 @@ const compressGzip = promisify(gzip);
 
 const SNAPSHOT_TTL_MS = 300000;
 
-export const ALLIANCE_SNAPSHOT_MAX_AGE_SECONDS = SNAPSHOT_TTL_MS / 1000;
-
 let snapshotCache: CachedSnapshot | undefined;
+
+export const invalidateAllianceSnapshot = () => {
+  snapshotCache = undefined;
+};
 
 /**
  * Builds the alliance snapshot from the database.

@@ -10,6 +10,7 @@ import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
 import { postgres } from "../../../server.js";
 import { removeDefenders } from "../v3/removeDefenders.js";
 import { overworldResourcesWithCapacity } from "../../base/overworldStorage.js";
+import type { PostgresEM } from "../../../types/PostgresEM.js";
 
 /**
  * Removes a user from their current Map Room world, cleaning up all associated data atomically.
@@ -30,13 +31,13 @@ import { overworldResourcesWithCapacity } from "../../base/overworldStorage.js";
  * @param {Save} save - The user's main save
  * @returns {Promise<void>}
  */
-export const leaveWorld = async (user: User, save: Save) => {
+export const leaveWorld = async (user: User, save: Save, manager: PostgresEM = postgres.em) => {
   if (!save.worldid) return;
 
   const { userid } = user;
   const worldid = save.worldid;
 
-  await postgres.em.transactional(async (em) => {
+  await manager.transactional(async (em) => {
     await em.nativeUpdate(World, { uuid: worldid }, { playerCount: raw("player_count - 1") });
 
     const homeCell = await em.findOne(WorldMapCell, {

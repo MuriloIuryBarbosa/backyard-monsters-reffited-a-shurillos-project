@@ -1,7 +1,7 @@
 import { ServerRole, User } from "../../database/models/user.model.js";
 import { World } from "../../database/models/world.model.js";
 import { WorldMapCell } from "../../database/models/worldmapcell.model.js";
-import { MapRoom2, MapRoom3, MapRoomCell, MapRoomVersion } from "../../enums/MapRoom.js";
+import { MapRoom2, MapRoom3, MapRoomCell, MapRoomVersion, Terrain } from "../../enums/MapRoom.js";
 import { EnumYardType } from "../../enums/EnumYardType.js";
 import { FriendRelation } from "../../enums/Friend.js";
 import { postgres } from "../../server.js";
@@ -38,8 +38,8 @@ const completedMissions = (surface: unknown, inferno: unknown) => {
 
 export const launcherPlayerProfile = async (viewer: User, id: number) => {
   const player = await postgres.em.findOne(User, { userid: id, archived_at: null, banned: false }, {
-    fields: ["userid", "username", "server_role", "blockedUsers", "save.baseid", "save.points", "save.basevalue",
-      "save.quests", "save.fan", "save.storedata", "save.mapversion", "save.worldid", "save.homebase", "infernosave.quests"],
+    fields: ["userid", "username", "server_role", "blockedUsers", "save.basesaveid", "save.baseid", "save.points", "save.basevalue",
+      "save.quests", "save.fan", "save.storedata", "save.mapversion", "save.worldid", "infernosave.quests"],
     populate: ["save", "infernosave"],
   });
   if (!player) return null;
@@ -71,18 +71,23 @@ export const launcherPlayerProfile = async (viewer: User, id: number) => {
       baseid: yard.baseid,
       uid: id,
       base_type: mapVersion === MapRoomVersion.V2 ? MapRoomCell.HOMECELL : EnumYardType.PLAYER,
+      destroyed_at: null,
+      save: { basesaveid: yard.basesaveid },
+      ...(mapVersion === MapRoomVersion.V2 ? { terrainHeight: { $gt: Terrain.WATER3 } } : {}),
     }, { fields: ["x", "y"] }),
     postgres.em.findOne(World, { uuid: yard.worldid, map_version: mapVersion }, { fields: ["name"] }),
   ]);
-  if (!world || (!cell && mapVersion !== MapRoomVersion.V2)) return { ...profile, location: null };
-
-  // Older MR2 saves can have the home position before the cell relation is populated.
-  const [legacyX, legacyY] = Array.isArray(yard.homebase) ? yard.homebase : [];
-  const x = cell?.x ?? (/^\d+$/.test(legacyX ?? "") ? Number(legacyX) : -1);
-  const y = cell?.y ?? (/^\d+$/.test(legacyY ?? "") ? Number(legacyY) : -1);
   const bounds = mapVersion === MapRoomVersion.V2 ? MapRoom2 : MapRoom3;
-  const location = x >= 0 && x < bounds.WIDTH && y >= 0 && y < bounds.HEIGHT
-    ? { mapVersion, world: world.name, x, y }
-    : null;
+  if (!world || !cell || cell.x < 0 || cell.x >= bounds.WIDTH || cell.y < 0 || cell.y >= bounds.HEIGHT)
+    return { ...profile, location: null };
+
+  if (!ownProfile) await postgres.em.populate(viewer, ["save"], { fields: ["save.worldid", "save.mapversion"] });
+  const location = {
+    mapVersion,
+    world: world.name,
+    x: cell.x,
+    y: cell.y,
+    sameWorld: ownProfile || (viewer.save?.worldid === yard.worldid && viewer.save.mapversion === mapVersion),
+  };
   return { ...profile, location };
 };

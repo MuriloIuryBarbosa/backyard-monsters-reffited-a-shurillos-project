@@ -5,6 +5,7 @@ package com.monsters.maproom3.popups {
     import flash.events.Event;
     import flash.events.KeyboardEvent;
     import flash.events.MouseEvent;
+    import flash.geom.Point;
     import flash.ui.Keyboard;
 
     public class Maproom3JumpPopup extends MapRoomPopupJump {
@@ -21,9 +22,8 @@ package com.monsters.maproom3.popups {
         protected function addedToStage(param1:Event):void {
             removeEventListener(Event.ADDED_TO_STAGE, this.addedToStage);
             tMessage.htmlText = KEYS.Get("label_jumptolocation");
-            tX.htmlText = "";
+            PrepareCoordinateFields();
             tX.addEventListener(KeyboardEvent.KEY_UP, this.keyUpOnX);
-            tY.htmlText = "";
             tY.addEventListener(KeyboardEvent.KEY_UP, this.keyUpOnY);
             bJump.SetupKey("btn_jump");
             bJump.addEventListener(MouseEvent.CLICK, this.clickedJump);
@@ -43,7 +43,16 @@ package com.monsters.maproom3.popups {
         }
 
         protected function clickedJump(param1:MouseEvent = null):void {
-            this.targetCell = MapRoomManager.instance.FindCell(int(tX.text), int(tY.text));
+            var position:Point = ReadCoordinates();
+            if (!position) {
+                GLOBAL.Message(KEYS.Get("map_notanumber"));
+                return;
+            }
+            if (position.x < 0 || position.y < 0 || position.x > int.MAX_VALUE || position.y > int.MAX_VALUE) {
+                GLOBAL.Message(KEYS.Get("map_coordinateoffmap"));
+                return;
+            }
+            this.targetCell = MapRoomManager.instance.FindCell(int(position.x), int(position.y));
             if (!this.targetCell || this.targetCell.baseType == EnumYardType.BORDER) {
                 GLOBAL.Message(KEYS.Get("map_coordinateoffmap"));
                 return;

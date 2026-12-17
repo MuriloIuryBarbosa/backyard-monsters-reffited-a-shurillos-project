@@ -22,9 +22,8 @@ import type { KoaController } from "../../utils/KoaController.js";
  * pending row for them to accept or decline.
  *
  * A Map Room 2 alliance belongs to one world, so only players already in that world
- * can ask to join it. The Browse tab still lists alliances from every world on the
- * Map Room version, as the original's did - looking is not joining. A Map Room 3
- * alliance reaches across worlds, so any Map Room 3 player can ask.
+ * can ask to join it. The Browse tab lists alliances across the server. A Map Room 3
+ * alliance accepts requests from any Map Room 3 world.
  *
  * @param {Context} ctx - Koa context.
  */

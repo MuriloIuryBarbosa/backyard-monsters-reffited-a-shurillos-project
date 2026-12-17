@@ -132,6 +132,7 @@ async function profile(context) {
     ...(friendship.childElementCount ? [friendship] : []),
     card(heading("Localização do quintal", "h3"), ...(location ? [
       note(`Mapa ${location.mapVersion} · ${location.world} · (${location.x}, ${location.y})`),
+      ...(location.sameWorld === false ? [note("Este quintal fica fora do seu mapa atual.")] : []),
       ...(navigator.clipboard ? [action("Copiar coordenadas", run(async () => {
         await navigator.clipboard.writeText(location.x + ", " + location.y);
         feedback("Coordenadas copiadas.");

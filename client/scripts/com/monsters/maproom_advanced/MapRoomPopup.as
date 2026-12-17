@@ -221,7 +221,7 @@ package com.monsters.maproom_advanced {
             var JumpPopupHide:Function = null;
             var e:MouseEvent = param1;
             Jump = function(param1:MouseEvent = null):void {
-                var _loc2_:String = JumpToCoordinate(popupMC.tX.text, popupMC.tY.text);
+                var _loc2_:String = JumpToCoordinate(popupMC.ReadCoordinates());
                 if (_loc2_) {
                     GLOBAL.Message(_loc2_);
                 }
@@ -239,8 +239,7 @@ package com.monsters.maproom_advanced {
             this.HideBookmarkMenu();
             popupMC = new MapRoomPopupJump();
             popupMC.tMessage.htmlText = KEYS.Get("label_jumptolocation");
-            popupMC.tX.htmlText = "";
-            popupMC.tY.htmlText = "";
+            popupMC.PrepareCoordinateFields();
             popupMC.bJump.SetupKey("btn_jump");
             popupMC.bJump.addEventListener(MouseEvent.CLICK, Jump);
             popupMC.x = 450;
@@ -1286,22 +1285,16 @@ package com.monsters.maproom_advanced {
             }
         }
 
-        public function JumpToCoordinate(param1:String, param2:String):String {
-            var _loc5_:int = 0;
-            var _loc6_:int = 0;
-            var _loc3_:Number = Number(param1);
-            var _loc4_:Number = Number(param2);
-            if (!isNaN(_loc3_) && !isNaN(_loc4_)) {
-                _loc5_ = int(_loc3_);
-                _loc6_ = int(_loc4_);
-                if (_loc5_ >= 0 && _loc5_ < MapRoom._mapWidth && _loc6_ >= 0 && _loc6_ <= MapRoom._mapHeight) {
-                    MapRoom._homePoint = new Point(_loc5_, _loc6_);
-                    MapRoom.JumpTo(MapRoom._homePoint);
-                    return "";
-                }
+        private function JumpToCoordinate(position:Point):String {
+            if (!position) {
+                return KEYS.Get("map_notanumber");
+            }
+            if (position.x < 0 || position.x >= MapRoom._mapWidth || position.y < 0 || position.y >= MapRoom._mapHeight) {
                 return KEYS.Get("map_coordinateoffmap");
             }
-            return KEYS.Get("map_notanumber");
+            MapRoom._homePoint = position;
+            MapRoom.JumpTo(position);
+            return "";
         }
 
         public function BookmarkSelect(param1:int):void {

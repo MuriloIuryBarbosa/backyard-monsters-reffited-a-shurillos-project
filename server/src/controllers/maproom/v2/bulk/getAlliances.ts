@@ -1,8 +1,5 @@
 import { Status } from "../../../../enums/StatusCodes.js";
-import {
-  ALLIANCE_SNAPSHOT_MAX_AGE_SECONDS,
-  getAllianceSnapshot,
-} from "../../../../services/maproom/v2/bulk/allianceSnapshot.js";
+import { getAllianceSnapshot } from "../../../../services/maproom/v2/bulk/allianceSnapshot.js";
 import type { KoaController } from "../../../../utils/KoaController.js";
 
 /**
@@ -50,10 +47,9 @@ import type { KoaController } from "../../../../utils/KoaController.js";
  *   Vary: Accept-Encoding.
  *
  * Caching
- *   Rebuilt at most once every five minutes and served with a matching max-age
- *   and a strong ETag derived from the payload. The ETag covers the alliance data
- *   alone, so it only changes when an alliance does. Send the ETag back as
- *   If-None-Match to get a 304 with no body while nothing has changed.
+ *   The server reuses the snapshot for up to five minutes and invalidates it
+ *   when an alliance is created. Clients revalidate their copy with If-None-Match
+ *   and receive a 304 while the alliance data is unchanged.
  *
  * Status
  *   200   the snapshot
@@ -66,7 +62,7 @@ import type { KoaController } from "../../../../utils/KoaController.js";
 export const getAlliances: KoaController = async (ctx) => {
   const snapshot = await getAllianceSnapshot();
 
-  ctx.set("Cache-Control", `private, max-age=${ALLIANCE_SNAPSHOT_MAX_AGE_SECONDS}`);
+  ctx.set("Cache-Control", "private, no-cache");
   ctx.set("Vary", "Accept-Encoding");
   ctx.set("ETag", snapshot.etag);
   ctx.set("Access-Control-Expose-Headers", "ETag");

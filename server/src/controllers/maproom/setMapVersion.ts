@@ -91,8 +91,6 @@ export const setMapVersion: KoaController = async (ctx) => {
       if (!save.mr2upgraded && (!townHall || townHall.l < 6)) throw townHallLevelErr();
       
       await joinOrCreateWorld(user, save);
-      save.mr2upgraded = true;
-      save.mapversion = MapRoomVersion.V2;
 
       const maproom1 = await postgres.em.findOne(Maproom, { userid: user.userid });
 

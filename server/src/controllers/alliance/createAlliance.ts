@@ -8,6 +8,7 @@ import { postgres } from "../../server.js";
 import { CreateAllianceSchema } from "../../schemas/AllianceSchemas.js";
 import { addAllianceMember } from "../../services/alliance/membership.js";
 import { getWorldMapVersion } from "../../services/maproom/knownWorlds.js";
+import { invalidateAllianceSnapshot } from "../../services/maproom/v2/bulk/allianceSnapshot.js";
 import { assertDescriptionAllowed, assertNameAllowed } from "../../services/alliance/textFilter.js";
 import {
   allianceNameTakenErr,
@@ -67,6 +68,7 @@ export const createAlliance: KoaController = async (ctx) => {
       throw error;
     });
 
+  invalidateAllianceSnapshot();
   ctx.status = Status.OK;
   ctx.body = {
     error: 0,
