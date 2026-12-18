@@ -28,13 +28,13 @@ export const BaseSaveSchema = z.object({
   /**
    * The purchase data, transformed from a JSON string to an array.
    * This property is optional.
-   * @type {[string, number] | undefined}
+   * @type {[string, number, (number | string)?] | undefined}
    */
   purchase: z
     .string()
     .optional()
     .transform((data) =>
-      data ? (JSON.parse(data) as [string, number]) : undefined
+      data ? (JSON.parse(data) as [string, number, (number | string)?]) : undefined
     ),
 
   /**

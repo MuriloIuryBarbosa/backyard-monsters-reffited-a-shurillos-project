@@ -634,7 +634,7 @@ package {
             };
             var workerImage:String = BASE.isInfernoMainYardOrOutpost ? "BYM_WorkerGuy2.png" : "helpinghand.png";
             var mc:MovieClip = new popup_noworker();
-            if (!BASE.isMainYard) {
+            if (!BASE.isMainYardOrInfernoMainYard) {
                 mc.tA.htmlText = KEYS.Get("worker_busy");
                 mc.tB.htmlText = KEYS.Get("worker_speedupoutpost", {"v1": QUEUE.GetFinishCost()});
                 mc.bGet.SetupKey("btn_speedup");

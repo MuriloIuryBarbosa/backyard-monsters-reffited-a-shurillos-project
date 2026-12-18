@@ -207,7 +207,7 @@ package {
                 }
             }
             else {
-                _grouping = [[["ENLI", "BLK2I", "BLK3I"]], [["BR11I", "BR12I", "BR13I", "BR21I", "BR22I", "BR23I", "BR31I", "BR32I", "BR33I", "BR41I", "BR42I", "BR43I", "BIP"]], [["SP1", "SP2", "SP3", "SP4", "FIX", "HODI", "HOD2I", "HOD3I"]], [MapRoomManager.instance.isInMapRoom3 ? ["PRO1", "PRO2", "PRO3", "TODI"] : ["PRO1", "PRO2", "PRO3", "EXHI", "TODI"]]];
+                _grouping = [[BASE.isMainYardInfernoOnly ? ["BEW", "ENLI", "BLK2I", "BLK3I"] : ["ENLI", "BLK2I", "BLK3I"]], [["BR11I", "BR12I", "BR13I", "BR21I", "BR22I", "BR23I", "BR31I", "BR32I", "BR33I", "BR41I", "BR42I", "BR43I", "BIP"]], [["SP1", "SP2", "SP3", "SP4", "FIX", "HODI", "HOD2I", "HOD3I"]], [MapRoomManager.instance.isInMapRoom3 ? ["PRO1", "PRO2", "PRO3", "TODI"] : ["PRO1", "PRO2", "PRO3", "EXHI", "TODI"]]];
             }
             var resourceIndex:int = 1;
             while (resourceIndex <= 4) {
@@ -1938,6 +1938,16 @@ package {
         }
 
         public static function BuyB(param1:String, param2:Boolean = false):void {
+            if (param1 == "BEW") {
+                if (!BASE.isMainYardOrInfernoMainYard || QUEUE._workerCount >= QUEUE.maxWorkers) {
+                    GLOBAL.Message(KEYS.Get("str_prob_alreadyhave"));
+                    return;
+                }
+                if (BASE._saving || BASE._pendingPurchase.length > 0) {
+                    GLOBAL.Message(KEYS.Get("msg_err_purchase"));
+                    return;
+                }
+            }
             var _loc4_:int = 0;
             var _loc5_:Array = null;
             var _loc7_:Boolean = false;

@@ -17,6 +17,10 @@ package {
 
         public static var _placed:int = 0;
 
+        public static function get maxWorkers():int {
+            return BASE.isMainYardOrInfernoMainYard ? 5 : 1;
+        }
+
         public function QUEUE() {
             super();
         }
@@ -30,28 +34,13 @@ package {
 
         public static function Spawn(param1:int = 0):void {
             var _loc3_:int = 0;
-            if (!BASE.isMainYard) {
-                if (_workerCount > 0) {
-                    _workerCount = WORKERS._workers.length;
-                    return;
-                }
-                if (param1 > 1) {
-                    param1 = 1;
-                }
-            }
             if (param1 == 0) {
                 param1 = 1;
-                if (STORE._storeData.BEW) {
-                    if (!BASE.isMainYard) {
-                        if (STORE._storeData.BEW.q > 0) {
-                            LOGGER.Log("log", "QUEUE.Spawn Outpost " + BASE._loadedBaseID + "  has store data for " + STORE._storeData.BEW.q + " extra worker(s)");
-                        }
-                    }
-                    else {
-                        param1 += STORE._storeData.BEW.q;
-                    }
+                if (BASE.isMainYardOrInfernoMainYard && STORE._storeData.BEW) {
+                    param1 += Math.max(0, int(STORE._storeData.BEW.q));
                 }
             }
+            param1 = Math.max(0, Math.min(param1, maxWorkers - _workerCount));
             _workerCount += param1;
             var _loc2_:Object = {};
             if (GLOBAL.mode != GLOBAL.e_BASE_MODE.WMATTACK && GLOBAL.mode != GLOBAL.e_BASE_MODE.WMVIEW) {
@@ -86,7 +75,7 @@ package {
                 }
                 stackIndex++;
             }
-            if (!STORE.CheckUpgrade("BEW")) {
+            if (_workerCount <= 1) {
                 if (GLOBAL._bStore) {
                     errorName = KEYS.Get("ui_worker_busy");
                 }
@@ -100,13 +89,13 @@ package {
                     }
                 }
             }
-            else if (STORE.CheckUpgrade("BEW").q + 1 == 5) {
+            else if (_workerCount == maxWorkers) {
                 errorName = KEYS.Get("ui_worker_5busy");
             }
             else {
                 errorName = KEYS.Get("ui_worker_xbusy", {
-                            "v1": STORE.CheckUpgrade("BEW").q + 1,
-                            "v2": STORE.CheckUpgrade("BEW").q + 1
+                            "v1": _workerCount,
+                            "v2": _workerCount
                         });
             }
             return {
@@ -120,8 +109,8 @@ package {
             var _loc2_:int = 0;
             var _loc3_:int = 0;
             var _loc4_:BFOUNDATION = null;
-            if (!BASE.isMainYard) {
-                if (_stack[0].active) {
+            if (!BASE.isMainYardOrInfernoMainYard) {
+                if (_stack.length > 0 && _stack[0].active) {
                     return _stack[0].building;
                 }
                 return null;
@@ -130,7 +119,8 @@ package {
             _loc2_ = 2000000000;
             _loc3_ = 0;
             while (_loc3_ < _stack.length) {
-                if ((_loc4_ = _stack[_loc3_].building)._type != 7 && _loc4_._countdownUpgrade.Get() + _loc4_._countdownBuild.Get() + _loc4_._countdownFortify.Get() < _loc2_) {
+                _loc4_ = _stack[_loc3_].building;
+                if (_stack[_loc3_].active && _loc4_ && _loc4_._type != 7 && _loc4_._countdownUpgrade.Get() + _loc4_._countdownBuild.Get() + _loc4_._countdownFortify.Get() < _loc2_) {
                     _loc1_ = _loc4_;
                     _loc2_ = _loc4_._countdownUpgrade.Get() + _loc4_._countdownBuild.Get() + _loc4_._countdownFortify.Get();
                 }

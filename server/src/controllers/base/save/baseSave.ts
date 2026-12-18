@@ -109,6 +109,8 @@ export const baseSave: KoaController = async (ctx) => {
           if (storedata && typeof storedata === "object" && !Array.isArray(storedata)) {
             delete storedata.QFAN;
             if (isOwnMainYard && userSave.storedata?.QFAN) storedata.QFAN = userSave.storedata.QFAN;
+            delete storedata.BEW;
+            if (baseSave.storedata?.BEW) storedata.BEW = baseSave.storedata.BEW;
             baseSave.storedata = storedata;
           }
         }
@@ -199,7 +201,10 @@ export const baseSave: KoaController = async (ctx) => {
     await acknowledgeGifts(user, saveData.sentgifts);
   }
 
-  if (!isAttack && saveData.purchase && saveData.purchase[0] !== "QFAN") purchaseHandler(ctx, saveData.purchase, userSave);
+  if (!isAttack && saveData.purchase && saveData.purchase[0] !== "QFAN") {
+    if (saveData.purchase[0] === "BEW" && !isOwnMainYard) throw permissionErr();
+    purchaseHandler(ctx, saveData.purchase, userSave);
+  }
 
   if (managesTerritory) {
     const outposts = baseSave.mapversion === MapRoomVersion.V3 ? await ownedResourceOutposts(baseSave) : [];

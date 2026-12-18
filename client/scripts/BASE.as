@@ -3058,6 +3058,9 @@ package {
 
         private static function getPurchaseSaveData():Object {
             var _loc1_:Array = [_pendingPurchase[0], _pendingPurchase[1]];
+            if (_pendingPurchase[0] == "BEW") {
+                _loc1_.push(int(STORE._storeData.BEW.q));
+            }
             if (_pendingPurchase[0].substr(0, 8) == "MUSHROOM") {
                 if (_pendingPurchase[1] > 1) {
                     LOGGER.Log("log", "HACK " + _pendingPurchase[0] + " " + _pendingPurchase[1]);

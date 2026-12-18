@@ -40,10 +40,7 @@ package {
             _mc = new MovieClip();
             _workers = [];
             if (GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD) {
-                _maxWorkers = 5;
-                if (!BASE.isMainYard) {
-                    _maxWorkers = 1;
-                }
+                _maxWorkers = QUEUE.maxWorkers;
                 _loc1_ = 0;
                 while (_loc1_ < _maxWorkers) {
                     if (GLOBAL.InfernoMode()) {

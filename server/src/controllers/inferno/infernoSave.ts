@@ -68,6 +68,16 @@ export const infernoSave: KoaController = async (ctx) => {
       const value = body[key] as string;
 
       switch (key) {
+        case "storedata":
+          if (value) {
+            const storedata = JSON.parse(value);
+            if (storedata && typeof storedata === "object" && !Array.isArray(storedata)) {
+              delete storedata.BEW;
+              if (baseSave.storedata?.BEW) storedata.BEW = baseSave.storedata.BEW;
+              baseSave.storedata = storedata;
+            }
+          }
+          break;
         case SaveKeys.RESOURCES:
           resourcesHandler(baseSave, value);
           userSave.iresources = baseSave.resources;
@@ -108,6 +118,7 @@ export const infernoSave: KoaController = async (ctx) => {
     }
 
     if (!isAttack && saveData.purchase) {
+      if (saveData.purchase[0] === "BEW" && (!isOwner || baseSave.type !== BaseType.INFERNO)) throw permissionErr();
       purchaseHandler(ctx, saveData.purchase, baseSave);
     }
 
