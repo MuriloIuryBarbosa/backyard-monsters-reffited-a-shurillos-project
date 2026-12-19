@@ -15,6 +15,7 @@ import type { SaveData } from "../../../types/EntityData.js";
 import { extractTownHall } from "../../../utils/extractTownHall.js";
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { getActiveEvents, type ScheduledEvent } from "../calendar/eventCalendar.js";
+import { getEventSettings } from "../eventSettings.js";
 
 type BaseSaveData = z.infer<typeof BaseSaveSchema>;
 
@@ -55,9 +56,9 @@ export const getEventBases = (event: GameEvent, progress: Event | null) => {
  * @param {string} baseid - The event base ID
  * @returns The key, or null when the base's event is not active
  */
-const getBaseEventKey = (userid: number, baseid: string) => {
+const getBaseEventKey = async (userid: number, baseid: string) => {
   const event = EVENT_BY_BASE.get(baseid);
-  const scheduled = getActiveEvents().find((active) => active.event === event);
+  const scheduled = getActiveEvents(undefined, (await getEventSettings()).calendar).find((active) => active.event === event);
 
   if (!scheduled) return null;
 
@@ -152,7 +153,7 @@ export const loadEventBase = async (user: User, baseid: string): Promise<Save> =
 
   if (!base) throw new Error(`No event base found for baseid: ${baseid}`);
 
-  const key = getBaseEventKey(user.userid, baseid);
+  const key = await getBaseEventKey(user.userid, baseid);
 
   if (!key) throw new Error(`No active event for event base: ${baseid}`);
 
@@ -224,7 +225,7 @@ export const saveEventBaseAttack = async (user: User, saveData: BaseSaveData): P
 
   postgres.em.persist(userSave);
 
-  const key = getBaseEventKey(user.userid, baseid);
+  const key = await getBaseEventKey(user.userid, baseid);
 
   if (!key) throw new Error(`No active event for event base: ${baseid}`);
 

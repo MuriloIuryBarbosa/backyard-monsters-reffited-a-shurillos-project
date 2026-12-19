@@ -40,7 +40,7 @@ Em **Moderação → Distribuir Shiny**, a promoção de cadastro define o saldo
 
 Em **Notícias → Gerenciar publicações**, a moderação pode escrever e revisar rascunhos, publicá-los ou retirá-los do feed. Uma notícia publicada aparece para os jogadores conectados quando abrem **Notícias**. Quem já está lendo o feed na versão 1.6.0 ou superior recebe a atualização em até 30 segundos durante o uso normal.
 
-Em **Caçada ao Krallen**, a moderação pode definir a abertura do evento, os mapas elegíveis, o nível mínimo do Centro da Cidade e as metas de saque. Alterações nas regras entram em vigor na rodada seguinte.
+Em **Moderação → Eventos**, a equipe pode acompanhar o calendário, habilitar, desativar e iniciar eventos, agendar uma edição manual e restaurar a programação automática. A seção Caçada ao Krallen permite definir a abertura do evento, os mapas elegíveis, o nível mínimo do Centro da Cidade e as metas de saque. Alterações nessas regras entram em vigor na rodada seguinte.
 
 ## Operação do servidor
 

@@ -1,6 +1,8 @@
 import { Invasion } from "../../../enums/Invasion.js";
 import { getActiveInvasion } from "./getActiveInvasion.js";
 import { setupInvasionEvent } from "./setupInvasionEvent.js";
+import type { CalendarControls } from "../../../config/EventCalendarConfig.js";
+import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 
 export interface Stats {
   other?: {
@@ -8,6 +10,8 @@ export interface Stats {
     wmi2_wave?: number;
     lastWmi1EventEnd?: number;
     lastWmi2EventEnd?: number;
+    lastWmi1EventStart?: number;
+    lastWmi2EventStart?: number;
     [key: string]: any;
   };
 }
@@ -20,6 +24,11 @@ const waveKeyMap: Record<Invasion, keyof NonNullable<Stats["other"]>> = {
 const lastEventEndMap: Record<Invasion, keyof NonNullable<Stats["other"]>> = {
   [Invasion.WMI1]: "lastWmi1EventEnd",
   [Invasion.WMI2]: "lastWmi2EventEnd",
+};
+
+const lastEventStartMap: Record<Invasion, keyof NonNullable<Stats["other"]>> = {
+  [Invasion.WMI1]: "lastWmi1EventStart",
+  [Invasion.WMI2]: "lastWmi2EventStart",
 };
 
 const waveResetValues: Record<Invasion, number> = {
@@ -41,30 +50,35 @@ const waveResetValues: Record<Invasion, number> = {
  * @param {Stats["other"]} stats - The user's invasion-related stats object.
  * @param {Invasion} activeInvasion - The current active invasion type (e.g., WMI1, WMI2).
  */
-export const resetInvasionWaves = (stats: Stats["other"]) => {
+export const resetInvasionWaves = (stats: Stats["other"], controls: CalendarControls = {}, now = getCurrentDateTime()) => {
   if (!stats) return;
 
-  const activeInvasion = getActiveInvasion();
+  const activeInvasion = getActiveInvasion(controls, now);
 
   const waveKey = waveKeyMap[activeInvasion];
   const lastEventEndKey = lastEventEndMap[activeInvasion];
 
   if (!waveKey || !lastEventEndKey) return;
 
-  const { dates } = setupInvasionEvent(activeInvasion);
+  const { dates, phases } = setupInvasionEvent(activeInvasion, controls, now);
   const currentEventEnd = dates.end;
   const currentEventStart = dates.start;
 
   const hasInvasion = currentEventStart > 0;
-  if (!hasInvasion) return;
+  if (!hasInvasion || phases.invasionpop < 0) return;
 
-  const lastUserEventEnd = stats[lastEventEndKey] || 0;
+  const lastEventStartKey = lastEventStartMap[activeInvasion];
+  const lastUserEventStart = stats[lastEventStartKey];
+  const sameEdition = lastUserEventStart === undefined
+    ? stats[lastEventEndKey] === currentEventEnd
+    : lastUserEventStart === currentEventStart;
 
   // Only reset waves if the user hasn't participated in this event yet
-  if (lastUserEventEnd < currentEventStart) {
+  if (!sameEdition) {
     stats[waveKey] = waveResetValues[activeInvasion];
   }
 
   // Update the user's last seen event end timestamp to mark participation
+  stats[lastEventStartKey] = currentEventStart;
   stats[lastEventEndKey] = currentEventEnd;
 };

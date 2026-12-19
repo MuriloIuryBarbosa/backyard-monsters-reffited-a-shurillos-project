@@ -2,6 +2,7 @@ import { Invasion } from "../../../enums/Invasion.js";
 import { GameEvent } from "../../../enums/GameEvent.js";
 import { getScheduledEvent } from "../calendar/eventCalendar.js";
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
+import type { CalendarControls } from "../../../config/EventCalendarConfig.js";
 
 interface InvasionEventPhases {
   invasionpop: number;
@@ -41,14 +42,13 @@ const noInvasion: InvasionEventResult = {
  * @param {Invasion} type - The type of invasion to set up (WMI1 or WMI2)
  * @returns {InvasionEventResult} Object containing timestamps for event dates and calculated phase numbers
  */
-export const setupInvasionEvent = (type: Invasion): InvasionEventResult => {
-  const scheduled = getScheduledEvent(invasionEvents[type]);
+export const setupInvasionEvent = (type: Invasion, controls: CalendarControls = {}, current = getCurrentDateTime()): InvasionEventResult => {
+  const scheduled = getScheduledEvent(invasionEvents[type], current, controls);
 
   if (!scheduled) return noInvasion;
 
   const { countdown, start, end } = scheduled;
   
-  const current = getCurrentDateTime();
   const invasionpop = getInvasionPop({ current, countdown, start, end });
 
   return {

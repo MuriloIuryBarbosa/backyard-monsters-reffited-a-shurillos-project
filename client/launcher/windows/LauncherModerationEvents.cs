@@ -8,15 +8,19 @@ internal sealed partial class LauncherForm
 {
     private const string EventApi = "moderation/events";
     private readonly Panel eventsPanel = new Panel { Dock = DockStyle.Fill };
-    private readonly DataGridView eventRows = LauncherTheme.PlayerList("Jogador", "Saque na rodada", "Vitórias");
+    private readonly DataGridView eventRows = LauncherTheme.PlayerList("Evento", "Situação", "Programação", "Início", "Término");
     private readonly Label eventStatus = Caption("");
     private void BuildModerationEvents()
     {
         var sections = Flow(false);
-        sections.Controls.Add(AsyncButton("Configurar caçada", EditEventSettings));
+        sections.Controls.Add(AsyncButton("Configurar evento", EditCalendarEvent));
+        sections.Controls.Add(AsyncButton("Caçada ao Krallen", EditEventSettings));
+        sections.Controls.Add(AsyncButton("DAVE Club", EditDaveClub));
         sections.Controls.Add(AsyncButton("Atualizar", LoadModerationEvents));
         var actions = Flow(false);
+        actions.Controls.Add(AsyncButton("Pontuação Krallen", ShowKrallenScores));
         actions.Controls.Add(eventStatus);
+        eventRows.Columns[0].FillWeight = 220;
         eventsPanel.Controls.Add(Table(sections, eventRows, actions));
     }
 
@@ -31,15 +35,147 @@ internal sealed partial class LauncherForm
         if (!Moderator) return;
         var events = await api.Send<ModerationEventsData>("GET", EventApi);
         eventRows.Rows.Clear();
-        foreach (var score in events.scores)
-            AddRow(eventRows, score, score.username + "  #" + score.id, score.loot.ToString("N0"), score.wins.ToString());
+        foreach (var item in events.events ?? new CalendarEventData[0])
+            AddRow(eventRows, item, item.name, CalendarState(item.state), CalendarRecurrence(item),
+                item.start.HasValue ? EventDate(item.start.Value) : "—", item.end.HasValue ? EventDate(item.end.Value) : "—");
         string status = events.krallenOpen ? "Caçada ativa"
             : events.settings.krallenEnabled ? "Início em " + EventDate(events.settings.krallenStartAt) : "Caçada desativada";
         eventStatus.Text = status + "  ·  Fim da rodada " + EventDate(events.roundEnd)
             + (events.pendingRules != null ? "  ·  Novas regras programadas" : "");
         eventRows.ClearSelection();
         ShowModerationSurface(eventsPanel, ModerationSection.Events);
-        Note(eventRows.Rows.Count == 0 ? "Ainda não há saques registrados nesta rodada." : "");
+        Note("Selecione um evento para configurar sua programação.");
+    }
+
+    private static string CalendarState(string state)
+    {
+        switch (state)
+        {
+            case "active": return "Em andamento";
+            case "countdown": return "Contagem regressiva";
+            case "scheduled": return "Agendado";
+            case "disabled": return "Desativado";
+            case "ended": return "Encerrado";
+            case "closing": return "Em encerramento";
+            case "blocked": return "Aguardando invasão";
+            default: return "Sem data";
+        }
+    }
+
+    private static string CalendarRecurrence(CalendarEventData item)
+    {
+        if (item.startAt.HasValue || item.recurrence == "manual") return "Manual";
+        if (item.recurrence == "weekly") return "Semanal";
+        if (item.recurrence == "annual") return "Anual";
+        return "Calendário mensal";
+    }
+
+    private async Task EditCalendarEvent()
+    {
+        var selected = Selected<CalendarEventData>(eventRows);
+        if (selected == null) { Note("Selecione um evento na lista."); return; }
+        var data = await api.Send<ModerationEventsData>("GET", EventApi);
+        var item = Array.Find(data.events, row => row.@event == selected.@event);
+        if (item == null) { await LoadModerationEvents(); return; }
+        object startAt = item.startAt;
+        bool enabledValue = item.enabled;
+        using (var dialog = EventDialog(item.name, 640, 345))
+        {
+            var fields = Flow(true);
+            fields.AutoScroll = true;
+            fields.Padding = new Padding(16);
+            fields.Controls.Add(Caption(CalendarState(item.state) + "  ·  Duração: " + item.runDays + " dias"));
+            if (!String.IsNullOrEmpty(item.detail))
+            {
+                var detail = Caption(item.detail);
+                detail.MaximumSize = new Size(580, 0);
+                fields.Controls.Add(detail);
+            }
+            var enabled = EventCheck("Evento habilitado", item.enabled);
+            var automatic = EventCheck("Usar programação automática", !item.startAt.HasValue && item.recurrence != "manual");
+            automatic.Visible = item.recurrence != "manual";
+            var startTime = item.startAt ?? Math.Max(data.now + 60, item.start ?? 0);
+            var date = new DateTimePicker { Format = DateTimePickerFormat.Custom, CustomFormat = "dd/MM/yyyy HH:mm",
+                Width = 190, Value = DateTimeOffset.FromUnixTimeSeconds(startTime).LocalDateTime, Enabled = !automatic.Checked };
+            automatic.CheckedChanged += delegate { date.Enabled = !automatic.Checked; };
+            fields.Controls.Add(enabled);
+            if (automatic.Visible) fields.Controls.Add(automatic);
+            fields.Controls.Add(EventField("Início manual (hora local)", date));
+            var save = LauncherTheme.Button("Salvar configuração");
+            save.Click += delegate
+            {
+                enabledValue = enabled.Checked;
+                startAt = automatic.Checked ? null : (object)new DateTimeOffset(date.Value).ToUnixTimeSeconds();
+                if (!automatic.Checked && item.startAt.HasValue && date.Value == DateTimeOffset.FromUnixTimeSeconds(startTime).LocalDateTime)
+                    startAt = item.startAt.Value;
+                if (item.state == "active" && (!enabledValue || !Object.Equals(startAt, item.startAt)) &&
+                    MessageBox.Show(dialog, "Alterar a programação da edição em andamento?", dialog.Text, MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+                dialog.DialogResult = DialogResult.OK;
+            };
+            var quick = Flow(false);
+            quick.Dock = DockStyle.None;
+            quick.AutoSize = true;
+            var startNow = LauncherTheme.Button("Iniciar agora");
+            startNow.Enabled = item.state != "active";
+            startNow.Click += delegate
+            {
+                if (MessageBox.Show(dialog, "Iniciar este evento agora?", dialog.Text, MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+                enabledValue = true;
+                startAt = "now";
+                dialog.DialogResult = DialogResult.OK;
+            };
+            var stop = LauncherTheme.Button("Desativar evento");
+            stop.Enabled = item.enabled;
+            stop.Click += delegate
+            {
+                if (MessageBox.Show(dialog, "Desativar este evento?", dialog.Text, MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+                enabledValue = false;
+                startAt = item.startAt;
+                dialog.DialogResult = DialogResult.OK;
+            };
+            quick.Controls.Add(startNow);
+            quick.Controls.Add(stop);
+            fields.Controls.Add(quick);
+            fields.Controls.Add(EventDialogButtons(dialog, save));
+            dialog.Controls.Add(fields);
+            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        }
+        await api.Send<object>("PATCH", EventApi, new { data.settings.revision, @event = item.@event, enabled = enabledValue, startAt });
+        await LoadModerationEvents();
+        Note("Configuração de " + item.name + " atualizada.");
+    }
+
+    private async Task EditDaveClub()
+    {
+        var data = await api.Send<ModerationEventsData>("GET", EventApi);
+        using (var dialog = EventDialog("DAVE Club", 480, 165))
+        {
+            var fields = Flow(true);
+            fields.Padding = new Padding(16);
+            var enabled = EventCheck("Habilitar DAVE Club para todos", data.settings.daveClubEnabled);
+            fields.Controls.Add(enabled);
+            var save = LauncherTheme.Button("Salvar configuração");
+            save.Click += delegate { dialog.DialogResult = DialogResult.OK; };
+            fields.Controls.Add(EventDialogButtons(dialog, save));
+            dialog.Controls.Add(fields);
+            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+            await api.Send<object>("PATCH", EventApi, new { data.settings.revision, @event = "daveClub", enabled = enabled.Checked });
+        }
+        await LoadModerationEvents();
+        Note("Configuração do DAVE Club atualizada.");
+    }
+
+    private async Task ShowKrallenScores()
+    {
+        var data = await api.Send<ModerationEventsData>("GET", EventApi);
+        using (var dialog = EventDialog("Caçada ao Krallen · Saque na rodada", 720, 420))
+        using (var rows = LauncherTheme.PlayerList("Jogador", "Saque na rodada", "Vitórias"))
+        {
+            foreach (var score in data.scores)
+                AddRow(rows, score, score.username + "  #" + score.id, score.loot.ToString("N0"), score.wins.ToString());
+            dialog.Controls.Add(rows);
+            dialog.ShowDialog(this);
+        }
     }
 
     private async Task EditEventSettings()
@@ -155,6 +291,8 @@ public sealed class ModerationEventsData
     public long roundEnd { get; set; }
     public bool krallenOpen { get; set; }
     public KrallenScore[] scores { get; set; }
+    public CalendarEventData[] events { get; set; }
+    public long now { get; set; }
 }
 
 public sealed class EventSettingsData
@@ -162,6 +300,21 @@ public sealed class EventSettingsData
     public int revision { get; set; }
     public bool krallenEnabled { get; set; }
     public long krallenStartAt { get; set; }
+    public bool daveClubEnabled { get; set; }
+}
+
+public sealed class CalendarEventData
+{
+    public string @event { get; set; }
+    public string name { get; set; }
+    public string state { get; set; }
+    public string recurrence { get; set; }
+    public string detail { get; set; }
+    public bool enabled { get; set; }
+    public long? startAt { get; set; }
+    public long? start { get; set; }
+    public long? end { get; set; }
+    public int runDays { get; set; }
 }
 
 public sealed class KrallenRulesData

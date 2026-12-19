@@ -1,11 +1,8 @@
 import { LockMode, UniqueConstraintViolationException } from "@mikro-orm/core";
 
-import { EVENT_TIME_ZONE } from "../../../config/EventCalendarConfig.js";
+import type { CalendarControls } from "../../../config/EventCalendarConfig.js";
 import {
-  HALLOWEEN_DAY,
   HALLOWEEN_DECORATIONS,
-  HALLOWEEN_MONTH,
-  HALLOWEEN_RUN_DAYS,
   HALLOWEEN_SHINY,
 } from "../../../config/HalloweenConfig.js";
 import { Event } from "../../../database/models/event.model.js";
@@ -13,10 +10,11 @@ import { Save } from "../../../database/models/save.model.js";
 import { User } from "../../../database/models/user.model.js";
 import { GameEvent } from "../../../enums/GameEvent.js";
 import { postgres } from "../../../server.js";
-import { dateToEpoch, epochToDate } from "../../../utils/epochDate.js";
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import type { StoredBuildingCounts, StoredBuildingKey, StoredBuildings } from "../../../types/StoredBuildings.js";
 import { visibleCredits } from "../../user/shinyLock.js";
+import { getScheduledEvent } from "../calendar/eventCalendar.js";
+import { getEventSettings } from "../eventSettings.js";
 
 export interface HalloweenData {
   active: number;
@@ -30,21 +28,16 @@ export interface HalloweenReward {
   decorations: StoredBuildingCounts;
 }
 
-const SECONDS_PER_DAY = 86400;
-
 /**
- * Gets the start of the Halloween event that is under way: midnight on 30 October, running for HALLOWEEN_RUN_DAYS.
+ * Gets the start of the Halloween edition under way, including manual dates.
  *
  * @param {number} now - The current time
  * @returns {number | null} When this Halloween started, or null when it isn't Halloween
  */
-export const getHalloweenStart = (now = getCurrentDateTime()) => {
-  const today = epochToDate(now, EVENT_TIME_ZONE);
+export const getHalloweenStart = (now = getCurrentDateTime(), controls: CalendarControls = {}) => {
+  const scheduled = getScheduledEvent(GameEvent.HALLOWEEN, now, controls);
   
-  const start = dateToEpoch(today.with({ month: HALLOWEEN_MONTH, day: HALLOWEEN_DAY }), EVENT_TIME_ZONE);
-  const end = start + HALLOWEEN_RUN_DAYS * SECONDS_PER_DAY;
-
-  return now >= start && now < end ? start : null;
+  return scheduled && scheduled.start <= now && now < scheduled.end ? scheduled.start : null;
 };
 
 /**
@@ -54,8 +47,8 @@ export const getHalloweenStart = (now = getCurrentDateTime()) => {
  * @param {number} userid - The player
  * @returns {Promise<HalloweenData>} Whether it's Halloween, and whether they've opened the pumpkin
  */
-export const getHalloweenData = async (userid: number): Promise<HalloweenData> => {
-  const start = getHalloweenStart();
+export const getHalloweenData = async (userid: number, controls: CalendarControls = {}): Promise<HalloweenData> => {
+  const start = getHalloweenStart(undefined, controls);
 
   if (!start) return { active: 0, opened: 0 };
 
@@ -132,7 +125,7 @@ const notGranted = (user: User): HalloweenReward => ({
  * @returns {Promise<HalloweenReward>} What was granted, and their Shiny balance
  */
 export const openGiantPumpkin = async (user: User): Promise<HalloweenReward> => {
-  const start = getHalloweenStart();
+  const start = getHalloweenStart(undefined, (await getEventSettings()).calendar);
 
   if (!start) return notGranted(user);
 

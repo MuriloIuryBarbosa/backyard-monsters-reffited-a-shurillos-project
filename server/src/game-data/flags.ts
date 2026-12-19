@@ -57,8 +57,6 @@ const getDefaultFlags = () => ({
   gifts: 1,
   event1: 1,
   event2: 0,
-  ...getInvasionFlags(),
-  ...getReplayableEventFlags(),
   iframestart_override: 0,
   mushrooms: 1,
   chatwhitelist: "",
@@ -91,6 +89,8 @@ export const getFlags = (settings: EventSettings, user: Pick<User, "save">, now 
   const rules = krallenRulesAt(settings.schedule, now);
   return {
     ...getDefaultFlags(),
+    ...getInvasionFlags(settings.calendar, now),
+    ...getReplayableEventFlags(settings.calendar, now),
     krallen: Number(isKrallenOpen(settings, now) && !!user.save && isInKrallenMapRoom(user.save, rules)),
     krallen_min_town_hall: rules.minTownHall,
     krallen_duration: KRALLEN_ROUND_DAYS,
@@ -100,9 +100,9 @@ export const getFlags = (settings: EventSettings, user: Pick<User, "save">, now 
     subscriptions: 1,
     subscriptions_ab: 0,
     subscriptions_ab_admin: 0,
-    dave_club_enabled: 1,
-    dave_club_for_all: 1,
+    dave_club_enabled: Number(settings.daveClubEnabled ?? true),
+    dave_club_for_all: Number(settings.daveClubEnabled ?? true),
     // Launcher 1.2.1 treats any positive date as active. Its client accepts a uint.
-    dave_club_until: 0xffffffff,
+    dave_club_until: (settings.daveClubEnabled ?? true) ? 0xffffffff : 0,
   };
 };

@@ -1,5 +1,6 @@
-import { EVENTS } from "../../../config/EventCalendarConfig.js";
+import { EVENTS, type CalendarControls } from "../../../config/EventCalendarConfig.js";
 import { getActiveEvents } from "./eventCalendar.js";
+import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 
 /**
  * Gets the flags for the replayable events.
@@ -9,8 +10,8 @@ import { getActiveEvents } from "./eventCalendar.js";
  *
  * ers stays off: it lets the client schedule events for itself, which the calendar replaces.
  */
-export const getReplayableEventFlags = () => {
-  const activeevents = getActiveEvents()
+export const getReplayableEventFlags = (controls: CalendarControls = {}, now = getCurrentDateTime()) => {
+  const activeevents = getActiveEvents(now, controls)
     .filter(({ event }) => EVENTS[event].replayableId)
     .map(({ event, start }) => ({ id: EVENTS[event].replayableId, start }));
 

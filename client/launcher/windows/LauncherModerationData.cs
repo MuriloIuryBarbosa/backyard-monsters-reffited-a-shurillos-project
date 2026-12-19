@@ -33,7 +33,7 @@ internal sealed partial class LauncherForm
             await LoadPlayers();
         });
         AddModerationSection(sections, ModerationSection.Shiny, "Distribuir Shiny", LoadModerationShiny);
-        AddModerationSection(sections, ModerationSection.Events, "Krallen", LoadModerationEvents);
+        AddModerationSection(sections, ModerationSection.Events, "Eventos", LoadModerationEvents);
         AddModerationSection(sections, ModerationSection.Overview, "Dados da VPS", () => LoadDatabase(DatabaseView.Overview, 1));
         AddModerationSection(sections, ModerationSection.Yards, "Quintais", () => LoadDatabase(DatabaseView.Yards, 1));
         AddModerationSection(sections, ModerationSection.Gifts, "Presentes", () => LoadDatabase(DatabaseView.Gifts, 1));

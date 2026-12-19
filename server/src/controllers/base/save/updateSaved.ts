@@ -48,7 +48,7 @@ export const updateSaved: KoaController = async (ctx) => {
 
   switch (type) {
     case BaseMode.BUILD:
-      baseSave = await baseModeBuild(user, baseid, eventSettings.schedule);
+      baseSave = await baseModeBuild(user, baseid, eventSettings);
       redis.setex(`last-seen:main:${user.userid}`, 120, getCurrentDateTime().toString());
       break;
 

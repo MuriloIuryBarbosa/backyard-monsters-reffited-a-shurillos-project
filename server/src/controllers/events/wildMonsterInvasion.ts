@@ -1,6 +1,7 @@
 import { Invasion } from "../../enums/Invasion.js";
 import { Status } from "../../enums/StatusCodes.js";
 import { setupInvasionEvent } from "../../services/events/wmi/setupInvasionEvent.js";
+import { getEventSettings } from "../../services/events/eventSettings.js";
 import type { KoaController } from "../../utils/KoaController.js";
 
 export const wildMonsterInvasion: KoaController = async (ctx) => {
@@ -18,7 +19,7 @@ export const wildMonsterInvasion: KoaController = async (ctx) => {
     return;
   }
 
-  const eventData = setupInvasionEvent(type);
+  const eventData = setupInvasionEvent(type, (await getEventSettings()).calendar);
 
   ctx.status = Status.OK;
   ctx.body = eventData.dates;

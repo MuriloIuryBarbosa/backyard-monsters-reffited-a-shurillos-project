@@ -76,7 +76,7 @@ export const baseLoad: KoaController = async (ctx) => {
 
   switch (type) {
     case BaseMode.BUILD:
-      baseSave = await baseModeBuild(user, baseid, eventSettings.schedule);
+      baseSave = await baseModeBuild(user, baseid, eventSettings);
       redis.setex(`last-seen:main:${user.userid}`, 120, getCurrentDateTime().toString());
       break;
 
@@ -376,7 +376,7 @@ export const baseLoad: KoaController = async (ctx) => {
   };
 
   if (type === BaseMode.BUILD && isOwner && baseSave.type === BaseType.MAIN) {
-    response.halloween = await getHalloweenData(user.userid);
+    response.halloween = await getHalloweenData(user.userid, eventSettings.calendar);
   }
 
   if (isOwnOverworldYard && userSave.mapversion === MapRoomVersion.V3) {

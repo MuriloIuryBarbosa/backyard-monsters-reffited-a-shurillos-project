@@ -5,6 +5,7 @@ import { GameEvent } from "../../../enums/GameEvent.js";
 import { postgres } from "../../../server.js";
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { getScheduledEvent } from "../calendar/eventCalendar.js";
+import { getEventSettings } from "../eventSettings.js";
 import { getTribeTakeoverValue } from "../../maproom/v2/tribeTakeoverValue.js";
 import { BaseType } from "../../../enums/Base.js";
 import { grantKorathReward } from "./korathRewards.js";
@@ -39,7 +40,7 @@ export const scoreOutpostTakeover = async (save: Save, outpost: Save) => {
   const { userid } = save;
 
   const event = GameEvent.MONSTER_MADNESS;
-  const scheduled = getScheduledEvent(event);
+  const scheduled = getScheduledEvent(event, undefined, (await getEventSettings()).calendar);
 
   if (!scheduled) return;
 

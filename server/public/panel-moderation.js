@@ -109,6 +109,98 @@ async function krallen({ api, root, run, feedback }) {
   await load();
 }
 
+const eventStates = { active: "Em andamento", countdown: "Contagem regressiva", scheduled: "Agendado",
+  disabled: "Desativado", ended: "Encerrado", closing: "Em encerramento", waiting: "Sem data", blocked: "Aguardando outra invasão" };
+const eventRecurrences = { weekly: "Semanal", annual: "Anual", calendar: "Calendário mensal", manual: "Manual" };
+
+async function calendar({ api, root, run, feedback }) {
+  const route = "moderation/events";
+  let selected;
+  async function load(focusEditor = false) {
+    const data = await api(route);
+    const event = data.events.find(item => item.event === selected);
+    async function save(item, enabled, startAt) {
+      await api(route, "PATCH", { revision: data.settings.revision, event: item.event, enabled, startAt });
+      await load();
+      feedback("Configuração de " + item.name + " atualizada.");
+    }
+    const columns = ["Evento", "Situação", "Programação", "Início", "Término", ""];
+    const table = element("div", { className: "panel table-scroll alliance-table", tabIndex: 0 },
+      element("table", {}, element("thead", {}, element("tr", {}, ...columns.map(label => element("th", { scope: "col" }, label)))),
+        element("tbody", {}, ...data.events.map(item => element("tr", {},
+          element("td", {}, item.name), element("td", {}, element("strong", {}, eventStates[item.state])),
+          element("td", {}, item.startAt !== null ? "Manual" : eventRecurrences[item.recurrence]),
+          element("td", {}, dateTime(item.start)), element("td", {}, dateTime(item.end)),
+          element("td", {}, action("Configurar", run(async () => { selected = item.event; await load(true); }))))))));
+    table.setAttribute("aria-label", "Calendário de eventos");
+    table.querySelector("table").setAttribute("aria-label", "Calendário de eventos");
+    const detail = [];
+    if (event) {
+      const automatic = event.startAt === null && event.recurrence !== "manual";
+      const manualDate = event.startAt ?? Math.max(data.now + 60, event.start ?? 0);
+      const editor = form([
+        heading(event.name, "h3"),
+        note(`${eventStates[event.state]} · Duração de ${event.runDays} dias · ${eventRecurrences[event.recurrence]}`),
+        ...(event.detail ? [note(event.detail)] : []),
+        field("Evento habilitado", "checkbox", "enabled", { checked: event.enabled, required: false }),
+        ...(event.recurrence === "manual" ? [] : [field("Usar programação automática", "checkbox", "automatic", { checked: automatic, required: false })]),
+        field("Início da edição manual (horário local)", "datetime-local", "startAt", { value: localInput(manualDate), disabled: automatic }),
+      ], "Salvar configuração", run(async values => {
+        const enabled = Boolean(values.enabled);
+        const startAt = values.automatic ? null : values.startAt === localInput(manualDate) && event.startAt !== null ? event.startAt : epoch(values.startAt);
+        if (event.state === "active" && (!enabled || startAt !== event.startAt) && !window.confirm("Alterar a programação da edição em andamento?")) return;
+        await save(event, enabled, startAt);
+      }));
+      if (editor.elements.automatic) editor.elements.automatic.addEventListener("change", () => {
+        editor.elements.startAt.disabled = editor.elements.automatic.checked;
+      });
+      detail.push(editor, actions(
+        action("Iniciar agora", run(async () => {
+          if (window.confirm("Iniciar " + event.name + " agora?")) await save(event, true, "now");
+        }), { disabled: event.state === "active" }),
+        action("Desativar evento", run(async () => {
+          if (window.confirm("Desativar " + event.name + "?")) await save(event, false, event.startAt);
+        }), { disabled: !event.enabled }),
+        ...(event.recurrence !== "manual" && event.startAt !== null ? [action("Retomar programação automática", run(async () => {
+          if (window.confirm("Retomar a programação automática de " + event.name + "?")) await save(event, true, null);
+        }))] : [])));
+    }
+    root.replaceChildren(heading("Calendário de eventos", "h3"), note("Selecione um evento para configurar sua disponibilidade e programação. Os horários são exibidos no seu fuso local."),
+      action("Atualizar", run(load)), table, ...detail);
+    if (focusEditor && detail.length) {
+      detail[0].tabIndex = -1;
+      detail[0].focus();
+    }
+  }
+  await load();
+}
+
+async function daveClub({ api, root, run, feedback }) {
+  const route = "moderation/events";
+  async function load() {
+    const { settings } = await api(route);
+    root.replaceChildren(heading("DAVE Club", "h3"), note(settings.daveClubEnabled ? "Disponível para todos os jogadores" : "Desativado"),
+      form([field("Habilitar DAVE Club para todos", "checkbox", "enabled", { checked: settings.daveClubEnabled, required: false })],
+        "Salvar configuração", run(async values => {
+          await api(route, "PATCH", { revision: settings.revision, event: "daveClub", enabled: Boolean(values.enabled) });
+          await load();
+          feedback("Configuração do DAVE Club atualizada.");
+        })));
+  }
+  await load();
+}
+
+async function eventManagement(context, initial = "calendar") {
+  const { root, run } = context;
+  const views = { calendar, krallen, daveClub };
+  async function show(section) {
+    const host = element("div", { className: "section-stack" }, note("Carregando…"));
+    root.replaceChildren(heading("Eventos"), choices({ calendar: "Calendário", krallen: "Caçada ao Krallen", daveClub: "DAVE Club" }, section, run(show)), host);
+    await views[section]({ ...context, root: host });
+  }
+  await show(initial);
+}
+
 async function shiny({ api, root, run, feedback }) {
   const route = "moderation/shiny";
   async function load() {
@@ -203,5 +295,6 @@ async function publications({ api, root, run, feedback }) {
 }
 
 export const moderationViews = {
-  vps: database, quintais: yards, presentes: gifts, aliancas: alliances, krallen, shiny, noticias: publications, "fan-tastico": fans,
+  vps: database, quintais: yards, presentes: gifts, aliancas: alliances, eventos: eventManagement,
+  krallen: context => eventManagement(context, "krallen"), shiny, noticias: publications, "fan-tastico": fans,
 };

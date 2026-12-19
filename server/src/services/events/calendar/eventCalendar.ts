@@ -1,12 +1,14 @@
 import {
   COUNTDOWN_DAYS,
   EVENT_CYCLE,
-  EVENT_START_OVERRIDES,
+  calendarControl,
   EVENT_TIME_ZONE,
   EVENTS,
   POST_EVENT_DAYS,
   SLOT_START_DAY,
+  type CalendarControls,
 } from "../../../config/EventCalendarConfig.js";
+import { HALLOWEEN_DAY, HALLOWEEN_MONTH } from "../../../config/HalloweenConfig.js";
 import { EventSlot, GameEvent } from "../../../enums/GameEvent.js";
 import { dateToEpoch, epochToDate } from "../../../utils/epochDate.js";
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
@@ -41,23 +43,6 @@ const toScheduledEvent = (event: GameEvent, start: number): ScheduledEvent => {
     end: start + runDays * SECONDS_PER_DAY,
   };
 };
-
-/**
- * Gets the start time set for an event in `EVENT_START_OVERRIDES`.
- * An event with an override starts at that time instead of following the calendar.
- *
- * @param {GameEvent} event - The event to look up
- * @returns {number} The override as a Unix timestamp in seconds, or 0 when the event has none
- */
-export const getEventOverride = (event: GameEvent): number => EVENT_START_OVERRIDES[event];
-
-/**
- * Checks whether any event has a start override set. A forced event takes over from the
- * calendar, so every calendar event without an override is hidden until the overrides are cleared.
- *
- * @returns {boolean} Whether an override is set
- */
-const hasForcedEvent = () => Object.values(GameEvent).some((event) => getEventOverride(event) > 0);
 
 /**
  * Lists what the calendar holds from last month to one full cycle ahead, which is
@@ -111,27 +96,25 @@ const getWeeklyRound = (event: GameEvent, now: number): ScheduledEvent => {
 /**
  * Gets the scheduled event that is under way, or the next one if none is.
  *
- * A forced start time replaces the calendar for that event, and while any event is forced,
- * every other calendar event is hidden. The calendar's dates are never moved, so an event hidden
- * part-way through shows again, with its remaining time, once the overrides are cleared.
- * Weekly events are never hidden: they return their current round.
+ * A manual date replaces the calendar for its own event. Disabling an event
+ * pauses it until a moderator enables it again.
  *
  * @param {GameEvent} event - The event
  * @param {number} now - The current time
  * @returns {ScheduledEvent | null} The scheduled event, or null when the event is switched off or hidden
  */
-export const getScheduledEvent = (event: GameEvent, now = getCurrentDateTime()): ScheduledEvent | null => {
-  const override = getEventOverride(event);
-  const isEnabled = EVENTS[event].enabled;
-  const isHiddenByOverride = hasForcedEvent();
-
-  if (override) return toScheduledEvent(event, override);
-
-  if (!isEnabled) return null;
+export const getScheduledEvent = (event: GameEvent, now = getCurrentDateTime(), controls: CalendarControls = {}): ScheduledEvent | null => {
+  const { enabled, startAt } = calendarControl(event, controls);
+  if (!enabled) return null;
+  if (startAt !== null) return toScheduledEvent(event, startAt);
 
   if (EVENTS[event].weekly) return getWeeklyRound(event, now);
 
-  if (isHiddenByOverride) return null;
+  if (event === GameEvent.HALLOWEEN) {
+    const date = epochToDate(now, EVENT_TIME_ZONE).with({ month: HALLOWEEN_MONTH, day: HALLOWEEN_DAY });
+    const thisYear = toScheduledEvent(event, dateToEpoch(date, EVENT_TIME_ZONE));
+    return thisYear.end > now ? thisYear : toScheduledEvent(event, dateToEpoch(date.add({ years: 1 }), EVENT_TIME_ZONE));
+  }
 
   const schedule = getEventSchedule(now);
 
@@ -145,7 +128,7 @@ export const getScheduledEvent = (event: GameEvent, now = getCurrentDateTime()):
  * @param {number} now - The current time
  * @returns {ScheduledEvent[]} The active events
  */
-export const getActiveEvents = (now = getCurrentDateTime()): ScheduledEvent[] => {
+export const getActiveEvents = (now = getCurrentDateTime(), controls: CalendarControls = {}): ScheduledEvent[] => {
   const active: ScheduledEvent[] = [];
 
   for (const event of Object.values(GameEvent)) {
@@ -154,7 +137,7 @@ export const getActiveEvents = (now = getCurrentDateTime()): ScheduledEvent[] =>
     const isReplayable = replayableId !== undefined;
     const closing = isReplayable ? closingDays * SECONDS_PER_DAY : 0;
 
-    const scheduled = getScheduledEvent(event, now - closing);
+    const scheduled = getScheduledEvent(event, now - closing, controls);
 
     if (!scheduled) continue;
 
@@ -174,8 +157,8 @@ export const getActiveEvents = (now = getCurrentDateTime()): ScheduledEvent[] =>
  * @param {number} now - The current time
  * @returns {ScheduledEvent | null} The scheduled event, or null when it is not active
  */
-export const getActiveReplayableEvent = (replayableId: number, now = getCurrentDateTime()): ScheduledEvent | null => {
-  const activeEvents = getActiveEvents(now);
+export const getActiveReplayableEvent = (replayableId: number, now = getCurrentDateTime(), controls: CalendarControls = {}): ScheduledEvent | null => {
+  const activeEvents = getActiveEvents(now, controls);
 
   return activeEvents.find(({ event }) => EVENTS[event].replayableId === replayableId) ?? null;
 };

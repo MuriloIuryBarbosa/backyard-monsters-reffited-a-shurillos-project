@@ -4,6 +4,7 @@ import { User } from "../../database/models/user.model.js";
 import { Status } from "../../enums/StatusCodes.js";
 import { EventIdSchema, UpdateEventScoreSchema } from "../../schemas/ReplayableEventSchemas.js";
 import { getActiveReplayableEvent } from "../../services/events/calendar/eventCalendar.js";
+import { getEventSettings } from "../../services/events/eventSettings.js";
 import { getEventRewardFields } from "../../services/events/replayable/eventRewards.js";
 import { addEventScore, getEventScore } from "../../services/events/replayable/eventScore.js";
 import { copyEventBase, getEventBases } from "../../services/events/replayable/eventBases.js";
@@ -20,7 +21,7 @@ export const getReplayableEventScore: KoaController = async (ctx) => {
   const user: User = ctx.authUser;
   const { eventid } = EventIdSchema.parse(ctx.request.body);
 
-  const scheduled = getActiveReplayableEvent(eventid);
+  const scheduled = getActiveReplayableEvent(eventid, undefined, (await getEventSettings()).calendar);
 
   if (!scheduled) {
     ctx.status = Status.OK;
@@ -51,7 +52,7 @@ export const updateReplayableEventScore: KoaController = async (ctx) => {
   const user: User = ctx.authUser;
   const { eventid, delta } = UpdateEventScoreSchema.parse(ctx.request.body);
 
-  const scheduled = getActiveReplayableEvent(eventid);
+  const scheduled = getActiveReplayableEvent(eventid, undefined, (await getEventSettings()).calendar);
   const isClientScored = scheduled ? EVENTS[scheduled.event].clientScored : false;
 
   if (!scheduled || !isClientScored) {
@@ -80,7 +81,7 @@ export const loadEventBases: KoaController = async (ctx) => {
   const user: User = ctx.authUser;
   const { eventid } = EventIdSchema.parse(ctx.request.body);
 
-  const scheduled = getActiveReplayableEvent(eventid);
+  const scheduled = getActiveReplayableEvent(eventid, undefined, (await getEventSettings()).calendar);
 
   if (!scheduled) {
     ctx.status = Status.OK;
@@ -110,7 +111,7 @@ export const copyReplayableEventBase: KoaController = async (ctx) => {
   const user: User = ctx.authUser;
   const { eventid } = EventIdSchema.parse(ctx.request.body);
 
-  const scheduled = getActiveReplayableEvent(eventid);
+  const scheduled = getActiveReplayableEvent(eventid, undefined, (await getEventSettings()).calendar);
 
   if (!scheduled) {
     ctx.status = Status.OK;

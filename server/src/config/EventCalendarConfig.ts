@@ -1,4 +1,5 @@
 import { EventSlot, GameEvent } from "../enums/GameEvent.js";
+import { HALLOWEEN_RUN_DAYS } from "./HalloweenConfig.js";
 
 export interface EventDefinition {
   runDays: number;
@@ -19,12 +20,8 @@ export const COUNTDOWN_DAYS = 7;
 export const POST_EVENT_DAYS = 2;
 
 /**
- * Epoch timestamps that force an event to start at a given time, or 0 to leave it
- * to the calendar. A forced event is announced from 7 days before, and runs even
- * when it is disabled below.
- *
- * While any override is set, every event without one is hidden. Setting the overrides
- * back to 0 hands control back to the calendar, which carries on from wherever it is.
+ * Initial manual start dates, retained for existing installations. Moderation
+ * settings can replace or clear each date independently.
  */
 export const EVENT_START_OVERRIDES: Record<GameEvent, number> = {
   [GameEvent.WMI1]: 0,
@@ -100,10 +97,21 @@ export const EVENTS: Record<GameEvent, EventDefinition> = {
     enabled: false,
   },
   [GameEvent.HALLOWEEN]: {
-    runDays: 1,
-    enabled: false,
+    runDays: HALLOWEEN_RUN_DAYS,
+    enabled: true,
+    countdownDays: 0,
   },
 };
+
+export interface CalendarEventControl {
+  enabled: boolean;
+  startAt: number | null;
+}
+
+export type CalendarControls = Partial<Record<GameEvent, CalendarEventControl>>;
+
+export const calendarControl = (event: GameEvent, controls: CalendarControls = {}): CalendarEventControl =>
+  controls[event] ?? { enabled: EVENTS[event].enabled, startAt: EVENT_START_OVERRIDES[event] || null };
 
 /**
  * The event calendar: one entry per month, repeating. An event open to every
