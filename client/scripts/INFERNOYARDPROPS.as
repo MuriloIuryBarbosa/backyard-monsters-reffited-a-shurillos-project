@@ -1298,11 +1298,13 @@ package {
                     "tutstage": 200,
                     "sale": 0,
                     "description": "hcc_desc",
-                    "block": true,
+                    "block": false,
+                    "recycleconfirmationoverride": "hcc_inferno_msg_recycle",
+                    "cls": BUILDING16,
                     "costs": [ {
-                            "r1": new SecNum(4000000),
-                            "r2": new SecNum(4000000),
-                            "r3": new SecNum(4000000),
+                            "r1": new SecNum(250000),
+                            "r2": new SecNum(250000),
+                            "r3": new SecNum(250000),
                             "r4": new SecNum(0),
                             "time": new SecNum(90000),
                             "re": [[14, 1, 3], [13, 3, 2]]
@@ -1326,7 +1328,7 @@ package {
                         "baseurl": "buildingthumbs/",
                         1: {"img": "16.png"}
                     },
-                    "quantity": [0, 0, 0, 0, 0, 0],
+                    "quantity": [0, 0, 0, 1, 1, 1, 1, 1, 1, 1],
                     "hp": [64000],
                     "repairTime": [300]
                 }, {

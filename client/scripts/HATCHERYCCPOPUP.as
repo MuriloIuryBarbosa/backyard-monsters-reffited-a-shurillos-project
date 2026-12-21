@@ -29,6 +29,10 @@ package {
 
         public var _guidePage:int = 1;
 
+        private function get showsSecondaryMagma():Boolean {
+            return !BASE.isInfernoMainYardOrOutpost && HATCHERYCC.doesShowInfernoCreeps;
+        }
+
         public function HATCHERYCCPOPUP() {
             var _loc1_:String = null;
             var _loc5_:int = 0;
@@ -80,7 +84,7 @@ package {
             this._monsterSlots = [];
             _loc7_ = CREATURELOCKER.GetSortedCreatures(true);
             var _loc8_:int = !BASE.isInfernoMainYardOrOutpost ? CREATURELOCKER.maxCreatures("above") : CREATURELOCKER.maxCreatures("inferno");
-            if (!BASE.isInfernoMainYardOrOutpost && HATCHERYCC.doesShowInfernoCreeps) {
+            if (this.showsSecondaryMagma) {
                 _loc8_ = CREATURELOCKER.maxCreatures();
             }
             _loc9_ = 0;
@@ -130,7 +134,7 @@ package {
             mcMonsterInfo.speed_txt.htmlText = "<b>" + KEYS.Get("mon_att_speed") + "</b>";
             mcMonsterInfo.health_txt.htmlText = "<b>" + KEYS.Get("mon_att_health") + "</b>";
             mcMonsterInfo.damage_txt.htmlText = "<b>" + KEYS.Get("mon_att_damage") + "</b>";
-            mcMonsterInfo.goo_txt.htmlText = "<b>" + KEYS.Get("mon_att_cost", {"v1": KEYS.Get(BRESOURCE.GetResourceNameKey(3))}) + "</b>";
+            mcMonsterInfo.goo_txt.htmlText = "<b>" + KEYS.Get("mon_att_cost", {"v1": KEYS.Get(BRESOURCE.GetResourceNameKey(BASE.isInfernoMainYardOrOutpost ? 7 : 3))}) + "</b>";
             mcMonsterInfo.housing_txt.htmlText = "<b>" + KEYS.Get("mon_att_housing") + "</b>";
             mcMonsterInfo.time_txt.htmlText = "<b>" + KEYS.Get("mon_att_time") + "</b>";
             hatlabel1_txt.htmlText = "<b>" + KEYS.Get("hcc_hatcherynum", {"v1": 1}) + "</b>";
@@ -139,7 +143,7 @@ package {
             hatlabel4_txt.htmlText = "<b>" + KEYS.Get("hcc_hatcherynum", {"v1": 4}) + "</b>";
             hatlabel5_txt.htmlText = "<b>" + KEYS.Get("hcc_hatcherynum", {"v1": 5}) + "</b>";
             tHousingLabel.htmlText = "<b>" + KEYS.Get("hcc_housingspace") + "</b>";
-            tGooLabel.htmlText = "<b>" + KEYS.Get("hcc_goousage") + "</b>";
+            tGooLabel.htmlText = "<b>" + KEYS.Get(BASE.isInfernoMainYardOrOutpost ? "hcc_magmausage" : "hcc_goousage") + "</b>";
             addEventListener(MouseEvent.MOUSE_UP, this.ClearEvents);
             (this.mcFrame as frame).Setup(true, null);
         }
@@ -149,7 +153,7 @@ package {
                 gotoAndStop("v1");
                 mcSlotsGoldFrame.visible = true;
                 mcSlotsGoldFrame.mouseEnabled = false;
-                if (HATCHERYCC.doesShowInfernoCreeps) {
+                if (this.showsSecondaryMagma) {
                     gotoAndStop("v2");
                     tMagmaLabel.htmlText = "<b>" + KEYS.Get("hcc_magmausage") + "</b>";
                     bTopupMagma.tName.htmlText = "<b>" + KEYS.Get("btn_topup2") + "</b>";
@@ -302,7 +306,7 @@ package {
         public function QueueAdd(param1:String):Function {
             var targetID:String = param1;
             return function(param1:MouseEvent = null):void {
-                if (!SubscriptionHandler.instance.isSubscriptionActive && SubscriptionHandler.isEnabledForAll && BASE.isInfernoCreep(targetID)) {
+                if (!BASE.isInfernoMainYardOrOutpost && !SubscriptionHandler.instance.isSubscriptionActive && SubscriptionHandler.isEnabledForAll && BASE.isInfernoCreep(targetID)) {
                     SubscriptionHandler.instance.showPromoPopup();
                     return;
                 }
@@ -448,6 +452,7 @@ package {
                         BASE.Fund(4, CREATURES.GetProperty(_loc4_._inProduction, "cResource"), false, null, BASE.isInfernoCreep(_loc4_._inProduction));
                         _loc4_._inProduction = "";
                         _loc4_.ResetProduction();
+                        BASE.Save();
                     }
                     _loc2_++;
                 }
@@ -495,7 +500,7 @@ package {
             }
             if (_loc7_ > 0) {
                 bFinish.Enabled = true;
-                if (HATCHERYCC.doesShowInfernoCreeps) {
+                if (this.showsSecondaryMagma) {
                     bFinish.gotoAndStop(3);
                 }
                 else {
@@ -506,7 +511,7 @@ package {
                 bFinish.Enabled = false;
                 bFinish.gotoAndStop(1);
             }
-            if (HATCHERYCC.doesShowInfernoCreeps) {
+            if (this.showsSecondaryMagma) {
                 _loc6_ += "   ";
             }
             else {
@@ -548,12 +553,12 @@ package {
                 _loc5_ = 100;
             }
             mcGoo.mcBar.width = _loc5_;
-            txtGoo.htmlText = "<b>" + KEYS.Get("hat_gooremaining", {"v1": GLOBAL.FormatNumber(BASE._resources.r4.Get())}) + "</b>";
+            txtGoo.htmlText = "<b>" + KEYS.Get(BASE.isInfernoMainYardOrOutpost ? "hat_magmaremaining" : "hat_gooremaining", {"v1": GLOBAL.FormatNumber(BASE._resources.r4.Get())}) + "</b>";
             bTopup.gotoAndStop(1);
             if (BASE._resources.r4.Get() < BASE._resources.r4max * 0.1) {
                 bTopup.gotoAndStop(2);
             }
-            if (HATCHERYCC.doesShowInfernoCreeps) {
+            if (this.showsSecondaryMagma) {
                 _loc11_ = int(BASE._iresources.r4.Get());
                 _loc10_ = 0;
                 while (_loc10_ < _loc2_.length) {
@@ -632,7 +637,7 @@ package {
             var _loc6_:int = 0;
             while (_loc6_ < this._monsterSlots.length) {
                 _loc11_ = String(this._monsterSlots[_loc6_].id);
-                if (!SubscriptionHandler.instance.isSubscriptionActive && SubscriptionHandler.isEnabledForAll && BASE.isInfernoCreep(_loc11_)) {
+                if (!BASE.isInfernoMainYardOrOutpost && !SubscriptionHandler.instance.isSubscriptionActive && SubscriptionHandler.isEnabledForAll && BASE.isInfernoCreep(_loc11_)) {
                     this._monsterSlots[_loc6_].mcMonster.alpha = 0.5;
                     this._monsterSlots[_loc6_].mcLevel.alpha = 0.5;
                 }
