@@ -52,6 +52,9 @@
 .panel-card label { display: grid; gap: .35rem; }
 .panel-card label:has(input[type="checkbox"]) { display: flex; align-items: center; }
 .panel-card input[type="checkbox"] { width: 1rem; min-height: 1rem; accent-color: var(--accent); }
+.monthly-shiny-editor { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
+.monthly-shiny-editor > :not(label) { grid-column: 1 / -1; }
+.monthly-shiny-editor input { min-width: 0; width: 100%; }
 .panel-card textarea { resize: vertical; min-width: 0; width: 100%; border: 1px solid var(--border-strong); border-radius: .45rem; background: var(--input); color: var(--paper); padding: .55rem; font: inherit; }
 .panel-card :is(.row-actions, .pagination) { flex-wrap: wrap; }
 .panel-card .button, .section-stack > .button { justify-self: start; }
