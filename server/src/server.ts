@@ -21,6 +21,7 @@ import { startChatServer } from "./chat/chatServer.js";
 import { initGateway } from "./chat/chatGateway.js";
 import { CHAT_ENABLED } from "./config/ChatConfig.js";
 import { exitOnRedisReconnect } from "./utils/redisReconnectGuard.js";
+import { startMonthlyShinyScheduler } from "./services/launcher/monthlyShiny.js";
 import type { PostgresEM } from "./types/PostgresEM.js";
 
 export const app = new Koa();
@@ -95,6 +96,8 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
 
   await initVersionManifest();
   await initAnticheat();
+
+  startMonthlyShinyScheduler(postgres.em);
 
   app.listen(PORT, () => {
     console.log(`

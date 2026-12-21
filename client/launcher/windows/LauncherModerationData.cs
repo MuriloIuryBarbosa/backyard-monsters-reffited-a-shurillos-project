@@ -69,7 +69,6 @@ internal sealed partial class LauncherForm
         content.Controls.Add(databasePanel);
         BuildModerationEvents();
         content.Controls.Add(eventsPanel);
-        BuildModerationShiny();
         content.Controls.Add(shinyPanel);
         BuildModerationFanQuest();
         content.Controls.Add(fanQuestPanel);
