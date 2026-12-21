@@ -7,6 +7,7 @@ import {
 import { Collection, type Opt } from "@mikro-orm/core";
 import { v4 } from "uuid";
 import { WorldMapCell } from "./worldmapcell.model.js";
+import { WorldLayer } from "../../enums/MapRoom.js";
 
 @Entity({ tableName: "world" })
 export class World {
@@ -21,6 +22,9 @@ export class World {
 
   @Property({ type: "number", default: 2 })
   map_version: Opt<number> = 2;
+
+  @Property({ type: "string", default: WorldLayer.SURFACE })
+  layer: Opt<WorldLayer> = WorldLayer.SURFACE;
 
   @Property({ type: Date })
   createdAt: Opt<Date> = new Date();

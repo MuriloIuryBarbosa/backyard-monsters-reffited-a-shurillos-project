@@ -53,6 +53,7 @@ import { getNewMap, mapRoomHeaderPath } from "./controllers/maproom/getNewMap.js
 import { setMapVersion } from "./controllers/maproom/setMapVersion.js";
 import { infernoSave } from "./controllers/inferno/infernoSave.js";
 import { infernoMonsters } from "./controllers/inferno/infernoMonsters.js";
+import { enterInfernoMap2, readInfernoMap2 } from "./controllers/maproom/inferno/infernoMap2.js";
 import { getNeighbours } from "./controllers/maproom/getNeighbours.js";
 
 import { getArea } from "./controllers/maproom/v2/getArea.js";
@@ -171,6 +172,8 @@ router.post("/api/:apiVersion/bm/base/load", apiVersion, verifyUserAuth, logRequ
 router.post("/api/:apiVersion/bm/base/save", apiVersion, verifyUserAuth, logRequest, infernoSave);
 router.post("/api/:apiVersion/bm/base/updatesaved", verifyUserAuth, logRequest, updateSaved);
 router.post("/api/:apiVersion/bm/base/infernomonsters", apiVersion, verifyUserAuth, logRequest, infernoMonsters);
+router.post("/api/:apiVersion/bm/inferno/map2/enter", apiVersion, verifyUserAuth, enterInfernoMap2);
+router.post("/api/:apiVersion/bm/inferno/map2/area", apiVersion, verifyUserAuth, readInfernoMap2);
 router.post("/api/:apiVersion/bm/neighbours/get", apiVersion, verifyUserAuth, logRequest, getNeighbours);
 
 /**  ────────────────────────────────────────────────

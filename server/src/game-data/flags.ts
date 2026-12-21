@@ -27,6 +27,7 @@ const getDefaultFlags = () => ({
   mr2upgraded: 0,
   inferno: devConfig.inferno ? 1 : 0,
   infernoMapBlocked: devConfig.infernoMaproom ? 1 : 0,
+  infernoMap2: devConfig.infernoMaproom ? 1 : 0,
   showProgressBar: 0,
   gamestats: 0,
   logfps: 0,

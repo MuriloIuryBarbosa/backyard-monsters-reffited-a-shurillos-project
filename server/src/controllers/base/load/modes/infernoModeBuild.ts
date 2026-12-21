@@ -7,6 +7,7 @@ import { calculateBaseLevel } from "../../../../services/base/calculateBaseLevel
 import { createInfernoTribes } from "../../../../services/maproom/inferno/createInfernoTribes.js";
 import { isAttackActive } from "../../../../services/base/isAttackActive.js";
 import { baseUnderAttackErr, permissionErr } from "../../../../errors/errors.js";
+import { MapRoomVersion } from "../../../../enums/MapRoom.js";
 
 /**
  * Retrieves the save data for the user based on their Inferno mode request.
@@ -34,8 +35,8 @@ export const infernoModeBuild = async (user: User) => {
   const { points, basevalue, stats, academy, lockerdata } = infernoSave;
   infernoSave.level = calculateBaseLevel(points, basevalue);
 
-  // Set worldid to match the user's main save for neighbor matching
-  infernoSave.worldid = userSave.worldid;
+  // Legacy Map 1 uses the surface world for neighbour matching. Map 2 owns a separate world.
+  if (infernoSave.mapversion === MapRoomVersion.V1) infernoSave.worldid = userSave.worldid;
 
   // Create Inferno tribes based on the user's current level
   infernoSave.wmstatus = await createInfernoTribes(infernoSave, INFERNO_TRIBES);

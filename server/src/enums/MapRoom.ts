@@ -42,6 +42,11 @@ export enum MapRoomVersion {
   V3 = 3,
 }
 
+export enum WorldLayer {
+  SURFACE = "surface",
+  INFERNO = "inferno",
+}
+
 /**
  * Enum representing different types of terrain in the Map Room.
  *

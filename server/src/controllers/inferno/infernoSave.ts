@@ -24,6 +24,9 @@ import { visibleCredits } from "../../services/user/shinyLock.js";
 import { calculateBaseLevel } from "../../services/base/calculateBaseLevel.js";
 import { isEventBase, saveEventBaseAttack } from "../../services/events/replayable/eventBases.js";
 import { flushWithRaidLoot, raidLootForSave } from "../../services/base/recordRaidLoot.js";
+import { getInfernoMapProgress } from "../../services/maproom/inferno/infernoMapProgress.js";
+import { leaveInfernoMap2 } from "../../services/maproom/inferno/leaveInfernoMap2.js";
+import { MapRoomVersion } from "../../enums/MapRoom.js";
 
 export const infernoSave: KoaController = async (ctx) => {
   const user: User = ctx.authUser;
@@ -56,6 +59,7 @@ export const infernoSave: KoaController = async (ctx) => {
     }
 
     // Standard save logic for user or attacking another user
+    if (baseSave.type !== BaseType.INFERNO) throw permissionErr();
     const isOwner = baseSave.saveuserid === user.userid;
     const isAttack = !isOwner && baseSave.attackid !== 0;
     const rankedRaid = isAttack ? raidLootForSave(baseSave, user.userid, saveData.attackid, saveData.lootreport) : undefined;
@@ -172,6 +176,9 @@ export const infernoSave: KoaController = async (ctx) => {
     baseSave.champion = [];
 
     postgres.em.persist(baseSave);
+    if (isOwner && baseSave.mapversion === MapRoomVersion.V2 && !getInfernoMapProgress(baseSave).canEnterMap2) {
+      await leaveInfernoMap2(postgres.em, baseSave, userSave.worldid);
+    }
     await flushWithRaidLoot(postgres.em, rankedRaid);
 
     const filteredSave = FilterFrontendKeys(baseSave);
@@ -183,6 +190,7 @@ export const infernoSave: KoaController = async (ctx) => {
       ...filteredSave,
       champion: [],
       credits,
+      ...(isOwner ? { infernoMapProgress: getInfernoMapProgress(baseSave) } : {}),
     };
   } catch (err) {
     logger.error(`Failed to save inferno base for user: ${user.username}: ${err}`);

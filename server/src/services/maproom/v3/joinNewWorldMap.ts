@@ -2,7 +2,7 @@ import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
 import { User } from "../../../database/models/user.model.js";
 import { Save } from "../../../database/models/save.model.js";
 import { World } from "../../../database/models/world.model.js";
-import { MapRoom3, MapRoomVersion } from "../../../enums/MapRoom.js";
+import { MapRoom3, MapRoomVersion, WorldLayer } from "../../../enums/MapRoom.js";
 import { postgres } from "../../../server.js";
 import { invalidateWorldsCache } from "../knownWorlds.js";
 import { findFreeSector, findFreeSectorNear } from "./findFreeSector.js";
@@ -47,6 +47,7 @@ export const joinNewWorldMap = async (
     const availableWorlds = await em.find(World, {
       playerCount: { $lt: MapRoom3.MAX_PLAYERS },
       map_version: MapRoomVersion.V3,
+      layer: WorldLayer.SURFACE,
     });
 
     // Randomly select from available worlds

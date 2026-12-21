@@ -226,6 +226,13 @@ export const townHallLevelErr = () =>
     isClientFriendly: true,
   });
 
+export const infernoMapRequirementsErr = () =>
+  new ClientSafeError({
+    message: "A Prefeitura subterrânea deve estar no nível 6 e a Sala de Mapas subterrânea no nível 2, com a construção concluída.",
+    status: Status.FORBIDDEN,
+    data: {},
+  });
+
 export const truceActiveErr = () =>
   new ClientSafeError({
     message: "You have an active truce with this player and cannot attack them.",

@@ -1,10 +1,10 @@
-import { MapRoomVersion } from "../../enums/MapRoom.js";
+import { MapRoomVersion, WorldLayer } from "../../enums/MapRoom.js";
 import { World } from "../../database/models/world.model.js";
 import { postgres, redis } from "../../server.js";
 
 export const WORLDS_CACHE_TTL = 86400;
 
-const WORLDS_CACHE_KEY = "availableWorlds";
+const WORLDS_CACHE_KEY = "availableSurfaceWorlds";
 
 /**
  * Returns every world, from Redis when cached and from the database otherwise.
@@ -16,7 +16,7 @@ export const getCachedWorlds = async (): Promise<World[]> => {
 
   if (cached) return JSON.parse(cached);
 
-  const worlds = await postgres.em.find(World, {});
+  const worlds = await postgres.em.find(World, { layer: WorldLayer.SURFACE });
 
   await redis.setex(WORLDS_CACHE_KEY, WORLDS_CACHE_TTL, JSON.stringify(worlds));
 

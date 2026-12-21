@@ -48,6 +48,7 @@ import { cellRelationship, findRelationships } from "../../../services/alliance/
 import { CHAT_ENABLED, GLOBAL_CHAT_CHANNEL } from "../../../config/ChatConfig.js";
 import { isEventBase, loadEventBase } from "../../../services/events/replayable/eventBases.js";
 import { getHalloweenData } from "../../../services/events/halloween/halloween.js";
+import { getInfernoMapProgress } from "../../../services/maproom/inferno/infernoMapProgress.js";
 
 type Stronghold = { level: number; cell?: { x: number; y: number } | null };
 
@@ -189,6 +190,7 @@ export const baseLoad: KoaController = async (ctx) => {
   if (type === BaseMode.BUILD && isOwner && baseSave.type === BaseType.MAIN) {
     filteredSave.krallen = getKrallenData(baseSave, eventSettings, eventTime);
   }
+
   
   const isTutorialEnabled = devConfig.skipTutorial ? 205 : filteredSave.tutorialstage;
 
@@ -349,6 +351,8 @@ export const baseLoad: KoaController = async (ctx) => {
 
   const response: Record<string, unknown> = {
     ...filteredSave,
+    ...(type === BaseMode.IBUILD && isOwner && baseSave.type === BaseType.INFERNO
+      ? { infernoMapProgress: getInfernoMapProgress(baseSave) } : {}),
     relationship,
     canattack: attackAllowed,
     flags,

@@ -2,7 +2,7 @@ import { raw } from "@mikro-orm/core";
 
 import { BaseType } from "../../../enums/Base.js";
 import { EnumYardType } from "../../../enums/EnumYardType.js";
-import { MapRoomVersion } from "../../../enums/MapRoom.js";
+import { MapRoomVersion, WorldLayer } from "../../../enums/MapRoom.js";
 import { Save } from "../../../database/models/save.model.js";
 import { User } from "../../../database/models/user.model.js";
 import { World } from "../../../database/models/world.model.js";
@@ -50,7 +50,8 @@ export const leaveWorld = async (user: User, save: Save, manager: PostgresEM = p
     if (homeCell) await removeDefenders(em, worldid, homeCell, userid);
 
     await em.nativeDelete(Save, { userid, type: BaseType.OUTPOST });
-    await em.nativeDelete(WorldMapCell, { uid: userid });
+    const surfaceWorlds = await em.find(World, { layer: WorldLayer.SURFACE }, { fields: ["uuid"] });
+    await em.nativeDelete(WorldMapCell, { uid: userid, world: { $in: surfaceWorlds.map(world => world.uuid) } });
 
     save.worldid = null;
     save.usemap = 0;
@@ -67,7 +68,7 @@ export const leaveWorld = async (user: User, save: Save, manager: PostgresEM = p
 
     const toPersist: (Save | User)[] = [save, user];
 
-    if (user.infernosave) {
+    if (user.infernosave?.mapversion === MapRoomVersion.V1) {
       user.infernosave.worldid = null;
       toPersist.push(user.infernosave);
     }

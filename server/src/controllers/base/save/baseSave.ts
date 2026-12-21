@@ -70,6 +70,7 @@ export const baseSave: KoaController = async (ctx) => {
   }
 
   if (!baseSave) throw saveFailureErr();
+  if (baseSave.type === BaseType.INFERNO) throw permissionErr();
 
   const isOwner = baseSave.saveuserid === user.userid;
   const isOutpostOwner = isOwner && baseSave.type === BaseType.OUTPOST;
