@@ -1449,6 +1449,18 @@ package {
             }
         }
 
+        internal static function resolveYardTerrain():String {
+            // Inferno reports map version 1 even when a surface Map 3 cell is still selected.
+            if (isInfernoMainYardOrOutpost) return "lava";
+
+            var cell:MapRoomCell = GLOBAL._currentCell as MapRoomCell;
+            if (!MapRoomManager.instance.isInMapRoom3 && cell &&
+                (isOutpost || GLOBAL.mode == GLOBAL.e_BASE_MODE.WMATTACK || GLOBAL.mode == GLOBAL.e_BASE_MODE.WMVIEW)) {
+                return cell.terrain;
+            }
+            return "grass";
+        }
+
         public static function Build():void {
             var buildingFoundation:BFOUNDATION = null;
             var counter:int = 0;
@@ -1482,14 +1494,7 @@ package {
             GLOBAL._render = false;
             PATHING.Setup();
             var timer:int = getTimer();
-            var terrainType:String = "grass";
-            if (!MapRoomManager.instance.isInMapRoom3 && GLOBAL._currentCell && (isOutpostOrInfernoOutpost || GLOBAL.mode == GLOBAL.e_BASE_MODE.WMATTACK || GLOBAL.mode == GLOBAL.e_BASE_MODE.WMVIEW)) {
-                terrainType = (GLOBAL._currentCell as MapRoomCell).terrain;
-            }
-            if (BASE.isInfernoMainYardOrOutpost) {
-                terrainType = "lava";
-            }
-            var map:MAP = new MAP(terrainType);
+            var map:MAP = new MAP(resolveYardTerrain());
             var targeting:Targeting = new Targeting();
             QUEUE.Spawn(0);
             Smoke.Setup();
@@ -1497,7 +1502,7 @@ package {
             var buildingCount:int = 0;
             var foundationType:int = 0;
             var isCoreBuilding:Boolean = false;
-            if (MapRoom3Tutorial.instance.isStarted && (MapRoom3Tutorial.instance.tutorialStep === MapRoom3Tutorial.k_STEP_SCOUTWM || MapRoom3Tutorial.instance.tutorialStep === MapRoom3Tutorial.k_STEP_ATTACKWM)) {
+            if (!isInfernoMainYardOrOutpost && MapRoom3Tutorial.instance.isStarted && (MapRoom3Tutorial.instance.tutorialStep === MapRoom3Tutorial.k_STEP_SCOUTWM || MapRoom3Tutorial.instance.tutorialStep === MapRoom3Tutorial.k_STEP_ATTACKWM)) {
                 _buildingData = null;
             }
 
