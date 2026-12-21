@@ -26,7 +26,7 @@ internal sealed partial class LauncherForm
     {
         if (!Moderator) return Task.FromResult(0);
         var player = Selected<ModeratedPlayer>(playerRows);
-        if (player == null || ViewingArchived || player.banned)
+        if (player == null || player.archived || player.banned)
         {
             Note("Selecione uma conta ativa para abrir o perfil.", true);
             return Task.FromResult(0);

@@ -46,6 +46,12 @@ export class User {
   @Property({ type: "boolean", default: false })
   banned: Opt<boolean> = false;
 
+  @Property({ type: "Date", nullable: true })
+  banned_at?: Date | null;
+
+  @Property({ type: "string", columnType: "text", nullable: true })
+  ban_reason?: string | null;
+
   @Property({ type: "string", default: ServerRole.PLAYER, check: "server_role in ('player', 'moderator')" })
   server_role: Opt<ServerRole> = ServerRole.PLAYER;
 

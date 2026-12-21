@@ -36,6 +36,8 @@ O launcher exibe **Moderação** para as contas com esse papel. O painel permite
 
 Em **Moderação → Jogadores** do launcher 1.11.1, a lista exibe o e-mail cadastrado. Selecione uma conta ativa e use **Ver perfil** para consultar as coordenadas do quintal quando disponíveis, inclusive de jogadores fora da sua lista de amigos.
 
+Use os filtros de contas e a busca por nome, e-mail ou ID para localizar jogadores. **Banir conta** bloqueia o acesso até o desbanimento e registra o motivo e a data. **Desbanir conta** libera o acesso após uma nova sessão, respeitando a situação de arquivamento da conta. O progresso do jogador é preservado.
+
 Em **Moderação → Distribuir Shiny**, a promoção de cadastro define o saldo inicial, o período e um limite opcional para as primeiras contas. O padrão do formulário é 5.000 Shiny. O servidor reserva o saldo no cadastro elegível e o coloca no primeiro quintal principal do jogador. Para eventos, o envio em massa seleciona quintais principais salvos no intervalo informado. O painel exibe a prévia, pede confirmação e registra quantas contas receberam o crédito.
 
 Em **Notícias → Gerenciar publicações**, a moderação pode escrever e revisar rascunhos, publicá-los ou retirá-los do feed. Uma notícia publicada aparece para os jogadores conectados quando abrem **Notícias**. Quem já está lendo o feed na versão 1.6.0 ou superior recebe a atualização em até 30 segundos durante o uso normal.

@@ -30,15 +30,18 @@ internal sealed partial class LauncherForm : Form
     private readonly ComboBox friendGroup = Choices("Amigos", "Recebidos", "Enviados", "Busca");
     private readonly TextBox friendSearch = new TextBox { Width = 205, MaxLength = 30 };
     private readonly DataGridView friendRows = LauncherTheme.PlayerList("Jogador", "Nível", "Presença", "Vínculo", "Presente");
-    private readonly TextBox modSearch = new TextBox { Width = 205, MaxLength = 40 };
-    private readonly ComboBox playerState = Choices("Ativas", "Arquivadas");
-    private readonly DataGridView playerRows = LauncherTheme.PlayerList("Jogador", "Conta", "Shiny", "E-mail cadastrado");
+    private static readonly string[] PlayerStatuses = { "available", "banned", "archived", "active" };
+    private readonly TextBox modSearch = new TextBox { Width = 205, MaxLength = 254 };
+    private readonly ComboBox playerState = Choices("Ativas", "Banidas", "Arquivadas", "Não arquivadas");
+    private readonly DataGridView playerRows = LauncherTheme.PlayerList("Jogador", "Situação", "Papel", "Shiny", "E-mail cadastrado");
     private readonly Label pageLabel = Caption("");
     private readonly Dictionary<string, Guid> pendingShiny = new Dictionary<string, Guid>();
     private readonly CancellationTokenSource closing = new CancellationTokenSource();
     private AccountApi api = new AccountApi();
     private Button signInButton;
     private Button roleChangeButton;
+    private Button playerBanButton, playerArchiveButton, playerProfileButton, playerShinyButton;
+    private Button playerPrevious, playerNext;
     private PlayerAccount account;
     private Process flash;
     private FlashHandoff activeHandoff;
@@ -340,44 +343,75 @@ internal sealed partial class LauncherForm : Form
     private void BuildModeration()
     {
         var toolbar = Flow(false);
+        playerState.Width = 150;
         toolbar.Controls.Add(playerState);
-        toolbar.Controls.Add(LauncherTheme.Field(modSearch, 228));
+        toolbar.Controls.Add(Caption("Nome, e-mail ou ID"));
+        toolbar.Controls.Add(LauncherTheme.Field(modSearch, 205));
         playerState.AccessibleName = "Estado da conta";
-        modSearch.AccessibleName = "Filtrar contas pelo nome";
-        toolbar.Controls.Add(AsyncButton("Filtrar", async delegate
+        modSearch.AccessibleName = "Buscar conta por nome, e-mail ou ID";
+        toolbar.Controls.Add(AsyncButton("Buscar", SearchModerationPlayers));
+        toolbar.Controls.Add(AsyncButton("Atualizar", LoadPlayers));
+        modSearch.KeyDown += async delegate(object sender, KeyEventArgs args)
         {
-            searchedPlayer = modSearch.Text.Trim();
-            page = 1;
-            await LoadPlayers();
-        }));
-        toolbar.Controls.Add(AsyncButton("Ver perfil", ViewSelectedModerationProfile));
-        playerRows.Columns[3].FillWeight = 190;
+            if (args.KeyCode != Keys.Enter) return;
+            args.SuppressKeyPress = true;
+            await Perform(SearchModerationPlayers);
+        };
+        playerRows.Columns[0].FillWeight = 165;
+        playerRows.Columns[1].FillWeight = 150;
+        playerRows.Columns[2].FillWeight = 115;
+        playerRows.Columns[3].FillWeight = 75;
+        playerRows.Columns[4].FillWeight = 190;
         playerState.SelectedIndexChanged += async delegate
         {
             page = 1;
             if (Moderator && !busy && currentView == modTab && modPlayers.Visible) await Perform(LoadPlayers);
         };
         var actions = Flow(false);
-        actions.Controls.Add(AsyncButton("Anterior", async delegate { if (page > 1) { page--; await LoadPlayers(); } }));
-        actions.Controls.Add(pageLabel);
-        actions.Controls.Add(AsyncButton("Próxima", async delegate { if (page < pages) { page++; await LoadPlayers(); } }));
-        actions.Controls.Add(AsyncButton("Ajustar Shiny", AdjustShiny));
-        actions.Controls.Add(AsyncButton("Arquivar / restaurar", ChangeArchive));
+        actions.Margin = Padding.Empty;
+        playerBanButton = AsyncButton("Banir conta", ChangeBan);
+        playerArchiveButton = AsyncButton("Arquivar conta", ChangeArchive);
+        playerProfileButton = AsyncButton("Ver perfil", ViewSelectedModerationProfile);
+        playerShinyButton = AsyncButton("Ajustar Shiny", AdjustShiny);
         roleChangeButton = AsyncButton("Alterar papel", ChangePlayerRole);
-        actions.Controls.Add(roleChangeButton);
-        modPlayers.Controls.Add(Table(toolbar, playerRows, actions));
+        actions.Controls.AddRange(new Control[] { playerBanButton, playerArchiveButton, playerProfileButton, playerShinyButton, roleChangeButton });
+
+        var pagination = Flow(false);
+        pagination.Margin = Padding.Empty;
+        playerPrevious = AsyncButton("Anterior", async delegate { if (page > 1) { page--; await LoadPlayers(); } });
+        playerNext = AsyncButton("Próxima", async delegate { if (page < pages) { page++; await LoadPlayers(); } });
+        pagination.Controls.AddRange(new Control[] { playerPrevious, pageLabel, playerNext });
+        var footer = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Margin = Padding.Empty };
+        footer.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+        footer.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+        footer.Controls.Add(actions, 0, 0);
+        footer.Controls.Add(pagination, 0, 1);
+        var layout = Table(toolbar, playerRows, footer);
+        layout.RowStyles[2].Height = 120;
+        modPlayers.Controls.Add(layout);
+        playerRows.SelectionChanged += delegate { UpdatePlayerActions(); };
+        UpdatePlayerActions();
         BuildModerationDatabase();
     }
 
     private bool Moderator { get { return account != null && account.role == "moderator"; } }
     private bool CanManageRoles { get { return Moderator && account.canManageRoles; } }
-    private bool ViewingArchived { get { return playerState.SelectedIndex == 1; } }
+    private Task SearchModerationPlayers()
+    {
+        searchedPlayer = modSearch.Text.Trim();
+        page = 1;
+        return LoadPlayers();
+    }
 
     private async Task LoadPlayers()
     {
         if (!Moderator) return;
+        var selected = Selected<ModeratedPlayer>(playerRows);
+        playerRows.Rows.Clear();
+        playerPrevious.Enabled = playerNext.Enabled = false;
+        pageLabel.Text = "";
         string filter = "players?search=" + Uri.EscapeDataString(searchedPlayer)
-            + "&status=" + (ViewingArchived ? "archived" : "active") + "&page=";
+            + "&status=" + PlayerStatuses[playerState.SelectedIndex] + "&page=";
         var result = await api.Send<PlayersPage>("GET", filter + page);
         pages = Math.Max(1, (int)Math.Ceiling(result.total / (double)result.pageSize));
         if (page > pages)
@@ -385,30 +419,131 @@ internal sealed partial class LauncherForm : Form
             page = pages;
             result = await api.Send<PlayersPage>("GET", filter + page);
         }
-        playerRows.Rows.Clear();
         foreach (ModeratedPlayer player in result.players ?? new ModeratedPlayer[0])
         {
             string balance = player.credits.HasValue ? player.credits.Value.ToString("N0") : "Sem quintal";
-            AddRow(playerRows, player, player.username + "  #" + player.id, PlayerRoleLabel(player),
+            string playerStatus = player.archived ? (player.banned ? "Arquivada · banida" : "Arquivada")
+                : player.banned ? "Banida" : "Ativa";
+            AddRow(playerRows, player, player.username + "  #" + player.id, playerStatus, PlayerRoleLabel(player),
                 balance + (player.shinyLocked ? " · oculto" : ""),
                 string.IsNullOrWhiteSpace(player.email) ? "—" : player.email);
+            if (player.banned)
+            {
+                var cell = playerRows.Rows[playerRows.Rows.Count - 1].Cells[1];
+                cell.Style.ForeColor = LauncherTheme.Error;
+                cell.ToolTipText = PlayerBanDetails(player);
+            }
         }
         playerRows.ClearSelection();
-        pageLabel.Text = page + " de " + pages;
+        if (selected != null)
+        {
+            foreach (DataGridViewRow row in playerRows.Rows)
+            {
+                if (((ModeratedPlayer)row.Tag).id != selected.id) continue;
+                playerRows.CurrentCell = row.Cells[0];
+                row.Selected = true;
+                break;
+            }
+        }
+        pageLabel.Text = "Página " + page + " de " + pages + " · " + result.total.ToString("N0") + " contas";
+        playerPrevious.Enabled = page > 1;
+        playerNext.Enabled = page < pages;
+        UpdatePlayerActions();
         Note(playerRows.Rows.Count == 0 ? "Nenhum jogador encontrado." : "");
     }
 
     private static string PlayerRoleLabel(ModeratedPlayer player)
     {
         if (player.roleProtected) return "Gestão de papéis";
-        if (player.banned) return "Banida";
         return player.role == "moderator" ? "Moderação" : "Jogador";
+    }
+
+    private void UpdatePlayerActions()
+    {
+        var player = Selected<ModeratedPlayer>(playerRows);
+        bool selected = Moderator && player != null;
+        bool archived = selected && player.archived;
+        bool banned = selected && player.banned;
+        bool protectedAccount = selected && (player.banProtected || player.role == "moderator" || player.id == account.id);
+        playerBanButton.Text = banned ? "Desbanir conta" : "Banir conta";
+        playerBanButton.ForeColor = banned ? LauncherTheme.Accent : LauncherTheme.Error;
+        playerBanButton.Enabled = selected && !protectedAccount;
+        playerArchiveButton.Text = archived ? "Restaurar conta" : "Arquivar conta";
+        playerArchiveButton.Enabled = selected && !protectedAccount;
+        playerProfileButton.Enabled = selected && !archived && !banned;
+        playerShinyButton.Enabled = selected && !archived && player.credits.HasValue;
+        roleChangeButton.Enabled = selected && CanManageRoles && !archived && !banned && !player.roleProtected && player.id != account.id;
+    }
+
+    private static string PlayerBanDetails(ModeratedPlayer player)
+    {
+        string date = DatabaseDate(player.bannedAt, "Data não registrada");
+        string reason = string.IsNullOrWhiteSpace(player.banReason) ? "Motivo não registrado" : player.banReason;
+        return date + "\n" + reason;
+    }
+
+    private async Task ChangeBan()
+    {
+        var player = Selected<ModeratedPlayer>(playerRows);
+        if (!Moderator || player == null || player.banProtected || player.role == "moderator" || player.id == account.id) return;
+        string path = "players/" + player.id + "/ban";
+        if (player.banned)
+        {
+            string result = player.archived ? "A conta continuará arquivada até ser restaurada." : "O jogador poderá entrar novamente.";
+            if (!Confirm("Desbanir " + player.username + " (#" + player.id + ")?\n\n" + PlayerBanDetails(player) + "\n\n" + result)) return;
+            await api.Send<object>("PATCH", path, new { banned = false });
+            await LoadPlayers();
+            Note(player.archived ? "Banimento removido. A conta está arquivada." : "Conta desbanida. O acesso foi liberado.");
+        }
+        else
+        {
+            string reason = PromptBanReason(player);
+            if (reason == null) return;
+            await api.Send<object>("PATCH", path, new { banned = true, reason });
+            await LoadPlayers();
+            Note("Conta banida. Consulte o filtro Banidas para gerenciar o banimento.");
+        }
+    }
+
+    private string PromptBanReason(ModeratedPlayer player)
+    {
+        using (var dialog = new Form { Text = "Banir conta", StartPosition = FormStartPosition.CenterParent,
+            ClientSize = new Size(450, 320), FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false,
+            BackColor = LauncherTheme.Surface, ForeColor = LauncherTheme.Paper, Font = LauncherTheme.Body })
+        {
+            var panel = Flow(true);
+            panel.Padding = new Padding(14);
+            panel.AutoScroll = true;
+            var title = Caption(player.username + " (#" + player.id + ")");
+            title.Font = LauncherTheme.Strong;
+            title.ForeColor = LauncherTheme.Paper;
+            var description = Caption("O acesso ao jogo, launcher e painel será bloqueado até o desbanimento. O progresso será preservado.");
+            description.MaximumSize = new Size(410, 0);
+            var input = new TextBox { AccessibleName = "Motivo do banimento", MaxLength = 300, Multiline = true,
+                ScrollBars = ScrollBars.Vertical, Width = 410, Height = 70, BackColor = LauncherTheme.FieldFill, ForeColor = LauncherTheme.Paper };
+            var apply = LauncherTheme.Button("Confirmar banimento");
+            apply.ForeColor = LauncherTheme.Error;
+            apply.DialogResult = DialogResult.OK;
+            apply.Enabled = false;
+            input.TextChanged += delegate { apply.Enabled = !string.IsNullOrWhiteSpace(input.Text); };
+            var cancel = LauncherTheme.Button("Cancelar");
+            cancel.DialogResult = DialogResult.Cancel;
+            var buttons = Flow(false);
+            buttons.Dock = DockStyle.None;
+            buttons.AutoSize = true;
+            buttons.Controls.AddRange(new Control[] { apply, cancel });
+            panel.Controls.AddRange(new Control[] { title, description, Caption("Motivo do banimento"), input, buttons });
+            dialog.Controls.Add(panel);
+            dialog.CancelButton = cancel;
+            LauncherTheme.StyleCaption(dialog.Handle);
+            return dialog.ShowDialog(this) == DialogResult.OK ? input.Text.Trim() : null;
+        }
     }
 
     private async Task ChangePlayerRole()
     {
         var player = Selected<ModeratedPlayer>(playerRows);
-        if (!CanManageRoles || ViewingArchived || player == null || player.banned)
+        if (!CanManageRoles || player == null || player.archived || player.banned)
         {
             Note("Selecione uma conta ativa para alterar o papel.", true);
             return;
@@ -424,10 +559,8 @@ internal sealed partial class LauncherForm : Form
         string role = grant ? "moderator" : "player";
         if (!Confirm((grant ? "Conceder moderação a " : "Retirar a moderação de ") + player.username + "?")) return;
 
-        var row = playerRows.SelectedRows[0];
         await api.Send<object>("PATCH", "players/" + player.id + "/role", new { role, expectedRole });
-        player.role = role;
-        row.Cells[1].Value = PlayerRoleLabel(player);
+        await LoadPlayers();
         Note(grant ? "Acesso à moderação concedido." : "Acesso à moderação retirado.");
     }
 
@@ -435,20 +568,20 @@ internal sealed partial class LauncherForm : Form
     {
         var player = Selected<ModeratedPlayer>(playerRows);
         if (!Moderator || player == null) { Note("Selecione uma conta.", true); return; }
-        if (!ViewingArchived && player.role == "moderator") { Note("Contas de moderação são protegidas.", true); return; }
-        bool archive = !ViewingArchived;
+        if (!player.archived && player.role == "moderator") { Note("Contas de moderação são protegidas.", true); return; }
+        bool archive = !player.archived;
         string title = archive ? "Arquivar e impedir o acesso de " : "Restaurar a conta de ";
         if (!Confirm(title + player.username + "?")) return;
         string path = "players/" + player.id;
         await api.Send<object>(archive ? "DELETE" : "POST", archive ? path : path + "/restore");
         await LoadPlayers();
-        Note(archive ? "Conta arquivada." : "Conta restaurada.");
+        Note(archive ? "Conta arquivada." : player.banned ? "Conta restaurada. O banimento continua ativo." : "Conta restaurada.");
     }
 
     private async Task AdjustShiny()
     {
         var player = Selected<ModeratedPlayer>(playerRows);
-        if (!Moderator || ViewingArchived || player == null || !player.credits.HasValue)
+        if (!Moderator || player == null || player.archived || !player.credits.HasValue)
         { Note("Selecione uma conta ativa com quintal.", true); return; }
         int? quantity = PromptShiny(player);
         if (!quantity.HasValue || quantity.Value == 0) return;

@@ -19,6 +19,7 @@ import { sendGift } from "./controllers/gifts/sendGift.js";
 import { Save } from "./database/models/save.model.js";
 import { ServerRole, User } from "./database/models/user.model.js";
 import { BaseType } from "./enums/Base.js";
+import { ErrorCode } from "./enums/ErrorCode.js";
 import { Env } from "./enums/Env.js";
 import { SessionType } from "./enums/SessionType.js";
 import { Status } from "./enums/StatusCodes.js";
@@ -34,6 +35,7 @@ import { approveFanQuest, fanQuestApprovalSchema, fanQuestRequestSchema, fanQues
 import { launcherAttackRanking, launcherOverview, launcherPresence, launcherRanking } from "./services/launcher/community.js";
 import { moderationAlliances, moderationAllianceTable } from "./services/launcher/moderationAlliances.js";
 import { moderationDatabaseOverview, moderationGifts, moderationYards } from "./services/launcher/moderationData.js";
+import { changePlayerBan, playerBanSchema } from "./services/launcher/moderationPlayers.js";
 import {
   moderationEvents, updateEventSettingsSchema, updateModerationEventSettings,
 } from "./services/launcher/moderationEvents.js";
@@ -63,9 +65,9 @@ const changeRole = z.strictObject({
   expectedRole: z.enum(ServerRole),
 });
 const playersQuery = z.object({
-  search: z.string().trim().max(40).default(""),
+  search: z.string().trim().max(254).default(""),
   page: z.coerce.number().int().min(1).max(100000).default(1),
-  status: z.enum(["active", "archived"]).default("active"),
+  status: z.enum(["active", "available", "banned", "archived"]).default("active"),
 });
 const rankingPage = z.coerce.number().int().min(1).max(100000).default(1);
 const rankingCategory = z.enum(["level", "stolen", "lost"]).default("level");
@@ -152,6 +154,8 @@ website.post("/login", sameOrigin, loginLimiter, async (ctx) => {
     await login(ctx);
   } catch (error) {
     if (error instanceof ClientSafeError && error.status < 500) {
+      if (error.code === ErrorCode.ACCOUNT_BANNED)
+        fail(Status.FORBIDDEN, "O acesso à sua conta foi bloqueado. Entre em contato com a moderação.");
       fail(Status.FORBIDDEN, "Confira o e-mail, a senha e o acesso da sua conta.");
     }
     throw error;
@@ -380,11 +384,19 @@ website.get("/players", websiteAuth, moderatorOnly, async (ctx) => {
   const input = playersQuery.safeParse(ctx.query);
   if (!input.success) fail(Status.BAD_REQUEST, "Filtro ou página inválida.");
   const { search, page, status } = input.data;
-  const where: FilterQuery<User> = { archived_at: status === "archived" ? { $ne: null } : null };
-  if (search) where.username = { $ilike: "%" + search.replace(/[\\%_]/g, "\\$&") + "%" };
+  // Older launchers use "active" for every non-archived account.
+  const where: FilterQuery<User> = status === "banned" ? { banned: true }
+    : { archived_at: status === "archived" ? { $ne: null } : null };
+  if (status === "available") where.banned = false;
+  if (search) {
+    const pattern = "%" + search.replace(/[\\%_]/g, "\\$&") + "%";
+    where.$or = [{ username: { $ilike: pattern } }, { email: { $ilike: pattern } }];
+    const id = search.replace(/^#/, "");
+    if (/^\d+$/.test(id) && Number(id) > 0 && Number(id) <= MAX_CREDITS) where.$or.push({ userid: Number(id) });
+  }
 
   const [players, total] = await postgres.em.findAndCount(User, where, {
-    fields: ["userid", "username", "email", "server_role", "can_manage_roles", "banned", "shiny_locked", "archived_at", "save.credits"],
+    fields: ["userid", "username", "email", "server_role", "can_manage_roles", "banned", "banned_at", "ban_reason", "shiny_locked", "archived_at", "save.credits"],
     populate: ["save"],
     orderBy: { userid: "ASC" },
     limit: PAGE_SIZE,
@@ -398,11 +410,20 @@ website.get("/players", websiteAuth, moderatorOnly, async (ctx) => {
       role: player.server_role,
       roleProtected: canManageRoles(ctx.authUser) && player.can_manage_roles,
       banned: player.banned,
+      bannedAt: player.banned ? player.banned_at ?? null : null,
+      banReason: player.banned ? player.ban_reason ?? null : null,
+      archived: Boolean(player.archived_at),
+      banProtected: player.server_role === ServerRole.MODERATOR || player.can_manage_roles,
       shinyLocked: player.shiny_locked,
       credits: player.save?.credits ?? null,
     })),
     total, page, pageSize: PAGE_SIZE,
   };
+});
+
+website.patch("/players/:id/ban", sameOrigin, websiteAuth, moderatorOnly, async (ctx) => {
+  await changePlayerBan(ctx.authUser.userid, playerId.parse(ctx.params.id), playerBanSchema.parse(ctx.request.body));
+  ctx.status = Status.NO_CONTENT;
 });
 
 website.patch("/players/:id/role", sameOrigin, websiteAuth, async (ctx) => {

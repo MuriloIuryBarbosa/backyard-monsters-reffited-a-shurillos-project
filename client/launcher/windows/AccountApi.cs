@@ -159,6 +159,10 @@ public sealed class ModeratedPlayer
     public string role { get; set; }
     public bool roleProtected { get; set; }
     public bool banned { get; set; }
+    public string bannedAt { get; set; }
+    public string banReason { get; set; }
+    public bool archived { get; set; }
+    public bool banProtected { get; set; }
     public bool shinyLocked { get; set; }
     public int? credits { get; set; }
 }
