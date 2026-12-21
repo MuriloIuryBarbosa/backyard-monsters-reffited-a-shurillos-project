@@ -257,6 +257,7 @@ internal sealed partial class LauncherForm
         registrationPanel.Controls.Add(LauncherTheme.Field(registerEmail, AccountCardWidth));
         registrationPanel.Controls.Add(Caption("Senha (mín. 8 caracteres e 1 símbolo)"));
         registrationPanel.Controls.Add(LauncherTheme.Field(registerPassword, AccountCardWidth));
+        registrationPanel.Controls.Add(rememberRegistration);
         registrationPanel.Controls.Add(Caption("Idioma do jogo"));
         registerLanguage.Width = AccountCardWidth;
         registerLanguage.AccessibleName = "Idioma do cadastro";
@@ -276,6 +277,8 @@ internal sealed partial class LauncherForm
         loginPanel.Visible = account == null && !show;
         registrationPanel.Visible = account == null && show;
         AcceptButton = account == null ? (show ? registerButton : signInButton) : null;
+        savedAccountPicker.SelectedIndex = 0;
+        rememberRegistration.Checked = true;
         registerPassword.Clear();
         password.Clear();
         revealPassword.Checked = false;
@@ -299,14 +302,16 @@ internal sealed partial class LauncherForm
             });
             if (result != null && result.verificationRequired)
             {
-                email.Text = registerEmail.Text.Trim();
                 ShowRegistration(false);
+                email.Text = registerEmail.Text.Trim();
                 Note("Conta criada. Verifique-a no Discord antes de entrar no painel.");
             }
             else if (result != null && result.user != null)
             {
+                bool savedChoice = SaveLoginChoice(result.user, registerPassword.Text, rememberRegistration.Checked);
                 SetAccount(result.user);
-                Note("Conta criada. Seu jogo está pronto para iniciar.");
+                Note(savedChoice ? "Conta criada. Seu jogo está pronto para iniciar." :
+                    "Conta criada, mas não foi possível salvá-la neste computador.", !savedChoice);
             }
             else
             {
