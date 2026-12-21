@@ -151,6 +151,14 @@ public sealed class FriendList
     public FriendPlayer[] outgoing { get; set; }
 }
 public sealed class FriendSearch { public FriendPlayer[] players { get; set; } }
+public sealed class ReferralInvite
+{
+    public string code { get; set; }
+    public int reward { get; set; }
+    public int invites { get; set; }
+    public int shinyEarned { get; set; }
+    public string inviteLink { get; set; }
+}
 public sealed class ModeratedPlayer
 {
     public int id { get; set; }

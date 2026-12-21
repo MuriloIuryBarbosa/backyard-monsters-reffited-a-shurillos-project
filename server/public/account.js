@@ -1,4 +1,4 @@
-import { createFriendsView } from "./friends.js?v=2";
+import { createFriendsView } from "./friends.js?v=3";
 import { communityViews } from "./panel-community.js?v=6";
 import { moderationViews } from "./panel-moderation.js?v=5";
 
@@ -16,6 +16,7 @@ const changeForm = find("#change-form");
 const confirm = find("#confirm-change");
 const cancel = find("#cancel-change");
 const numbers = new Intl.NumberFormat("pt-BR");
+const referralCodePattern = /^[A-Z0-9]{8}$/;
 let page = 1;
 let requestNumber = 0;
 let change;
@@ -27,6 +28,29 @@ let pendingFriends = "";
 const openProfile = (id) => { location.hash = "perfil/" + id; };
 const friendsView = createFriendsView({ api, button, feedback, showError, openProfile, updateInbox });
 const accountChanges = "BroadcastChannel" in window ? new BroadcastChannel("bymr-account") : null;
+
+function readReferralCodeFromLocation() {
+  const search = new URLSearchParams(location.search);
+  const code = search.get("convite") ?? search.get("invite");
+  if (!code) return "";
+  const normalized = code.trim().toUpperCase();
+  return referralCodePattern.test(normalized) ? normalized : "";
+}
+
+function applyReferralCodeFromLocation() {
+  const code = readReferralCodeFromLocation();
+  if (!code) return;
+  registerForm.elements.referralCode.value = code;
+}
+
+function clearReferralCodeFromLocation() {
+  const search = new URLSearchParams(location.search);
+  if (!search.has("convite") && !search.has("invite")) return;
+  search.delete("convite");
+  search.delete("invite");
+  const suffix = search.toString();
+  history.replaceState(null, "", (suffix ? "?" + suffix : "") + "#inicio");
+}
 
 for (const select of document.querySelectorAll("[data-game-language]")) {
   select.append(find("#game-languages").content.cloneNode(true));
@@ -125,6 +149,7 @@ async function showAccountView() {
   loginForm.hidden = recovery || view === "cadastro";
   if (loginForm.hidden || accountUser) showPassword(false);
   registerForm.hidden = view !== "cadastro";
+  if (!registerForm.hidden) applyReferralCodeFromLocation();
   recoveryForm.hidden = !recovery;
   find("#recovery-back").href = accountUser ? "#conta" : "#inicio";
   find("#recovery-back").textContent = accountUser ? "Voltar à conta" : "Voltar ao login";
@@ -390,6 +415,7 @@ function submitForm(form, path, method, success) {
 
 async function signedIn({ user, verificationRequired }) {
   if (location.hash === "#cadastro") history.replaceState(null, "", "#inicio");
+  clearReferralCodeFromLocation();
   loginForm.reset();
   registerForm.reset();
   if (verificationRequired) {
@@ -445,6 +471,11 @@ find("#own-profile").addEventListener("click", () => openProfile(accountUser.id)
 window.addEventListener("hashchange", () => {
   feedback();
   void showAccountView();
+});
+
+registerForm.elements.referralCode.addEventListener("input", (event) => {
+  const input = event.currentTarget;
+  input.value = input.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
 });
 
 async function syncSession() {

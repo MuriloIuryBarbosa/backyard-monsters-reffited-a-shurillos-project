@@ -46,6 +46,11 @@ const usernameSchema = z
   .max(12, usernameLengthError)
   .regex(/^[a-zA-Z0-9_]+$/, usernameCharsetError);
 
+const referralCodeSchema = z.preprocess(
+  (input) => typeof input === "string" && input.trim() === "" ? undefined : input,
+  z.string().trim().toUpperCase().regex(/^[A-Z0-9]{8}$/).optional(),
+);
+
 /**
  * Schema to validate user login data.
  * - Email is optional.
@@ -70,6 +75,7 @@ export const UserRegistrationSchema = z.object({
   username: usernameSchema,
   email: emailSchema,
   password: newPasswordSchema,
+  referralCode: referralCodeSchema,
 });
 
 /**

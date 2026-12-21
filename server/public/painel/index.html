@@ -8,7 +8,7 @@
     <link rel="icon" href="/brand/quintal.ico" sizes="any" />
     <link rel="stylesheet" href="/main.css?v=7" />
     <link rel="stylesheet" href="/painel/panel.css?v=6" />
-    <script src="/account.js?v=22" type="module"></script>
+    <script src="/account.js?v=23" type="module"></script>
   </head>
   <body class="player-portal">
     <a class="button skip-link" id="skip-panel" href="#conteudo">Ir para o conteúdo</a>
@@ -74,6 +74,9 @@
             <label for="register-password">Senha</label>
             <input id="register-password" name="password" type="password" autocomplete="new-password" minlength="8" aria-describedby="password-help" required />
             <small id="password-help">Use pelo menos 8 caracteres, incluindo um caractere especial.</small>
+            <label for="register-referral">Código de convite (opcional)</label>
+            <input id="register-referral" name="referralCode" type="text" inputmode="latin" autocomplete="off" maxlength="8" pattern="[A-Za-z0-9]{8}" aria-describedby="referral-help" />
+            <small id="referral-help">Quem convidou recebe 5.000 Shiny quando o cadastro é concluído com um código válido.</small>
             <label for="register-language">Idioma do jogo</label>
             <select id="register-language" name="language" data-game-language required></select>
             <button class="button primary" type="submit" data-pending="Criando conta…">Criar conta</button>
@@ -109,6 +112,22 @@
             <h2 id="friends-title">Amigos</h2>
             <button id="refresh-friends" class="button" type="button">Atualizar</button>
           </div>
+
+          <section class="panel friends-card" aria-labelledby="friend-referral-title">
+            <h3 id="friend-referral-title">Convite de indicação</h3>
+            <p class="secondary">Compartilhe seu código para convidar amigos. Cada cadastro confirmado rende 5.000 Shiny para sua conta.</p>
+            <label for="friend-invite-code">Seu código</label>
+            <div class="friend-search-fields">
+              <input id="friend-invite-code" type="text" readonly />
+              <button id="copy-friend-code" class="button" type="button">Copiar código</button>
+            </div>
+            <label for="friend-invite-link">Link de cadastro</label>
+            <div class="friend-search-fields">
+              <input id="friend-invite-link" type="text" readonly />
+              <button id="copy-friend-link" class="button" type="button">Copiar link</button>
+            </div>
+            <p class="secondary">Convites confirmados: <strong id="friend-referral-count">0</strong> • Shiny recebido: <strong id="friend-referral-shiny">0</strong></p>
+          </section>
 
           <section class="panel friends-search" aria-labelledby="friend-search-title">
             <h3 id="friend-search-title">Buscar jogadores</h3>

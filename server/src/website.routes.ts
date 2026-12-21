@@ -47,6 +47,7 @@ import {
 import { monthlyShinySchema } from "./services/launcher/monthlyShiny.js";
 import { logger } from "./utils/logger.js";
 import { changeNewsArticle, createNewsDraft, launcherNews, moderationNews, newsChangeSchema, newsDraftSchema } from "./services/launcher/news.js";
+import { getReferralInvite } from "./services/launcher/referrals.js";
 
 const website = new Router({ prefix: "/account" });
 const SESSION_COOKIE = "bymr_website";
@@ -170,7 +171,7 @@ website.post("/login", sameOrigin, loginLimiter, async (ctx) => {
 website.post("/register", sameOrigin, registerLimiter, async (ctx) => {
   const input = registration.safeParse(ctx.request.body);
   if (!input.success) fail(Status.BAD_REQUEST, "Confira o nome, o e-mail, a senha e o idioma.");
-  const user = await registerUser(input.data, ctx.ip, input.data.language);
+  const user = await registerUser(input.data, ctx.ip, input.data.language, input.data.referralCode);
   ctx.status = Status.CREATED;
   if (process.env.ENV === Env.PROD && requireDiscord) {
     ctx.body = { verificationRequired: true };
@@ -264,6 +265,9 @@ website.post("/logout", sameOrigin, websiteAuth, async (ctx) => {
 });
 
 website.get("/friends", websiteAuth, getFriends);
+website.get("/friends/referral", websiteAuth, async (ctx) => {
+  ctx.body = await getReferralInvite(ctx.authUser.userid, ctx.origin);
+});
 website.get("/friends/incoming", websiteAuth, friendInboxLimiter, async (ctx) => {
   const { incoming } = await getFriendList(ctx.authUser, true);
   ctx.body = { incoming };

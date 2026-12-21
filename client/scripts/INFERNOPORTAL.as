@@ -149,11 +149,26 @@ package {
             var _loc5_:int = 0;
             var _loc3_:int = CREATURES.GetProperty(param1, "health");
             var _loc4_:int = 0;
+            var _loc6_:* = null;
+            if (!_ogInfernoData || !_ogInfernoData.hasOwnProperty(param1) || param2 <= 0) {
+                return;
+            }
+            _loc6_ = _ogInfernoData[param1];
+            if (_loc6_ is Number || _loc6_ is int || _loc6_ is uint) {
+                _ogInfernoData[param1] = Math.max(0, int(_loc6_) - param2);
+                return;
+            }
+            if (!(_loc6_ is Array)) {
+                return;
+            }
             while (_loc4_ < param2) {
-                _loc5_ = _ogInfernoData[param1].length - 1;
+                _loc5_ = _loc6_.length - 1;
+                if (_loc5_ < 0) {
+                    break;
+                }
                 while (_loc5_ >= 0) {
-                    if (_ogInfernoData[param1][_loc5_].health == _loc3_) {
-                        _ogInfernoData[param1].splice(_loc5_, 1);
+                    if (_loc6_[_loc5_].health == _loc3_) {
+                        _loc6_.splice(_loc5_, 1);
                         break;
                     }
                     _loc5_--;
