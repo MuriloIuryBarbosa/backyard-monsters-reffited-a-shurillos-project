@@ -932,7 +932,8 @@ package {
                     "tutstage": 80,
                     "sale": 0,
                     "description": "maproom_desc",
-                    "block": true,
+                    "block": false,
+                    "cls": INFERNOMAPROOM,
                     "costs": [ {
                             "r1": new SecNum(2000),
                             "r2": new SecNum(2000),
@@ -940,6 +941,13 @@ package {
                             "r4": new SecNum(0),
                             "time": new SecNum(900),
                             "re": [[14, 1, 1]]
+                        }, {
+                            "r1": new SecNum(0),
+                            "r2": new SecNum(0),
+                            "r3": new SecNum(0),
+                            "r4": new SecNum(0),
+                            "time": new SecNum(345600),
+                            "re": [[14, 1, 6]]
                         }],
                     "imageData": {
                         "baseurl": "buildings/maproom/",

@@ -4,6 +4,7 @@ package {
     import com.monsters.ai.WMBASE;
     import com.monsters.mailbox.Message;
     import com.monsters.maproom_inferno.MapRoom;
+    import com.monsters.maproom_inferno.views.InfernoMap2View;
     import flash.display.MovieClip;
     import flash.events.MouseEvent;
     import flash.events.ProgressEvent;
@@ -11,6 +12,8 @@ package {
     public class MAPROOM_INFERNO {
 
         public static var _mc:MapRoom;
+
+        private static var map2:InfernoMap2View;
 
         public static var _open:Boolean;
 
@@ -80,9 +83,18 @@ package {
             }
         }
 
-        public static function Show(param1:MouseEvent = null):void {
+        public static function Show(param1:MouseEvent = null, classic:Boolean = false):void {
             // Comment: see MAPROOM.Show - a second click while loading added a second window and blocker.
             if (_open) {
+                return;
+            }
+            if (!classic && GLOBAL._flags.maproom == 1 && GLOBAL._flags.infernoMapBlocked != 0 && INFERNOMAPROOM.canOpenMap2) {
+                GLOBAL.BlockerAdd();
+                SOUNDS.Play("click1");
+                _open = true;
+                map2 = new InfernoMap2View(Hide, showClassic);
+                GLOBAL._layerWindows.addChild(map2);
+                map2.open();
                 return;
             }
             if (GLOBAL._otherStats["mrlsr"] != undefined) {
@@ -140,6 +152,16 @@ package {
         }
 
         public static function Hide(param1:MouseEvent = null):void {
+            if (map2) {
+                var view:InfernoMap2View = map2;
+                map2 = null;
+                view.dispose();
+                if (view.parent) view.parent.removeChild(view);
+                _open = false;
+                GLOBAL.BlockerRemove();
+                SOUNDS.Play("close");
+                return;
+            }
             // Comment: see MAPROOM.Hide - _mc.Hide() calls back into this through BRIDGE.Hide.
             var mc:MapRoom = _mc;
             if (!mc) {
@@ -162,6 +184,12 @@ package {
             }
             catch (e:Error) {
             }
+        }
+
+        private static function showClassic():void {
+            Hide();
+            Setup();
+            Show(null, true);
         }
 
         public static function Tick():void {

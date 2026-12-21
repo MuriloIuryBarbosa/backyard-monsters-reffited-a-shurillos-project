@@ -8,6 +8,7 @@ import { permissionErr } from "../../../errors/errors.js";
 import type { PostgresEM } from "../../../types/PostgresEM.js";
 import { generateNoise, getTerrainHeight } from "../v2/generateMap.js";
 import { getInfernoMapProgress } from "./infernoMapProgress.js";
+import { describeInfernoMap2Cell } from "./infernoMap2Cells.js";
 
 const wrap = (value: number, size: number) => (value + size) % size;
 
@@ -31,16 +32,13 @@ export const getInfernoMap2Area = async (em: PostgresEM, save: Save, center?: { 
   const position = center ?? { x: home.x, y: home.y };
   const { xs, ys } = infernoMap2Viewport(position.x, position.y);
   const yards = await em.find(WorldMapCell, { world: world.uuid, map_version: MapRoomVersion.V2,
-    base_type: MapRoomCell.HOMECELL, x: { $in: xs }, y: { $in: ys } },
-  { populate: ["save"], fields: ["x", "y", "uid", "baseid", "terrainHeight", "save.type", "save.name", "save.level"] });
+    base_type: { $in: [MapRoomCell.HOMECELL, MapRoomCell.WM, MapRoomCell.OUTPOST] }, x: { $in: xs }, y: { $in: ys } },
+  { populate: ["save"], fields: ["x", "y", "uid", "baseid", "base_type", "terrainHeight", "save.type", "save.name", "save.level", "save.damage", "save.destroyed"] });
   const byPosition = new Map(yards.map(yard => [`${yard.x},${yard.y}`, yard]));
   const noise = generateNoise(world.uuid);
   const cells = ys.flatMap(y => xs.map(x => {
     const yard = byPosition.get(`${x},${y}`);
-    const player = yard?.save?.type === BaseType.INFERNO ? {
-      baseid: yard.baseid, name: yard.save.name, level: yard.save.level, own: yard.uid === save.userid,
-    } : null;
-    return { x, y, terrainHeight: yard?.terrainHeight ?? getTerrainHeight(noise, x, y), player };
+    return describeInfernoMap2Cell(world.uuid, x, y, yard?.terrainHeight ?? getTerrainHeight(noise, x, y), save.userid, yard);
   }));
   return {
     ...getInfernoMapProgress(save),

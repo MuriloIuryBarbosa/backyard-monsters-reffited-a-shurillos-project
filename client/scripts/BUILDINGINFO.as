@@ -168,6 +168,10 @@ package {
                             else if (_props.id == 10) {
                                 _loc1_.push(["btn_yardplanner", 30, true]);
                             }
+                            else if (_props.id == MAPROOM.TYPE && BASE.isInfernoMainYardOrOutpost) {
+                                _loc1_.push(["btn_viewmap", 30, true]);
+                                if (!_loc3_) _loc1_.push(["btn_upgrade", 30]);
+                            }
                             else if (_props.id == 11 || _props.id == 5 || _props.id == 51) {
                                 // "New World Map" (Map Room 3 migration) is only shown once the player is on
                                 // Map Room 2, at Town Hall 6+, and the Map Room is not mid-upgrade. An MR1
