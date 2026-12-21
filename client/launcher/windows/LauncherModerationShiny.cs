@@ -11,7 +11,8 @@ internal sealed partial class LauncherForm
     private readonly Label distributionSummary = Caption("");
     private readonly Label monthlySummary = Caption("");
     private readonly DataGridView distributionHistory = LauncherTheme.PlayerList("Evento", "Shiny por jogador", "Receberam", "Total creditado", "Enviado em");
-    private Button editSignupPromotion, stopSignupPromotion, applyDistribution, editMonthlyShiny;
+    private Button editSignupPromotion, stopSignupPromotion, applyDistribution, saveMonthlyShiny;
+    private NumericUpDown monthlyDay, monthlyAmount, monthlyActivity;
     private Control[] shinySections;
     private Button[] shinySectionButtons;
     private SignupShinyPromotion signupPromotion;
@@ -24,20 +25,18 @@ internal sealed partial class LauncherForm
         stopSignupPromotion = AsyncButton("Encerrar promoção", StopSignupPromotion);
         var preview = AsyncButton("Preparar envio", PreviewShinyDistribution);
         applyDistribution = AsyncButton("Confirmar envio", ApplyShinyDistribution);
-        editMonthlyShiny = AsyncButton("Editar envio mensal", EditMonthlyShiny);
         LauncherTheme.Primary(editSignupPromotion);
         LauncherTheme.Primary(applyDistribution);
-        LauncherTheme.Primary(editMonthlyShiny);
 
         var layout = new TableLayoutPanel { ColumnCount = 1, RowCount = 4, Dock = DockStyle.Fill, Padding = new Padding(10, 0, 10, 10) };
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 155));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 200));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 43));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         var navigation = Flow(false);
         navigation.Padding = Padding.Empty;
         shinySectionButtons = new[] {
-            Button("Mensal", () => ShowShinySection(0)),
+            Button("Programação mensal", () => ShowShinySection(0)),
             Button("Promoção de cadastro", () => ShowShinySection(1)),
             Button("Envio em massa", () => ShowShinySection(2)),
         };
@@ -45,7 +44,7 @@ internal sealed partial class LauncherForm
         layout.Controls.Add(navigation, 0, 0);
         var sections = new Panel { Dock = DockStyle.Fill };
         shinySections = new[] {
-            ShinySection("Crédito mensal automático", monthlySummary, editMonthlyShiny),
+            BuildMonthlyShinySection(),
             ShinySection("Promoção de cadastro", signupSummary, editSignupPromotion, stopSignupPromotion),
             ShinySection("Envio em massa", distributionSummary, preview, applyDistribution),
         };
@@ -61,8 +60,64 @@ internal sealed partial class LauncherForm
         layout.Controls.Add(historyHeader, 0, 2);
         layout.Controls.Add(distributionHistory, 0, 3);
         distributionHistory.Columns[0].FillWeight = 145;
+        layout.RowStyles[0].Height = Math.Max(48, navigation.GetPreferredSize(Size.Empty).Height + 4);
+        layout.RowStyles[1].Height = Math.Max(200, 2 * saveMonthlyShiny.GetPreferredSize(Size.Empty).Height + 6 * monthlySummary.Font.Height + 18);
+        layout.RowStyles[2].Height = Math.Max(43, historyHeader.GetPreferredSize(Size.Empty).Height + 4);
+        int minimumHeight = (int)(layout.RowStyles[0].Height + layout.RowStyles[1].Height + layout.RowStyles[2].Height) + 110;
+        layout.MinimumSize = new Size(0, minimumHeight);
+        shinyPanel.AutoScroll = true;
+        shinyPanel.AutoScrollMinSize = new Size(0, minimumHeight);
         shinyPanel.Controls.Add(layout);
         ShowShinySection(0);
+    }
+
+    private Control BuildMonthlyShinySection()
+    {
+        monthlyDay = EventNumber("Dia de envio", 1, 31, 20);
+        monthlyAmount = EventNumber("Shiny por jogador", 1, int.MaxValue, 500);
+        monthlyActivity = EventNumber("Dias ativos (0 = todos)", 0, 365, 30);
+        saveMonthlyShiny = AsyncButton("Salvar programação mensal", SaveMonthlyShiny);
+        LauncherTheme.Primary(saveMonthlyShiny);
+
+        var card = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3,
+            BackColor = LauncherTheme.Surface, Padding = new Padding(12, 7, 12, 6), Margin = new Padding(0, 0, 0, 8) };
+        card.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        card.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        card.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+
+        var header = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, RowCount = 1, Margin = Padding.Empty };
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        var heading = new Label { Text = "Crédito mensal automático", AutoSize = true, Anchor = AnchorStyles.Left,
+            Font = LauncherTheme.Strong, ForeColor = LauncherTheme.Paper };
+        saveMonthlyShiny.Anchor = AnchorStyles.Right;
+        saveMonthlyShiny.Margin = new Padding(0, 0, 0, 4);
+        header.Controls.Add(heading, 0, 0);
+        header.Controls.Add(saveMonthlyShiny, 1, 0);
+        card.Controls.Add(header, 0, 0);
+
+        var fields = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 3, RowCount = 2, Margin = new Padding(0, 0, 0, 6) };
+        fields.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        fields.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        var inputs = new[] { monthlyDay, monthlyAmount, monthlyActivity };
+        for (int i = 0; i < inputs.Length; i++)
+        {
+            fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / inputs.Length));
+            var label = Caption(inputs[i].AccessibleName);
+            label.Margin = new Padding(0, 2, 8, 3);
+            fields.Controls.Add(label, i, 0);
+            inputs[i].Anchor = AnchorStyles.Left | AnchorStyles.Right;
+            inputs[i].Margin = new Padding(0, 0, 12, 3);
+            fields.Controls.Add(inputs[i], i, 1);
+        }
+        card.Controls.Add(fields, 0, 1);
+        monthlySummary.Dock = DockStyle.Fill;
+        monthlySummary.AutoSize = false;
+        monthlySummary.AutoEllipsis = true;
+        monthlySummary.Margin = new Padding(0, 0, 3, 1);
+        card.Controls.Add(monthlySummary, 0, 2);
+        PopulateMonthlyEditor();
+        return card;
     }
 
     private void ShowShinySection(int index)
@@ -106,6 +161,7 @@ internal sealed partial class LauncherForm
         signupPromotion = data.promotion;
         pendingDistribution = data.pending;
         monthlyShiny = data.monthly;
+        PopulateMonthlyEditor();
         distributionHistory.Rows.Clear();
         foreach (var item in data.history)
             AddRow(distributionHistory, item, item.eventName, item.amount.ToString("N0"),
@@ -123,14 +179,17 @@ internal sealed partial class LauncherForm
         pendingDistribution = null;
         monthlyShiny = null;
         distributionHistory.Rows.Clear();
-        if (shinySections != null) UpdateShinySummary();
+        if (shinySections != null)
+        {
+            PopulateMonthlyEditor();
+            UpdateShinySummary();
+        }
     }
 
     private bool SignupOpen { get { return signupPromotion != null && signupPromotion.state != "stopped" && signupPromotion.state != "ended"; } }
 
     private void UpdateShinySummary()
     {
-        editMonthlyShiny.Enabled = monthlyShiny != null;
         if (monthlyShiny == null) monthlySummary.Text = "Atualize o painel para consultar a programação mensal.";
         else
         {
@@ -139,7 +198,9 @@ internal sealed partial class LauncherForm
             string next = monthly.due ? "Envio do mês aguardando processamento" : "Próximo envio: " + EventDate(monthly.nextAt);
             string last = monthly.lastRun == null ? "Nenhum envio mensal registrado" : "Último envio: " + EventDate(monthly.lastRun.ranAt);
             monthlySummary.Text = "Dia " + monthly.day + " · " + monthly.amount.ToString("N0") + " Shiny por jogador · " + activity
-                + Environment.NewLine + next + Environment.NewLine + last;
+                + Environment.NewLine + next + Environment.NewLine + last
+                + Environment.NewLine + "Envio às 10h de Brasília · último dia em meses mais curtos · um crédito por mês."
+                + Environment.NewLine + "Contas banidas, arquivadas ou com Shiny oculto ficam fora do envio.";
         }
         editSignupPromotion.Text = SignupOpen ? "Editar promoção" : "Criar promoção";
         stopSignupPromotion.Visible = SignupOpen;
@@ -162,37 +223,24 @@ internal sealed partial class LauncherForm
                 + Environment.NewLine + "Total de " + ((long)batch.eligible * batch.amount).ToString("N0") + " Shiny · prévia válida até " + EventDate(batch.expiresAt);
     }
 
-    private async Task EditMonthlyShiny()
+    private void PopulateMonthlyEditor()
+    {
+        bool available = monthlyShiny != null;
+        monthlyDay.Enabled = monthlyAmount.Enabled = monthlyActivity.Enabled = saveMonthlyShiny.Enabled = available;
+        if (!available) return;
+        monthlyDay.Value = monthlyShiny.day;
+        monthlyAmount.Value = monthlyShiny.amount;
+        monthlyActivity.Value = monthlyShiny.activeDays ?? 0;
+    }
+
+    private async Task SaveMonthlyShiny()
     {
         var current = monthlyShiny;
         if (current == null) return;
-        using (var dialog = EventDialog("Configurar envio mensal", 550, 360))
-        {
-            var fields = Flow(true);
-            fields.Padding = new Padding(15);
-            var day = EventNumber("Dia de envio", 1, 31, current.day);
-            var amount = EventNumber("Shiny por jogador", 1, int.MaxValue, current.amount);
-            var recent = EventCheck("Exigir atividade recente", current.activeDays.HasValue);
-            var activity = EventNumber("Dias desde o último salvamento", 1, 365, current.activeDays ?? 30);
-            activity.Enabled = recent.Checked;
-            recent.CheckedChanged += delegate { activity.Enabled = recent.Checked; };
-            fields.Controls.Add(EventField(day.AccessibleName, day));
-            fields.Controls.Add(EventField(amount.AccessibleName, amount));
-            fields.Controls.Add(recent);
-            fields.Controls.Add(EventField(activity.AccessibleName, activity));
-            var description = Caption("O envio ocorre às 10h de Brasília (13h UTC). Em meses mais curtos, ocorre no último dia. Cada mês é creditado uma única vez. Contas banidas, arquivadas ou com Shiny oculto ficam fora do envio.");
-            description.MaximumSize = new Size(505, 0);
-            fields.Controls.Add(description);
-            var save = LauncherTheme.Button("Salvar programação");
-            save.DialogResult = DialogResult.OK;
-            fields.Controls.Add(EventDialogButtons(dialog, save));
-            dialog.Controls.Add(fields);
-            if (dialog.ShowDialog(this) != DialogResult.OK) return;
-            await api.Send<object>("PATCH", ShinyApi + "/monthly", new {
-                revision = current.revision, day = (int)day.Value, amount = (int)amount.Value,
-                activeDays = recent.Checked ? (int?)activity.Value : null,
-            });
-        }
+        await api.Send<object>("PATCH", ShinyApi + "/monthly", new {
+            revision = current.revision, day = (int)monthlyDay.Value, amount = (int)monthlyAmount.Value,
+            activeDays = monthlyActivity.Value == 0 ? (int?)null : (int)monthlyActivity.Value,
+        });
         await LoadModerationShiny();
         Note("Programação mensal de Shiny salva.");
     }
