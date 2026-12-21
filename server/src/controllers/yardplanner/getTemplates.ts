@@ -1,6 +1,5 @@
 import { Status } from "../../enums/StatusCodes.js";
-import { User } from "../../database/models/user.model.js";
-import { postgres } from "../../server.js";
+import { getYardTemplates, plannerYard } from "../../services/yardplanner/templates.js";
 import type { KoaController } from "../../utils/KoaController.js";
 
 /**
@@ -10,15 +9,13 @@ import type { KoaController } from "../../utils/KoaController.js";
  * @returns {Promise<void>} - A promise that resolves when the controller is complete.
  */
 export const getTemplates: KoaController = async (ctx) => {
-  const user: User = ctx.authUser;
-  let save = user.save!;
-
-  await postgres.em.populate(user, ["save"], { fields: ["save.savetemplate"] });
-  const template = save.savetemplate;
+  const body = ctx.request.body as { yard?: unknown } | undefined;
+  const yard = plannerYard.parse(ctx.query.yard ?? body?.yard);
+  const templates = await getYardTemplates(ctx.authUser, yard);
 
   ctx.status = Status.OK;
   ctx.body = {
     error: 0,
-    ...template,
+    ...templates,
   };
 };

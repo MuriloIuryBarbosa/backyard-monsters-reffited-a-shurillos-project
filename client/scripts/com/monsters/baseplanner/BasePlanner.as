@@ -38,16 +38,21 @@ package com.monsters.baseplanner {
         }
 
         public function setup(param1:Boolean = true):void {
-            canSave = !BASE.isOutpost;
+            canSave = !BASE.isOutpostOrInfernoOutpost;
+            if (this.service) {
+                this.service.removeEventListener(BasePlannerServiceEvent.LOADED_TEMPLATES_LIST, this.loadedTemplateList);
+            }
+            this._templates = null;
             this.service = new BasePlannerService();
-            this.service.loadTemplates();
             this.service.addEventListener(BasePlannerServiceEvent.LOADED_TEMPLATES_LIST, this.loadedTemplateList);
+            if (canSave) this.service.loadTemplates();
             this._activeTemplate = new PlannerTemplate();
             this.setActiveTemplate(BASE.getTemplate());
             this.show();
         }
 
         private function loadedTemplateList(param1:BasePlannerServiceEvent):void {
+            if (param1.currentTarget != this.service) return;
             this._templates = param1.templatesList;
             if (this._transferPopup) {
                 this._transferPopup.updateList(this._templates);
@@ -133,10 +138,15 @@ package com.monsters.baseplanner {
         protected function saveTemplate(param1:BasePlannerTransferEvent):void {
             this._activeTemplate.name = param1.name;
             this._activeTemplate.slot = param1.slot;
-            this.service.saveTemplate(this._activeTemplate.exportData(), param1.slot);
-            if (this.popup) {
-                this.popup.hasBeenSaved = true;
-            }
+            var layout:BaseTemplate = this._activeTemplate.exportData();
+            var serialized:String = JSON.stringify(layout.exportData());
+            var owner:BasePlanner = this;
+            var activeService:BasePlannerService = this.service;
+            this.service.saveTemplate(layout, param1.slot, function():void {
+                    if (owner.service == activeService && owner.popup && JSON.stringify(owner._activeTemplate.exportData().exportData()) == serialized) {
+                        owner.popup.hasBeenSaved = true;
+                    }
+                });
             this.closedTransferPopup(null);
         }
 
@@ -148,6 +158,10 @@ package com.monsters.baseplanner {
         }
 
         public function hide(param1:MouseEvent = null):void {
+            if (this.service) {
+                this.service.removeEventListener(BasePlannerServiceEvent.LOADED_TEMPLATES_LIST, this.loadedTemplateList);
+                this.service = null;
+            }
             if (this.popup) {
                 this.popup.removeEventListener(BasePlannerEvent.APPLY, this.clickedApply);
                 this.popup.removeEventListener(BasePlannerEvent.SAVE, this.clickedSave);
@@ -160,6 +174,19 @@ package com.monsters.baseplanner {
             if (this._transferPopup) {
                 this.closedTransferPopup();
             }
+        }
+
+        public static function get expansionKey():String {
+            return BASE.isInfernoMainYardOrOutpost ? "ENLI" : "ENL";
+        }
+
+        public static function get maxExpansions():int {
+            return BASE.isInfernoMainYardOrOutpost ? 5 : 6;
+        }
+
+        public static function get expansionLevel():int {
+            var purchase:Object = STORE._storeData[expansionKey];
+            return purchase ? Math.max(0, Math.min(int(purchase.q), maxExpansions)) : 0;
         }
     }
 }

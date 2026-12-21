@@ -887,7 +887,8 @@ package {
                     "tutstage": 200,
                     "sale": 0,
                     "description": "yardplanner_desc",
-                    "block": true,
+                    "block": false,
+                    "cls": BUILDING10,
                     "costs": [ {
                             "r1": new SecNum(250000),
                             "r2": new SecNum(250000),
