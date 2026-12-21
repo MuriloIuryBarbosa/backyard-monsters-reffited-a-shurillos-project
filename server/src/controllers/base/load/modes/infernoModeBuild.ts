@@ -7,6 +7,7 @@ import { calculateBaseLevel } from "../../../../services/base/calculateBaseLevel
 import { createInfernoTribes } from "../../../../services/maproom/inferno/createInfernoTribes.js";
 import { isAttackActive } from "../../../../services/base/isAttackActive.js";
 import { baseUnderAttackErr, permissionErr } from "../../../../errors/errors.js";
+import { syncUnderHallLevel } from "../../../../services/base/syncUnderHallLevel.js";
 
 /**
  * Retrieves the save data for the user based on their Inferno mode request.
@@ -31,7 +32,7 @@ export const infernoModeBuild = async (user: User) => {
   if (infernoSave.userid !== user.userid) throw permissionErr();
   if (isAttackActive(infernoSave)) throw baseUnderAttackErr();
 
-  const { points, basevalue, stats, academy, lockerdata } = infernoSave;
+  const { points, basevalue, academy, lockerdata } = infernoSave;
   infernoSave.level = calculateBaseLevel(points, basevalue);
 
   // Set worldid to match the user's main save for neighbor matching
@@ -43,8 +44,7 @@ export const infernoModeBuild = async (user: User) => {
   infernoSave.credits = userSave.credits;
   infernoSave.resources = userSave.iresources;
 
-  if (userSave.stats?.["other"] && stats?.["other"])
-    userSave.stats["other"]["underhalLevel"] = stats["other"]["underhalLevel"];
+  syncUnderHallLevel(userSave, infernoSave);
 
   // Persist Inferno monster levels to overworld only if the values differ
   if (academy) {

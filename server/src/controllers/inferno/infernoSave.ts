@@ -24,6 +24,7 @@ import { visibleCredits } from "../../services/user/shinyLock.js";
 import { calculateBaseLevel } from "../../services/base/calculateBaseLevel.js";
 import { isEventBase, saveEventBaseAttack } from "../../services/events/replayable/eventBases.js";
 import { flushWithRaidLoot, raidLootForSave } from "../../services/base/recordRaidLoot.js";
+import { syncUnderHallLevel } from "../../services/base/syncUnderHallLevel.js";
 
 export const infernoSave: KoaController = async (ctx) => {
   const user: User = ctx.authUser;
@@ -163,6 +164,10 @@ export const infernoSave: KoaController = async (ctx) => {
 
     if (baseSave.type === BaseType.INFERNO) {
       baseSave.level = calculateBaseLevel(baseSave.points, baseSave.basevalue);
+      if (isOwner && !isAttack) {
+        syncUnderHallLevel(userSave, baseSave);
+        postgres.em.persist(userSave);
+      }
     }
 
     if (!isAttack) {

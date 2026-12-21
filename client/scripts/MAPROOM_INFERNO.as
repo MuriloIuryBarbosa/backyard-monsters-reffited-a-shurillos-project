@@ -34,6 +34,11 @@ package {
             super();
         }
 
+        public static function get enabled():Boolean {
+            return GLOBAL._flags != null && GLOBAL._flags.infernoMapBlocked == 1 &&
+                GLOBAL._flags.maproom == 1;
+        }
+
         public static function Setup():void {
             if (_open)
                 return;
@@ -85,6 +90,13 @@ package {
             if (_open) {
                 return;
             }
+            if (!enabled) {
+                GLOBAL.Message(KEYS.Get("map_msg_disabled"));
+                return;
+            }
+            if (bridge_obj == null) {
+                return;
+            }
             if (GLOBAL._otherStats["mrlsr"] != undefined) {
                 _lastSortReversed = GLOBAL.StatGet("mrlsr");
             }
@@ -98,26 +110,17 @@ package {
             bridge_obj._lastSort = _lastSort;
             bridge_obj._lastSortReversed = _lastSortReversed;
             andShow = true;
-            if (GLOBAL._flags.infernoMapBlocked == 0) {
-                GLOBAL.Message(KEYS.Get("map_msg_disabled"));
-                return;
+            GLOBAL.BlockerAdd();
+            SOUNDS.Play("click1");
+            _open = true;
+            if (loadState != 2 && loadState != 1) {
+                _mc = new MapRoom();
+                loadState = 1;
+                _mc.init(bridge_obj);
+                GLOBAL._layerTop.addChild(_mc);
             }
-            if (GLOBAL._flags.maproom == 1) {
-                GLOBAL.BlockerAdd();
-                SOUNDS.Play("click1");
-                _open = true;
-                if (loadState != 2 && loadState != 1) {
-                    _mc = new MapRoom();
-                    loadState = 1;
-                    _mc.init(bridge_obj);
-                    GLOBAL._layerTop.addChild(_mc);
-                }
-                else if (loadState == 2) {
-                    ShowB();
-                }
-            }
-            else {
-                GLOBAL.Message(KEYS.Get("map_msg_disabled"));
+            else if (loadState == 2) {
+                ShowB();
             }
         }
 

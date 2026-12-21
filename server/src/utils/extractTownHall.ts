@@ -7,6 +7,7 @@ export interface TownHall {
   y: number;
   t: number;
   fort: number;
+  cB?: number;
   cU: number;
 }
 

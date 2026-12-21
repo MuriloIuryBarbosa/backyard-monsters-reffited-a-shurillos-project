@@ -137,6 +137,7 @@ package {
             ACHIEVEMENTS.Check("thlevel", _lvl.Get());
             ACHIEVEMENTS.Check(ACHIEVEMENTS.UNDERHALL_LEVEL, _lvl.Get());
             super.Constructed();
+            this.UnlockBuildings();
         }
 
         override public function UpgradeB():void {

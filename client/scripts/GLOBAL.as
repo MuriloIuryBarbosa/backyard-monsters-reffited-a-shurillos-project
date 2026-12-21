@@ -727,6 +727,7 @@ package {
             switch (BASE.yardType) {
                 case EnumYardType.INFERNO_YARD:
                     _buildingProps = INFERNOYARDPROPS._infernoYardProps;
+                    _buildingProps[INFERNOMAPROOM.TYPE - 1].block = !MAPROOM_INFERNO.enabled;
                     break;
                 case EnumYardType.OUTPOST:
                     _buildingProps = OUTPOST_YARD_PROPS._outpostProps;

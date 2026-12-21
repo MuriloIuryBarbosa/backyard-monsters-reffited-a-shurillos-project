@@ -168,6 +168,9 @@ package {
                             else if (_props.id == 10) {
                                 _loc1_.push(["btn_yardplanner", 30, true]);
                             }
+                            else if (BASE.isInfernoMainYardOrOutpost && _props.id == INFERNOMAPROOM.TYPE) {
+                                _loc1_.push(["btn_viewmap", 30, true]);
+                            }
                             else if (_props.id == 11 || _props.id == 5 || _props.id == 51) {
                                 // "New World Map" (Map Room 3 migration) is only shown once the player is on
                                 // Map Room 2, at Town Hall 6+, and the Map Room is not mid-upgrade. An MR1
@@ -472,7 +475,12 @@ package {
                 CREATURELOCKER.Show();
             }
             if (param1.target.labelKey == "btn_viewmap") {
-                GLOBAL.ShowMap();
+                if (_building is INFERNOMAPROOM) {
+                    INFERNOMAPROOM(_building).ViewMap();
+                }
+                else {
+                    GLOBAL.ShowMap();
+                }
             }
             if (param1.target.labelKey == "btn_alliances") {
                 if (MapRoomManager.instance.isInMapRoom2or3) {
