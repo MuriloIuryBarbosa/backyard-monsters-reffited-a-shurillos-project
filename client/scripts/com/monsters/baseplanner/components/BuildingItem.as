@@ -43,8 +43,8 @@ package com.monsters.baseplanner.components {
             this.node = param1;
             mc = new BasePlannerPopup_DisplayItem_Building();
             addChild(mc);
-            if (YARD_PROPS._yardProps[this.node.type - 1].type == "decoration") {
-                size = new Rectangle(0, 0, YARD_PROPS._yardProps[this.node.type - 1].size, YARD_PROPS._yardProps[this.node.type - 1].size);
+            if (this.node.props.type == "decoration") {
+                size = new Rectangle(0, 0, this.node.props.size, this.node.props.size);
             }
             else {
                 size = new Rectangle(0, 0, this.node.building._footprint[0].width, this.node.building._footprint[0].height);
@@ -64,14 +64,15 @@ package com.monsters.baseplanner.components {
             if (this.category == TYPE_TRAP && this.node.type == 117) {
                 mc.mcBG.gotoAndStop("htrap");
             }
-            mc.mcIcon.gotoAndStop(this.node.type);
+            if (this.node.type <= mc.mcIcon.totalFrames) mc.mcIcon.gotoAndStop(this.node.type);
+            else mc.mcIcon.visible = false;
             mc.mcInvalid.visible = false;
             this.toggleMoreInfo(false);
         }
 
         public function rangeCategory():uint {
-            if (YARD_PROPS._yardProps[this.node.type - 1].attackType) {
-                return YARD_PROPS._yardProps[this.node.type - 1].attackType;
+            if (this.node.props.attackType) {
+                return this.node.props.attackType;
             }
             return 0;
         }

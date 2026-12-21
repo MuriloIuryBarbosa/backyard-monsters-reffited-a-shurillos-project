@@ -1,4 +1,5 @@
 package {
+    import com.monsters.baseplanner.BasePlanner;
     import com.monsters.managers.InstanceManager;
     import flash.display.MovieClip;
     import flash.events.Event;
@@ -69,22 +70,19 @@ package {
             bRanges.addEventListener(MouseEvent.CLICK, this.ToggleRanges);
             bExpand.SetupKey("planner_expand_btn");
             if (BASE.isMainYardOrInfernoMainYard) {
-                if (Boolean(STORE._storeData.ENL) && STORE._storeData.ENL.q == 6) {
+                if (BasePlanner.expansionLevel >= BasePlanner.maxExpansions) {
                     bExpand.Enabled = false;
                 }
                 else {
                     bExpand.Enabled = true;
-                    bExpand.addEventListener(MouseEvent.CLICK, STORE.Show(1, 1, ["ENL"]));
+                    bExpand.addEventListener(MouseEvent.CLICK, STORE.Show(1, 1, [BasePlanner.expansionKey]));
                 }
                 bExpand.visible = true;
             }
             else {
                 bExpand.visible = false;
             }
-            var _loc5_:int = 1;
-            if (STORE._storeData.ENL) {
-                _loc5_ = STORE._storeData.ENL.q + 1;
-            }
+            var _loc5_:int = BasePlanner.expansionLevel + 1;
             var _loc6_:int = _loc5_ + 2;
             while (_loc6_ < 8) {
                 mcMap["mc" + _loc6_].visible = false;

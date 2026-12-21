@@ -173,23 +173,16 @@ package com.monsters.baseplanner {
             var _loc6_:Rectangle = null;
             var _loc8_:Sprite = null;
             var _loc9_:DashedLine = null;
-            var _loc1_:int = 1;
-            if (STORE._storeData.ENL) {
-                _loc1_ = STORE._storeData.ENL.q + 1;
-            }
-            var _loc2_:int = 0;
-            if (STORE._storeData.ENL) {
-                _loc2_ = int(STORE._storeData.ENL.q);
-            }
+            var _loc2_:int = BasePlanner.expansionLevel;
             var _loc3_:Point = new Point();
             var _loc4_:Point = new Point();
             _loc3_ = this.YARD_EXPANSIONS[_loc2_];
             _loc4_ = this.YARD_EXPANSIONS[Math.min(_loc2_ + 1, this.YARD_EXPANSIONS.length - 1)];
             _loc5_ = new Rectangle(-_loc3_.x / 2, -_loc3_.y / 2, _loc3_.x, _loc3_.y);
-            if (Math.min(_loc2_ + 1, this.YARD_EXPANSIONS.length - 1) > _loc2_) {
+            if (_loc2_ < BasePlanner.maxExpansions) {
                 _loc6_ = new Rectangle(-_loc4_.x / 2, -_loc4_.y / 2, _loc4_.x, _loc4_.y);
             }
-            if (Boolean(_loc6_) && !BASE.isOutpost) {
+            if (Boolean(_loc6_) && !BASE.isOutpostOrInfernoOutpost) {
                 (_loc8_ = new Sprite()).graphics.beginFill(16777215, 0.25);
                 _loc8_.graphics.drawRect(_loc6_.x, _loc6_.y, _loc6_.width, _loc6_.height);
                 _loc8_.graphics.endFill();
@@ -565,10 +558,7 @@ package com.monsters.baseplanner {
                 }
                 _loc2_++;
             }
-            var _loc3_:int = 0;
-            if (STORE._storeData.ENL) {
-                _loc3_ = int(STORE._storeData.ENL.q);
-            }
+            var _loc3_:int = BasePlanner.expansionLevel;
             var _loc4_:Point = this.YARD_EXPANSIONS[_loc3_];
             if (param1.category != BuildingItem.TYPE_DECORATION) {
                 if (param1.x < -_loc4_.x / 2 || param1.y < -_loc4_.y / 2 || param1.x > _loc4_.x / 2 - param1.widthsize || param1.y > _loc4_.y / 2 - param1.widthsize) {

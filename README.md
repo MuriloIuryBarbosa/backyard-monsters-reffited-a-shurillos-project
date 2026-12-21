@@ -27,6 +27,7 @@ A atualização automática está disponível a partir da versão **1.3.0**. Que
 - **Histórico de ataques.** Em **Ataques → Recebidos**, veja quem atacou seus quintais, quando e quanto saqueou. Use **Ver saque** para conferir cada recurso e **Realizados** para consultar os ataques que você fez.
 - **Fan-Tástico.** Em **Minha conta → Missão Fan-Tástico**, gere um código e envie-o por mensagem direta ao perfil **@shurillo** no TikTok. A moderação confere o seguidor e, ao confirmar, o servidor conclui a missão e credita 50 Shiny.
 - **Conta e notícias.** Troque o e-mail, a senha ou o idioma em **Minha conta**. As novidades do servidor ficam em **Notícias**.
+- **Planejador de quintais.** Construa o Planejador no quintal da superfície ou no subterrâneo (Centro Subterrâneo nível 3). Organize as construções e salve layouts independentes para cada quintal.
 - **Eventos.** A Caçada ao Krallen acontece em rodadas semanais. O DAVE Club está habilitado para todos os jogadores.
 - **Loja de Shiny.** O launcher exibe os pacotes previstos. As compras estão desativadas.
 

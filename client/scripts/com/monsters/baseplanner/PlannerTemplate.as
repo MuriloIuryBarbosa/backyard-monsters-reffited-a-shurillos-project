@@ -116,7 +116,8 @@ package com.monsters.baseplanner {
         }
 
         private function getBuildingFromNode(param1:BaseTemplateNode):BFOUNDATION {
-            return BASE.getBuildingByID(param1.id);
+            var building:BFOUNDATION = BASE.getBuildingByID(param1.id);
+            return building && building._type == param1.type ? building : null;
         }
 
         private function getNodesFromUnusedBuildings(param1:BaseTemplate):Vector.<PlannerNode> {
@@ -124,7 +125,7 @@ package com.monsters.baseplanner {
             var _loc2_:Vector.<BFOUNDATION> = BASE.getYardPlannerBuildings();
             var _loc3_:Vector.<PlannerNode> = new Vector.<PlannerNode>();
             for each (_loc4_ in _loc2_) {
-                if (!param1.getNodeFromBuildingID(_loc4_._id)) {
+                if (!param1.getNodeFromBuildingID(_loc4_._id, _loc4_._type)) {
                     _loc3_.push(new PlannerNode(_loc4_));
                 }
             }
@@ -150,7 +151,8 @@ package com.monsters.baseplanner {
                         _loc5_ = int(_loc4_.substr(_loc4_.indexOf("b") + 1));
                         _loc6_ = int(BASE._buildingsStored[_loc4_].Get());
 
-                        if (YARD_PROPS._yardProps[_loc5_ - 1] && YARD_PROPS._yardProps[_loc5_ - 1].cls == null) {
+                        var props:Object = GLOBAL._buildingProps[_loc5_ - 1];
+                        if (!props || props.type != "decoration") {
                             continue;
                         }
 

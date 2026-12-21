@@ -6,29 +6,35 @@ package com.monsters.baseplanner {
 
         public function BasePlannerService() {
             super();
+            this.yard = BASE.isMainYardInfernoOnly ? "inferno" : "main";
         }
 
-        public function callServerMethod(url:String, keyValue:Array, onComplete:Function = null):void {
-            var urlLoader:URLLoaderApi;
-            (urlLoader = new URLLoaderApi()).load(GLOBAL._apiURL + "bm/yardplanner/" + url, keyValue, onComplete);
-        }
+        private var yard:String;
+        private var requestId:uint = 0;
 
-        public function saveTemplate(baseTemplate:BaseTemplate, slotId:uint):void {
-            var _loc3_:Object = JSON.stringify(baseTemplate.exportData());
-            this.callServerMethod("savetemplate", [["slotid", slotId], ["name", baseTemplate.name], ["data", _loc3_]], this.savedTemplate);
+        public function saveTemplate(baseTemplate:BaseTemplate, slotId:uint, onSaved:Function = null):void {
+            var revision:uint = ++this.requestId;
+            new URLLoaderApi().invokeApiRequest(GLOBAL._apiURL + "bm/yardplanner/savetemplate", {
+                    "yard": this.yard,
+                    "slotid": slotId,
+                    "name": baseTemplate.name,
+                    "data": JSON.stringify(baseTemplate.exportData())
+                }, "POST", function(serverData:Object):void {
+                    if (serverData.error) {
+                        GLOBAL.Message(String(serverData.error));
+                        return;
+                    }
+                    if (revision == requestId) loadedTemplates(serverData);
+                    if (onSaved != null) onSaved();
+                });
             print("saving \'" + baseTemplate.name + "\' in slot " + slotId);
         }
 
-        private function savedTemplate(serverData:Object):void {
-            if (serverData.error) {
-                print(serverData.error);
-                return;
-            }
-            this.loadedTemplates(serverData);
-        }
-
         public function loadTemplates():void {
-            this.callServerMethod("gettemplates", null, this.loadedTemplates);
+            var revision:uint = ++this.requestId;
+            new URLLoaderApi().invokeApiRequest(GLOBAL._apiURL + "bm/yardplanner/gettemplates?yard=" + this.yard, null, "GET", function(serverData:Object):void {
+                    if (revision == requestId && !serverData.error) loadedTemplates(serverData);
+                });
             print("loading template list from the server");
         }
 
@@ -44,7 +50,9 @@ package com.monsters.baseplanner {
                     slotId = uint(template.slotid);
                     baseTemplate.name = template.name;
                     baseTemplate.slot = slotId;
-                    baseTemplate.importData(JSON.parse(template.data));
+                    var layout:Object = template.data is String ? JSON.parse(template.data) : template.data;
+                    if (layout == null) continue;
+                    baseTemplate.importData(layout);
                     if (slotId < baseTemplateList.length) {
                         baseTemplateList[slotId] = baseTemplate;
                     }
@@ -61,9 +69,5 @@ package com.monsters.baseplanner {
             dispatchEvent(new BasePlannerServiceEvent(BasePlannerServiceEvent.LOADED_TEMPLATES_LIST, baseTemplateList));
         }
 
-        public function clearSlot(slotIndex:uint):void {
-            this.callServerMethod("deletetemplate", [["slotid", slotIndex]]);
-            print("deleting \'blah\' at slot index of " + slotIndex);
-        }
     }
 }

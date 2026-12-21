@@ -211,6 +211,7 @@ router.post("/api/:apiVersion/player/reportmessagethread", apiVersion, verifyUse
 * 📦 Yard Planner
 * ──────────────────────────────────────────────── */
 router.get("/api/:apiVersion/bm/yardplanner/gettemplates", apiVersion, verifyUserAuth, logRequest, getTemplates);
+router.post("/api/:apiVersion/bm/yardplanner/gettemplates", apiVersion, verifyUserAuth, logRequest, getTemplates);
 router.post("/api/:apiVersion/bm/yardplanner/savetemplate", apiVersion, verifyUserAuth, logRequest, saveTemplate);
 
 /**  ────────────────────────────────────────────────

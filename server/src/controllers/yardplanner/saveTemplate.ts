@@ -1,13 +1,6 @@
 import { Status } from "../../enums/StatusCodes.js";
-import { User } from "../../database/models/user.model.js";
-import { postgres } from "../../server.js";
+import { plannerTemplateInput, saveYardTemplate } from "../../services/yardplanner/templates.js";
 import type { KoaController } from "../../utils/KoaController.js";
-
-interface RequestBody {
-  slotid: number;
-  name: string;
-  data: Record<string, {}>;
-}
 
 /**
  * Controller to handle saving a Yard Planner slot/template for the authenticated user.
@@ -19,29 +12,11 @@ interface RequestBody {
  * @returns {Promise<void>} - A promise that resolves when the controller is complete.
  */
 export const saveTemplate: KoaController = async (ctx) => {
-  const requestBody = ctx.request.body as RequestBody;
-  const user: User = ctx.authUser;
-  let save = user.save!;
-
-  await postgres.em.populate(user, ["save"], { fields: ["save.savetemplate"] });
-
-  const existingSlotIndex = save.savetemplate.findIndex(
-    (template) => template.slotid === requestBody.slotid
-  );
-
-  if (existingSlotIndex !== -1) {
-    // Overwrite the existing layout
-    save.savetemplate[existingSlotIndex] = { ...requestBody };
-  } else {
-    // Insert new layout if slotid doesn't exist
-    save.savetemplate.push({ ...requestBody });
-  }
-  postgres.em.persist(save);
-  await postgres.em.flush();
+  const templates = await saveYardTemplate(ctx.authUser, plannerTemplateInput.parse(ctx.request.body));
 
   ctx.status = Status.OK;
   ctx.body = {
     error: 0,
-    ...save.savetemplate,
+    ...templates,
   };
 };

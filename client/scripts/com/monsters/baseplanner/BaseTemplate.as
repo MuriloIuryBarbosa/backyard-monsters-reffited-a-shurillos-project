@@ -50,12 +50,12 @@ package com.monsters.baseplanner {
             return this.name + "(" + this.slot + ")";
         }
 
-        public function getNodeFromBuildingID(param1:uint):Boolean {
+        public function getNodeFromBuildingID(param1:uint, type:uint):Boolean {
             var _loc3_:BaseTemplateNode = null;
             var _loc2_:int = 0;
             while (_loc2_ < this.nodes.length) {
                 _loc3_ = this.nodes[_loc2_];
-                if (_loc3_.id == param1) {
+                if (_loc3_.id == param1 && _loc3_.type == type) {
                     return Boolean(_loc3_);
                 }
                 _loc2_++;
