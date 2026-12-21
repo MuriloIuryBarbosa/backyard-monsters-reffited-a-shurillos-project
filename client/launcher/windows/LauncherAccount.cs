@@ -111,6 +111,7 @@ internal sealed partial class LauncherForm
         var updated = new PlayerAccount { id = account.id, username = account.username, email = signInEmail };
         await api.Send<object>("PATCH", "credentials", change);
         bool savedChoice = SaveLoginChoice(updated, signInPassword, true, existingOnly: true);
+        if (!UiActive) return;
         if (gameOpen && !flash.HasExited) flash.CloseMainWindow();
         SetAccount(null);
         email.Text = signInEmail;

@@ -57,7 +57,7 @@ internal sealed partial class LauncherForm
 
     private void StartChat()
     {
-        if (account == null || chatReader != null) return;
+        if (!UiActive || account == null || chatReader != null) return;
         chatReader = CancellationTokenSource.CreateLinkedTokenSource(closing.Token);
         chatStatus.Text = "Conectando ao chat…";
         chatSend.Enabled = chatCursor != null && !chatSending;
@@ -69,6 +69,7 @@ internal sealed partial class LauncherForm
     {
         var reader = chatReader;
         chatReader = null;
+        chatSending = false;
         if (reader != null) reader.Cancel();
     }
 
@@ -87,13 +88,13 @@ internal sealed partial class LauncherForm
         int retry = 1000;
         try
         {
-            while (!cancellation.IsCancellationRequested)
+            while (UiActive && chatReader == reader && !cancellation.IsCancellationRequested)
             {
                 try
                 {
                     string path = chatCursor == null ? "chat" : "chat?after=" + Uri.EscapeDataString(chatCursor);
                     var result = await api.Send<CommunityChatPage>("GET", path, cancellation: cancellation);
-                    if (cancellation.IsCancellationRequested) return;
+                    if (!UiActive || chatReader != reader || cancellation.IsCancellationRequested) return;
                     chatCursor = result.cursor;
                     AppendChatMessages(result.messages);
                     chatStatus.Text = chatMessageLengths.Count == 0 ? "Nenhuma mensagem ainda." : "Conectado";
@@ -103,7 +104,7 @@ internal sealed partial class LauncherForm
                 }
                 catch (Exception error)
                 {
-                    if (cancellation.IsCancellationRequested) return;
+                    if (!UiActive || chatReader != reader || cancellation.IsCancellationRequested) return;
                     var accountError = error as AccountApiException;
                     if (accountError != null && accountError.Status == HttpStatusCode.Unauthorized)
                     {
@@ -118,16 +119,29 @@ internal sealed partial class LauncherForm
             }
         }
         catch (OperationCanceledException) { }
+        catch (Exception error)
+        {
+            if (UiActive && chatReader == reader)
+            {
+                LauncherDiagnostics.Record(error);
+                chatStatus.Text = "Não foi possível conectar ao chat.";
+            }
+        }
         finally
         {
-            if (chatReader == reader) chatReader = null;
+            if (chatReader == reader)
+            {
+                chatReader = null;
+                chatSending = false;
+                if (UiActive) chatSend.Enabled = false;
+            }
             reader.Dispose();
         }
     }
 
     private async Task SendChat()
     {
-        if (!chatSend.Enabled || chatReader == null) return;
+        if (!UiActive || !chatSend.Enabled || chatReader == null) return;
         string message = chatInput.Text.Trim();
         if (message.Length == 0) return;
         if (chatDraft != message)
@@ -136,13 +150,14 @@ internal sealed partial class LauncherForm
             chatOperationId = Guid.NewGuid();
         }
 
-        var cancellation = chatReader.Token;
+        var reader = chatReader;
+        var cancellation = reader.Token;
         chatSending = true;
         chatSend.Enabled = false;
         try
         {
             await api.Send<object>("POST", "chat", new { message, operationId = chatOperationId.ToString() }, cancellation);
-            if (cancellation.IsCancellationRequested) return;
+            if (!UiActive || chatReader != reader || cancellation.IsCancellationRequested) return;
             if (chatInput.Text.Trim() == message) chatInput.Clear();
             chatDraft = null;
             chatInput.Focus();
@@ -150,18 +165,22 @@ internal sealed partial class LauncherForm
         }
         catch (AccountApiException error)
         {
-            if (cancellation.IsCancellationRequested) return;
+            if (!UiActive || chatReader != reader || cancellation.IsCancellationRequested) return;
             if (error.Status == HttpStatusCode.Unauthorized) SetAccount(null);
             Note(error.Message, true);
         }
         catch (Exception)
         {
-            if (!cancellation.IsCancellationRequested) Note("Não foi possível confirmar o envio. Tente novamente.", true);
+            if (UiActive && chatReader == reader && !cancellation.IsCancellationRequested)
+                Note("Não foi possível confirmar o envio. Tente novamente.", true);
         }
         finally
         {
-            chatSending = false;
-            if (!IsDisposed) chatSend.Enabled = chatReader != null && chatCursor != null;
+            if (chatReader == reader)
+            {
+                chatSending = false;
+                if (UiActive) chatSend.Enabled = chatCursor != null;
+            }
         }
     }
 

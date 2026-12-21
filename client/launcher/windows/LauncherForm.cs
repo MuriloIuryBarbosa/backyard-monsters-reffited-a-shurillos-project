@@ -46,6 +46,8 @@ internal sealed partial class LauncherForm : Form
     private Process flash;
     private FlashHandoff activeHandoff;
     private bool busy;
+    private volatile bool shuttingDown;
+    private bool UiActive { get { return !shuttingDown && !Disposing && !IsDisposed; } }
     private FriendView? queuedFriendsView;
     private ReferralInvite referralInvite;
     private string searchedFriend = "";
@@ -154,11 +156,13 @@ internal sealed partial class LauncherForm : Form
         try
         {
             var result = await api.Send<AuthResponse>("POST", "login", new { email = enteredEmail, password = enteredPassword });
+            if (!UiActive) return;
             if (result == null || result.user == null) throw new InvalidOperationException("O servidor não devolveu a conta.");
             if (selected != null && selected.id != result.user.id)
             {
                 try { await api.Send<object>("POST", "logout"); }
                 finally { SetAccount(null); }
+                if (!UiActive) return;
                 UseManualLogin(enteredEmail);
                 Note("A conta salva foi alterada. Entre novamente com seu e-mail e sua senha.", true);
                 return;
@@ -170,12 +174,12 @@ internal sealed partial class LauncherForm : Form
         }
         catch (AccountApiException error)
         {
-            if (selected != null && (error.Status == HttpStatusCode.Forbidden ||
+            if (UiActive && selected != null && (error.Status == HttpStatusCode.Forbidden ||
                 error.Status == HttpStatusCode.BadRequest || error.Status == HttpStatusCode.Unauthorized))
                 UseManualLogin(enteredEmail);
             throw;
         }
-        finally { password.Clear(); }
+        finally { if (UiActive) password.Clear(); }
     }
 
     private void BuildAccount()
@@ -209,6 +213,7 @@ internal sealed partial class LauncherForm : Form
         if (gameOpen && !Confirm("Sair encerra a sessão no Flash. Salve o quintal antes de continuar. Sair da conta?")) return;
 
         await api.Send<object>("POST", "logout");
+        if (!UiActive) return;
         SetAccount(null);
         if (gameOpen && !flash.HasExited) flash.CloseMainWindow();
         Note("Você saiu da conta.");
@@ -216,6 +221,7 @@ internal sealed partial class LauncherForm : Form
 
     private void SetAccount(PlayerAccount user)
     {
+        if (!UiActive) return;
         ResetChat();
         account = user;
         ClearAttackHistory();
@@ -796,7 +802,7 @@ internal sealed partial class LauncherForm : Form
             Note("Já existe uma janela do jogo aberta. Feche-a antes de iniciar outra sessão.");
             return;
         }
-        if (await UpdateLauncher() || IsDisposed) return;
+        if (await UpdateLauncher() || !UiActive) return;
         if (flash != null) { flash.Dispose(); flash = null; }
         if (activeHandoff != null) { activeHandoff.Dispose(); activeHandoff = null; }
         string player = Path.Combine(directory, "FlashPlayer.exe");
@@ -817,7 +823,7 @@ internal sealed partial class LauncherForm : Form
             byte[] session = await api.CreateGameSession(account.id);
             try
             {
-                if (IsDisposed) return;
+                if (!UiActive) return;
                 flash = Process.Start(new ProcessStartInfo
                 {
                     FileName = player, Arguments = "\"" + handoff.MovieUrl + "\"", WorkingDirectory = directory,
@@ -826,7 +832,7 @@ internal sealed partial class LauncherForm : Form
                 flash.Exited += delegate { handoff.Dispose(); };
                 flash.EnableRaisingEvents = true;
                 delivered = await handoff.Deliver(session);
-                if (!IsDisposed)
+                if (UiActive)
                 {
                     Note(delivered ? "Sessão enviada ao Flash. O jogo está carregando." :
                         "O Flash não recebeu a sessão. Feche a janela do jogo e tente novamente.", !delivered);
@@ -854,7 +860,7 @@ internal sealed partial class LauncherForm : Form
         try { await UpdateLauncher(); }
         finally
         {
-            if (!IsDisposed)
+            if (UiActive)
             {
                 startupUpdate.Visible = false;
                 if (currentView != null) currentView.Visible = true;
@@ -868,7 +874,7 @@ internal sealed partial class LauncherForm : Form
         bool installed = await LauncherUpdater.CheckAndInstall(version =>
         {
             found = true;
-            if (IsDisposed) return;
+            if (!UiActive) return;
             if (startupUpdate.Visible)
             {
                 startupUpdateTitle.Text = "Atualizando o launcher…";
@@ -876,7 +882,7 @@ internal sealed partial class LauncherForm : Form
             }
             Note("Atualizando o launcher " + version + "…");
         }, closing.Token);
-        if (!IsDisposed)
+        if (UiActive)
         {
             if (installed) Close();
             else if (found) Note("A atualização falhou. A versão instalada continua disponível.", true);
@@ -890,7 +896,7 @@ internal sealed partial class LauncherForm : Form
         {
             BeginInvoke(new Action(async () =>
             {
-                if (IsDisposed || account == null || activeHandoff != handoff) return;
+                if (!UiActive || account == null || activeHandoff != handoff) return;
                 if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Maximized;
                 Activate();
                 var view = invite ? FriendView.Invites : FriendView.Friends;
@@ -916,7 +922,7 @@ internal sealed partial class LauncherForm : Form
             friendSearch.Clear();
             BeginInvoke(new Action(() =>
             {
-                if (!IsDisposed && currentView == friendsTab && (FriendView)friendGroup.SelectedIndex == FriendView.Search)
+                if (UiActive && currentView == friendsTab && (FriendView)friendGroup.SelectedIndex == FriendView.Search)
                     friendSearch.Focus();
             }));
         }
@@ -931,7 +937,7 @@ internal sealed partial class LauncherForm : Form
 
     private async Task Perform(Func<Task> action)
     {
-        if (busy) return;
+        if (busy || !UiActive) return;
         busy = true;
         playButton.Enabled = registrationPanel.Enabled = false;
         SetNavigationEnabled(false);
@@ -941,15 +947,23 @@ internal sealed partial class LauncherForm : Form
         try { await action(); }
         catch (AccountApiException error)
         {
+            if (!UiActive) return;
             if (error.Status == HttpStatusCode.Unauthorized && account != null) SetAccount(null);
             Note(error.Message, true);
         }
         catch (HttpRequestException) { Note("Não foi possível conectar ao servidor.", true); }
         catch (TaskCanceledException) { Note("O servidor demorou para responder. Tente novamente.", true); }
-        catch (Exception) { Note("Não foi possível concluir a operação no painel.", true); }
+        catch (Exception error)
+        {
+            if (UiActive)
+            {
+                LauncherDiagnostics.Record(error);
+                Note("Não foi possível concluir a operação no painel.", true);
+            }
+        }
         finally
         {
-            if (!IsDisposed)
+            if (UiActive)
             {
                 playButton.Enabled = registrationPanel.Enabled = true;
                 SetNavigationEnabled(true);
@@ -959,12 +973,21 @@ internal sealed partial class LauncherForm : Form
             }
             busy = false;
         }
-        if (queuedFriendsView.HasValue && account != null && !IsDisposed)
+        if (queuedFriendsView.HasValue && account != null && UiActive)
         {
             var view = queuedFriendsView.Value;
             queuedFriendsView = null;
             await Perform(() => OpenFriendsView(view));
         }
+    }
+
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        base.OnFormClosing(e);
+        if (e.Cancel || shuttingDown) return;
+        shuttingDown = true;
+        StopChat();
+        closing.Cancel();
     }
 
     protected override void OnFormClosed(FormClosedEventArgs e)
@@ -982,6 +1005,13 @@ internal sealed partial class LauncherForm : Form
 
     private void Note(string message, bool error = false)
     {
+        if (!UiActive) return;
+        if (InvokeRequired)
+        {
+            try { BeginInvoke(new Action(() => Note(message, error))); }
+            catch (InvalidOperationException) { /* The window closed before the notification could be posted. */ }
+            return;
+        }
         bool onHome = currentView == home && !startupUpdate.Visible;
         bool showOnCard = onHome && message.Length != 0;
         Color tone = error ? LauncherTheme.Error : LauncherTheme.Muted;

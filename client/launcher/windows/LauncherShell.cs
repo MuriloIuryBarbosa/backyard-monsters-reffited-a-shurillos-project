@@ -300,6 +300,7 @@ internal sealed partial class LauncherForm
                 username = registerName.Text.Trim(), email = registerEmail.Text.Trim(),
                 password = registerPassword.Text, language = (string)registerLanguage.SelectedItem,
             });
+            if (!UiActive) return;
             if (result != null && result.verificationRequired)
             {
                 ShowRegistration(false);
@@ -318,7 +319,7 @@ internal sealed partial class LauncherForm
                 Note("O servidor não confirmou a criação da conta.", true);
             }
         }
-        finally { registerPassword.Clear(); }
+        finally { if (UiActive) registerPassword.Clear(); }
     }
 
     private void ShowView(Panel view, Button selected)
@@ -357,7 +358,7 @@ internal sealed partial class LauncherForm
         string label = button.Text;
         button.Text = pending;
         try { await action(); }
-        finally { if (!IsDisposed) button.Text = label; }
+        finally { if (UiActive) button.Text = label; }
     }
 
     private static void CardButton(Button button, Padding margin)
