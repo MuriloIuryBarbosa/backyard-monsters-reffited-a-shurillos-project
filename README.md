@@ -1,6 +1,6 @@
 # Quintal dos Monstros
 
-[**Baixar o instalador para Windows (v1.18.0)**](https://github.com/MuriloIuryBarbosa/backyard-monsters-reffited-a-shurillos-project/releases/download/launcher-v1.18.0/Quintal-dos-Monstros-Setup.exe)
+[**Baixar o instalador para Windows (v1.19.0)**](https://github.com/MuriloIuryBarbosa/backyard-monsters-reffited-a-shurillos-project/releases/download/launcher-v1.19.0/Quintal-dos-Monstros-Setup.exe)
 
 Quintal dos Monstros é o servidor comunitário administrado por Shurillo. Cada jogador tem uma conta no servidor e pode construir seu quintal, completar missões, explorar os mapas e disputar eventos. O launcher Windows reúne o acesso ao jogo e os recursos da comunidade. O progresso é salvo na VPS e acompanha a conta.
 
@@ -28,6 +28,7 @@ A atualização automática está disponível a partir da versão **1.3.0**. Que
 - **Fan-Tástico.** Em **Minha conta → Missão Fan-Tástico**, gere um código e envie-o por mensagem direta ao perfil **@shurillo** no TikTok. A moderação confere o seguidor e, ao confirmar, o servidor conclui a missão e credita 50 Shiny.
 - **Conta e notícias.** Troque o e-mail, a senha ou o idioma em **Minha conta**. As novidades do servidor ficam em **Notícias**.
 - **Planejador de quintais.** Construa o Planejador no quintal da superfície ou no subterrâneo (Centro Subterrâneo nível 3). Organize as construções e salve layouts independentes para cada quintal.
+- **Central de incubadoras subterrâneas.** Com o Saguão Subterrâneo no nível 3 e três incubadoras no nível 2, construa a central para gerenciar a produção de monstros do Inferno e a fila de incubação usando Magma.
 - **Eventos.** A Caçada ao Krallen acontece em rodadas semanais. O DAVE Club está habilitado para todos os jogadores.
 - **Loja de Shiny.** O launcher exibe os pacotes previstos. As compras estão desativadas.
 

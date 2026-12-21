@@ -26,14 +26,21 @@ package com.monsters.baseplanner {
                     }
                     if (revision == requestId) loadedTemplates(serverData);
                     if (onSaved != null) onSaved();
+                }, function():void {
+                    GLOBAL.ErrorMessage(KEYS.Get("planner_save_failed"), GLOBAL.ERROR_ORANGE_BOX_ONLY);
                 });
             print("saving \'" + baseTemplate.name + "\' in slot " + slotId);
         }
 
         public function loadTemplates():void {
             var revision:uint = ++this.requestId;
-            new URLLoaderApi().invokeApiRequest(GLOBAL._apiURL + "bm/yardplanner/gettemplates?yard=" + this.yard, null, "GET", function(serverData:Object):void {
-                    if (revision == requestId && !serverData.error) loadedTemplates(serverData);
+            // The Flash projector drops Authorization headers on GET requests.
+            new URLLoaderApi().invokeApiRequest(GLOBAL._apiURL + "bm/yardplanner/gettemplates", { "yard": this.yard }, "POST", function(serverData:Object):void {
+                    if (revision != requestId) return;
+                    if (serverData.error) GLOBAL.ErrorMessage(String(serverData.error), GLOBAL.ERROR_ORANGE_BOX_ONLY);
+                    else loadedTemplates(serverData);
+                }, function():void {
+                    if (revision == requestId) GLOBAL.ErrorMessage(KEYS.Get("planner_load_failed"), GLOBAL.ERROR_ORANGE_BOX_ONLY);
                 });
             print("loading template list from the server");
         }

@@ -99,6 +99,7 @@ package {
             var _loc6_:int = 0;
             var _loc7_:int = 0;
             var _loc8_:String = null;
+            var workingHatcheries:int = 0;
             super.Tick(param1);
             var _loc2_:int = HOUSING._housingSpace.Get();
             var _loc3_:int = 0;
@@ -109,6 +110,7 @@ package {
                 _loc4_ = InstanceManager.getInstancesByClass(BUILDING13);
                 for each (_loc5_ in _loc4_) {
                     if (_loc5_._canFunction) {
+                        workingHatcheries++;
                         if (_loc5_._inProduction != "" && _loc2_ >= CREATURES.GetProperty(_loc5_._inProduction, "cStorage")) {
                             _loc2_ -= CREATURES.GetProperty(_loc5_._inProduction, "cStorage");
                             if (_finishQueue[_loc5_._inProduction]) {
@@ -136,7 +138,7 @@ package {
                         }
                     }
                 }
-                if (_monsterQueue.length > 0 && _loc2_ >= 10) {
+                if (workingHatcheries > 0 && _monsterQueue.length > 0 && _loc2_ >= 10) {
                     _loc6_ = int(_monsterQueue.length);
                     _loc7_ = 0;
                     while (_loc7_ < _loc6_) {
@@ -207,6 +209,7 @@ package {
                         }
                     }
                 }
+                if (_loc1_.length == 0) return;
                 if (_monsterQueue.length > 0) {
                     while (_monsterQueue.length > 0 && _loc2_ > 0) {
                         _loc7_ = String(_monsterQueue[0][0]);
@@ -247,7 +250,7 @@ package {
             for each (building in hatcheryInstances) {
                 i = 0;
                 while (i < building._monsterQueue.length) {
-                    BASE.Fund(4, building._monsterQueue[i][1] * CREATURES.GetProperty(building._monsterQueue[i][0], "cResource"));
+                    BASE.Fund(4, building._monsterQueue[i][1] * CREATURES.GetProperty(building._monsterQueue[i][0], "cResource"), false, null, BASE.isInfernoCreep(building._monsterQueue[i][0]));
                     i++;
                 }
                 building._monsterQueue = [];
