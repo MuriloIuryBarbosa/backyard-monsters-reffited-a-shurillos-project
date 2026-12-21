@@ -20,8 +20,7 @@ export const infernoMap2Viewport = (x: number, y: number) => {
   return { xs, ys };
 };
 
-/** Reads an underground viewport and its real player yards using only the owner's assigned world. */
-export const getInfernoMap2Area = async (em: PostgresEM, save: Save, center?: { x: number; y: number }) => {
+export const requireInfernoMap2World = async (em: PostgresEM, save: Save) => {
   if (save.type !== BaseType.INFERNO || save.mapversion !== MapRoomVersion.V2 || !save.worldid ||
       !getInfernoMapProgress(save).canEnterMap2) throw permissionErr();
   const world = await em.findOne(World, { uuid: save.worldid, layer: WorldLayer.INFERNO, map_version: MapRoomVersion.V2 });
@@ -29,10 +28,16 @@ export const getInfernoMap2Area = async (em: PostgresEM, save: Save, center?: { 
   const home = await em.findOne(WorldMapCell, { world: world.uuid, uid: save.userid, baseid: save.baseid,
     base_type: MapRoomCell.HOMECELL, map_version: MapRoomVersion.V2 });
   if (!home) throw permissionErr();
+  return { world, home };
+};
+
+/** Reads an underground viewport and its real player yards using only the owner's assigned world. */
+export const getInfernoMap2Area = async (em: PostgresEM, save: Save, center?: { x: number; y: number }) => {
+  const { world, home } = await requireInfernoMap2World(em, save);
   const position = center ?? { x: home.x, y: home.y };
   const { xs, ys } = infernoMap2Viewport(position.x, position.y);
   const yards = await em.find(WorldMapCell, { world: world.uuid, map_version: MapRoomVersion.V2,
-    base_type: { $in: [MapRoomCell.HOMECELL, MapRoomCell.WM, MapRoomCell.OUTPOST] }, x: { $in: xs }, y: { $in: ys } },
+    x: { $in: xs }, y: { $in: ys } },
   { populate: ["save"], fields: ["x", "y", "uid", "baseid", "base_type", "terrainHeight", "save.type", "save.name", "save.level", "save.damage", "save.destroyed"] });
   const byPosition = new Map(yards.map(yard => [`${yard.x},${yard.y}`, yard]));
   const noise = generateNoise(world.uuid);

@@ -1,4 +1,5 @@
 package com.monsters.maproom_inferno.views {
+    import com.monsters.enums.EnumYardType;
     import flash.display.Sprite;
     import flash.events.Event;
     import flash.events.MouseEvent;
@@ -15,6 +16,8 @@ package com.monsters.maproom_inferno.views {
         private var heading:TextField;
         private var status:TextField;
         private var details:TextField;
+        private var viewTribeButton:Sprite;
+        private var selectedTribe:Object;
         private var world:Object;
         private var center:Object;
         private var home:Object;
@@ -49,6 +52,8 @@ package com.monsters.maproom_inferno.views {
             details = label(text("inferno_map2_select", "Select a sector to inspect it."), 465, 121, 220, 125, 14);
             details.wordWrap = true;
             details.multiline = true;
+            viewTribeButton = button(text("inferno_map2_view_tribe", "View tribe"), 465, 225, 220, viewTribe);
+            viewTribeButton.visible = false;
             label(text("inferno_map2_home", "Home yard"), 475, 270, 205, 23, 13);
             legend(465, 276, 0x76B65B);
             label(text("inferno_map2_player", "Player yard"), 475, 296, 205, 23, 13);
@@ -107,7 +112,7 @@ package com.monsters.maproom_inferno.views {
             graphics.endFill();
         }
 
-        private function button(value:String, px:int, py:int, w:int, action:Function):void {
+        private function button(value:String, px:int, py:int, w:int, action:Function):Sprite {
             var control:Sprite = new Sprite();
             control.graphics.lineStyle(1, 0xA66A42);
             control.graphics.beginFill(0x493024);
@@ -124,6 +129,7 @@ package com.monsters.maproom_inferno.views {
             control.addChild(caption);
             control.addEventListener(MouseEvent.CLICK, function(event:MouseEvent):void { action(); });
             addChild(control);
+            return control;
         }
 
         public function open():void {
@@ -147,6 +153,9 @@ package com.monsters.maproom_inferno.views {
 
         private function request(method:String, data:Object):void {
             if (closed || pending) return;
+            selectedTribe = null;
+            viewTribeButton.visible = false;
+            details.text = text("inferno_map2_select", "Select a sector to inspect it.");
             pending = true;
             status.text = text("inferno_map2_loading", "Loading map...");
             new URLLoaderApi().invokeApiRequest(GLOBAL._apiURL + "bm/inferno/map2/" + method, data, "POST",
@@ -205,11 +214,20 @@ package com.monsters.maproom_inferno.views {
         }
 
         private function inspect(cell:Object):void {
+            if (pending || closed) return;
+            selectedTribe = cell.kind == "tribe" ? cell.tribe : null;
+            viewTribeButton.visible = selectedTribe != null;
             var prefix:String = cell.x + ", " + cell.y + "\n";
             if (cell.kind == "yard") details.text = prefix + cell.player.name + "\n" + text("inferno_map2_level", "Level") + " " + cell.player.level;
             else if (cell.kind == "outpost") details.text = prefix + text("inferno_map2_outpost", "Outpost") + "\n" + cell.outpost.name;
-            else if (cell.kind == "tribe") details.text = prefix + text("inferno_map2_tribe", "Moloch tribe") + "\n" + text("inferno_map2_site", "Potential outpost site");
+            else if (selectedTribe) details.text = prefix + text("inferno_map2_tribe", "Moloch tribe") + "\n" + text("inferno_map2_site", "Potential outpost site") + "\n" + text("inferno_map2_buildings", "Buildings") + ": " + selectedTribe.buildings;
             else details.text = prefix + text("inferno_map2_empty", "Terrain");
+        }
+
+        private function viewTribe():void {
+            if (closed || pending || !selectedTribe) return;
+            MAPROOM_INFERNO._visitingFriend = false;
+            BASE.LoadBase(null, 0, Number(selectedTribe.baseid), GLOBAL.e_BASE_MODE.IWMVIEW, false, EnumYardType.INFERNO_YARD);
         }
 
         public function dispose():void {

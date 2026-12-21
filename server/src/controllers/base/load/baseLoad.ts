@@ -24,7 +24,7 @@ import { infernoModeAttack } from "./modes/infernoModeAttack.js";
 import { infernoModeBuild } from "./modes/infernoModeBuild.js";
 import { validateAttack } from "../../../services/maproom/validateAttack.js";
 import { BaseLoadSchema } from "../../../schemas/BaseLoadSchema.js";
-import { discordAgeErr } from "../../../errors/errors.js";
+import { discordAgeErr, permissionErr } from "../../../errors/errors.js";
 import { EnumBaseRelationship } from "../../../enums/EnumBaseRelationship.js";
 import { canAttack } from "../../../services/base/canAttack.js";
 import { validateHelp } from "../../../services/base/validateHelp.js";
@@ -49,6 +49,7 @@ import { CHAT_ENABLED, GLOBAL_CHAT_CHANNEL } from "../../../config/ChatConfig.js
 import { isEventBase, loadEventBase } from "../../../services/events/replayable/eventBases.js";
 import { getHalloweenData } from "../../../services/events/halloween/halloween.js";
 import { getInfernoMapProgress } from "../../../services/maproom/inferno/infernoMapProgress.js";
+import { isInfernoMap2BaseId } from "../../../services/maproom/inferno/infernoMap2Tribes.js";
 
 type Stronghold = { level: number; cell?: { x: number; y: number } | null };
 
@@ -68,6 +69,8 @@ const HELP_MODES = new Set<string>([BaseMode.HELP, BaseMode.IHELP]);
 export const baseLoad: KoaController = async (ctx) => {
   const user: User = ctx.authUser;
   const { baseid, type, mapversion, attackData, attackcost } = BaseLoadSchema.parse(ctx.request.body);
+  const infernoMap2Tribe = isInfernoMap2BaseId(baseid);
+  if (infernoMap2Tribe && type !== BaseMode.IWMVIEW) throw permissionErr();
 
   await postgres.em.populate(user, INFERNO_SAVE_MODES.has(type) ? ["save", "infernosave"] : ["save"]);
   const eventSettings = await getEventSettings();
@@ -308,7 +311,7 @@ export const baseLoad: KoaController = async (ctx) => {
     }
   }
 
-  const attackAllowed = await canAttack(userSave, baseSave, mapversion);
+  const attackAllowed = !infernoMap2Tribe && await canAttack(userSave, baseSave, mapversion);
 
   let baseOwner;
 

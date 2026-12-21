@@ -3,8 +3,11 @@ import { InfernoMaproom, type TribeData } from "../../../../database/models/infe
 import { Save } from "../../../../database/models/save.model.js";
 import { User } from "../../../../database/models/user.model.js";
 import { postgres } from "../../../../server.js";
+import { isInfernoMap2BaseId } from "../../../../services/maproom/inferno/infernoMap2Tribes.js";
+import { viewInfernoMap2Tribe } from "../../../../services/maproom/inferno/infernoMap2TribeView.js";
 
 export const infernoModeView = async (user: User, baseid: string) => {
+  if (isInfernoMap2BaseId(baseid)) return viewInfernoMap2Tribe(postgres.em, user, baseid);
   const save = await postgres.em.findOne(Save, { baseid });
 
   if (save) return save;

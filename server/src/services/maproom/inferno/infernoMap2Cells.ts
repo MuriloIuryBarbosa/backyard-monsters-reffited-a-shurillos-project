@@ -2,6 +2,7 @@ import type { Save } from "../../../database/models/save.model.js";
 import { BaseType } from "../../../enums/Base.js";
 import { MapRoomCell, Terrain } from "../../../enums/MapRoom.js";
 import { generateBaseId } from "../../../utils/generateBaseId.js";
+import { infernoMap2TribeTemplate } from "./infernoMap2Tribes.js";
 
 type SavedCell = {
   base_type: number;
@@ -23,10 +24,14 @@ export const describeInfernoMap2Cell = (worldId: string, x: number, y: number, t
       baseid: cell.baseid, name: cell.save.name, level: cell.save.level, own: cell.uid === ownerId,
     } };
   }
-  if (terrainHeight > Terrain.WATER3 && (!cell || cell.base_type === MapRoomCell.WM)) {
+  const tribeBaseid = generateBaseId(worldId, x, y, 2);
+  if (terrainHeight > Terrain.WATER3 && (!cell || (cell.base_type === MapRoomCell.WM &&
+      cell.baseid === tribeBaseid && (!cell.save || cell.save.type === BaseType.INFERNO_TRIBE)))) {
+    const template = infernoMap2TribeTemplate(tribeBaseid);
     return { ...terrain, kind: "tribe", tribe: {
-      baseid: cell?.baseid ?? generateBaseId(worldId, x, y, 2),
+      baseid: tribeBaseid,
       name: "Moloch",
+      buildings: Object.keys(template.buildingdata ?? {}).length,
       damage: cell?.save?.damage ?? 0,
       destroyed: cell?.save?.destroyed ?? 0,
     } };

@@ -3,7 +3,7 @@ import z from "zod";
 import { getFlags } from "../../../game-data/flags.js";
 import { BaseMode, BaseType } from "../../../enums/Base.js";
 import { Status } from "../../../enums/StatusCodes.js";
-import { saveFailureErr } from "../../../errors/errors.js";
+import { permissionErr, saveFailureErr } from "../../../errors/errors.js";
 import { Save } from "../../../database/models/save.model.js";
 import { User } from "../../../database/models/user.model.js";
 import { postgres, redis } from "../../../server.js";
@@ -19,6 +19,7 @@ import { runningPowerups } from "../../../services/alliance/powerups.js";
 import { visibleCredits } from "../../../services/user/shinyLock.js";
 import { getEventSettings } from "../../../services/events/eventSettings.js";
 import { isEventBase, loadEventBase } from "../../../services/events/replayable/eventBases.js";
+import { isInfernoMap2BaseId } from "../../../services/maproom/inferno/infernoMap2Tribes.js";
 
 const UpdateSavedSchema = z.object({
   type: z.string(),
@@ -43,6 +44,7 @@ export const updateSaved: KoaController = async (ctx) => {
   const userSave = user.save!;
   const worldid = user.save?.worldid;
   const { baseid, type, mapversion } = UpdateSavedSchema.parse(ctx.request.body);
+  if (isInfernoMap2BaseId(baseid) && type !== BaseMode.IVIEW) throw permissionErr();
 
   let baseSave: Save | null = null;
 
