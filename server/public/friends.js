@@ -4,16 +4,45 @@ const sections = {
   outgoing: ["#friend-outgoing", "#outgoing-count", "Nenhum pedido enviado."],
 };
 
+const shinyFormatter = new Intl.NumberFormat("pt-BR");
+
 export function createFriendsView({ api, button, feedback, showError, openProfile, updateInbox }) {
   const form = document.querySelector("#friend-search");
   const results = document.querySelector("#friend-results");
+  const referralCode = document.querySelector("#friend-invite-code");
+  const referralLink = document.querySelector("#friend-invite-link");
+  const referralCount = document.querySelector("#friend-referral-count");
+  const referralShiny = document.querySelector("#friend-referral-shiny");
+  const copyCode = document.querySelector("#copy-friend-code");
+  const copyLink = document.querySelector("#copy-friend-link");
   let term = "";
   let listRequest = 0;
   let searchRequest = 0;
+  let referralRequest = 0;
   let session = 0;
 
   const respond = (player, accept) => ({ request_id: player.request_id, accept });
   const target = (player) => ({ userid: player.user_id });
+
+  function updateReferral(data = null) {
+    referralCode.value = data?.code ?? "";
+    referralLink.value = data?.inviteLink ?? "";
+    referralCount.textContent = String(data?.invites ?? 0);
+    referralShiny.textContent = shinyFormatter.format(data?.shinyEarned ?? 0);
+  }
+
+  async function copyField(input, copiedMessage) {
+    if (!input.value) {
+      feedback("Gere seu convite antes de copiar.", true);
+      return;
+    }
+    if (!navigator.clipboard?.writeText) {
+      feedback("Seu navegador não liberou cópia automática. Selecione e copie manualmente.", true);
+      return;
+    }
+    await navigator.clipboard.writeText(input.value);
+    feedback(copiedMessage);
+  }
 
   function action(label, path, data, message, options = {}) {
     return button(label, async (event) => {
@@ -87,11 +116,11 @@ export function createFriendsView({ api, button, feedback, showError, openProfil
           const cooling = player.gift_ready_at > Date.now() / 1000;
           const actions = group === "incoming" ? acceptOrDecline(player)
             : group === "outgoing" ? [cancelRequest(player)]
-            : [action("Enviar presente", "gift", target(player), "Presente enviado para " + player.username + ".", { disabled: cooling }),
-            action("Remover amigo", "remove", target(player), player.username + " saiu da sua lista de amigos.", {
-              danger: true,
-              confirm: "Remover " + player.username + " da sua lista de amigos?",
-            })];
+              : [action("Enviar presente", "gift", target(player), "Presente enviado para " + player.username + ".", { disabled: cooling }),
+                action("Remover amigo", "remove", target(player), player.username + " saiu da sua lista de amigos.", {
+                  danger: true,
+                  confirm: "Remover " + player.username + " da sua lista de amigos?",
+                })];
           const status = group === "friends" ? cooling
             ? "Próximo presente em " + new Date(player.gift_ready_at * 1000).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })
             : "Presente disponível" : "";
@@ -130,8 +159,19 @@ export function createFriendsView({ api, button, feedback, showError, openProfil
     }
   }
 
+  async function loadReferral() {
+    const pending = ++referralRequest;
+    try {
+      const referral = await api("friends/referral");
+      if (pending !== referralRequest) return;
+      updateReferral(referral);
+    } catch (error) {
+      if (pending === referralRequest) showError(error);
+    }
+  }
+
   async function refresh() {
-    await Promise.all([listFriends(), search()]);
+    await Promise.all([listFriends(), search(), loadReferral()]);
   }
 
   form.addEventListener("submit", (event) => {
@@ -151,16 +191,34 @@ export function createFriendsView({ api, button, feedback, showError, openProfil
     void refresh();
   });
 
+  copyCode.addEventListener("click", async () => {
+    try {
+      await copyField(referralCode, "Código de convite copiado.");
+    } catch (error) {
+      showError(error);
+    }
+  });
+
+  copyLink.addEventListener("click", async () => {
+    try {
+      await copyField(referralLink, "Link de convite copiado.");
+    } catch (error) {
+      showError(error);
+    }
+  });
+
   return {
     refresh,
     reset() {
       ++session;
       ++listRequest;
       ++searchRequest;
+      ++referralRequest;
       term = "";
       form.reset();
       results.replaceChildren();
       results.hidden = true;
+      updateReferral();
       for (const [list, count] of Object.values(sections)) {
         document.querySelector(list).replaceChildren();
         document.querySelector(count).textContent = "";

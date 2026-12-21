@@ -4239,7 +4239,7 @@ package {
                 buildingFoundation = new BUILDING10();
             }
             else if (buildingNum == 11) {
-                buildingFoundation = new BUILDING11();
+                buildingFoundation = isInfernoMainYardOrOutpost ? new INFERNOMAPROOM() : new BUILDING11();
             }
             else if (buildingNum == 12) {
                 buildingFoundation = new BUILDING12();

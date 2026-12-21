@@ -9,6 +9,7 @@ import { Status } from "../../enums/StatusCodes.js";
 import { UserRegistrationSchema } from "../../schemas/AuthSchemas.js";
 import { fetchAvatarUrl } from "../../services/discord/fetchDiscordAvatar.js";
 import { reserveSignupShiny } from "../../services/launcher/moderationShiny.js";
+import { applyReferralReward } from "../../services/launcher/referrals.js";
 import type { GameLanguage } from "../../config/GameLanguages.js";
 import type z from "zod";
 
@@ -29,7 +30,12 @@ export const register: KoaController = async (ctx) => {
   ctx.body = { user: FilterFrontendKeys(user) };
 };
 
-export const registerUser = async (registeredUser: z.output<typeof UserRegistrationSchema>, ip: string, gameLanguage?: GameLanguage) => {
+export const registerUser = async (
+  registeredUser: z.output<typeof UserRegistrationSchema>,
+  ip: string,
+  gameLanguage?: GameLanguage,
+  referralCode?: string,
+) => {
   // Find user by username or email
   const existingUser = await postgres.em.findOne(User, {
     $or: [
@@ -59,6 +65,8 @@ export const registerUser = async (registeredUser: z.output<typeof UserRegistrat
       password: hash,
     });
     await em.persist(account).flush();
+    const referral = referralCode ?? registeredUser.referralCode;
+    if (referral) await applyReferralReward(em, account.userid, referral);
     await reserveSignupShiny(em, account.userid);
     return account;
   });

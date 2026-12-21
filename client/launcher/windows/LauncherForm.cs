@@ -26,8 +26,8 @@ internal sealed partial class LauncherForm : Form
     private readonly FlowLayoutPanel signedInPanel = Flow(true);
     private readonly Label identity = Caption("");
     private readonly Label homeRole = Caption("");
-    private enum FriendView { Friends, Incoming, Outgoing, Search }
-    private readonly ComboBox friendGroup = Choices("Amigos", "Recebidos", "Enviados", "Busca");
+    private enum FriendView { Friends, Incoming, Outgoing, Search, Invites }
+    private readonly ComboBox friendGroup = Choices("Amigos", "Recebidos", "Enviados", "Busca", "Convites");
     private readonly TextBox friendSearch = new TextBox { Width = 205, MaxLength = 30 };
     private readonly DataGridView friendRows = LauncherTheme.PlayerList("Jogador", "Nível", "Presença", "Vínculo", "Presente");
     private static readonly string[] PlayerStatuses = { "available", "banned", "archived", "active" };
@@ -47,10 +47,13 @@ internal sealed partial class LauncherForm : Form
     private FlashHandoff activeHandoff;
     private bool busy;
     private FriendView? queuedFriendsView;
+    private ReferralInvite referralInvite;
     private string searchedFriend = "";
     private string searchedPlayer = "";
     private int page = 1;
     private int pages = 1;
+    private Button copyInviteCodeButton;
+    private Button copyInviteLinkButton;
 
     internal LauncherForm()
     {
@@ -185,6 +188,7 @@ internal sealed partial class LauncherForm : Form
             api.Dispose();
             api = new AccountApi();
             pendingShiny.Clear();
+            referralInvite = null;
             friendRows.Rows.Clear();
             playerRows.Rows.Clear();
             friendSearch.Clear();
@@ -227,12 +231,25 @@ internal sealed partial class LauncherForm : Form
         actions.Controls.Add(AsyncButton("Recusar", () => ChangeFriend("decline")));
         actions.Controls.Add(AsyncButton("Remover / cancelar", () => ChangeFriend("remove")));
         actions.Controls.Add(AsyncButton("Enviar presente", SendGift));
+        copyInviteCodeButton = AsyncButton("Copiar codigo", CopyInviteCode);
+        copyInviteLinkButton = AsyncButton("Copiar link", CopyInviteLink);
+        actions.Controls.Add(copyInviteCodeButton);
+        actions.Controls.Add(copyInviteLinkButton);
+        friendRows.SelectionChanged += delegate { UpdateFriendActionState(); };
         friendsTab.Controls.Add(Table(toolbar, friendRows, actions));
+        UpdateFriendActionState();
     }
 
     private async Task LoadFriends()
     {
         var group = (FriendView)friendGroup.SelectedIndex;
+        ConfigureFriendColumns(group);
+        UpdateFriendActionState();
+        if (group == FriendView.Invites)
+        {
+            await LoadReferralInvite();
+            return;
+        }
         FriendPlayer[] entries;
         if (group == FriendView.Search)
         {
@@ -255,8 +272,46 @@ internal sealed partial class LauncherForm : Form
         Note(friendRows.Rows.Count == 0 ? "Nenhum jogador nesta lista." : "");
     }
 
+    private async Task LoadReferralInvite()
+    {
+        referralInvite = await api.Send<ReferralInvite>("GET", "friends/referral");
+        friendRows.Rows.Clear();
+        if (referralInvite == null || string.IsNullOrWhiteSpace(referralInvite.code))
+        {
+            Note("Nao foi possivel gerar o convite agora. Tente novamente.", true);
+            UpdateFriendActionState();
+            return;
+        }
+        AddRow(friendRows, referralInvite, "Seu convite", referralInvite.code,
+            referralInvite.invites.ToString("N0"), "+" + referralInvite.reward.ToString("N0") + " por cadastro",
+            referralInvite.shinyEarned.ToString("N0"));
+        friendRows.ClearSelection();
+        Note("Convite pronto. Compartilhe o codigo ou use o botao de copiar link.");
+        UpdateFriendActionState();
+    }
+
+    private void ConfigureFriendColumns(FriendView group)
+    {
+        var headers = group == FriendView.Invites
+            ? new[] { "Convite", "Codigo", "Cadastros", "Recompensa", "Shiny recebido" }
+            : new[] { "Jogador", "Nivel", "Presenca", "Vinculo", "Presente" };
+        for (int i = 0; i < friendRows.Columns.Count && i < headers.Length; i++)
+        {
+            friendRows.Columns[i].HeaderText = headers[i];
+        }
+    }
+
+    private void UpdateFriendActionState()
+    {
+        bool inviteView = (FriendView)friendGroup.SelectedIndex == FriendView.Invites;
+        bool hasCode = referralInvite != null && !string.IsNullOrWhiteSpace(referralInvite.code);
+        copyInviteCodeButton.Enabled = inviteView && hasCode;
+        copyInviteLinkButton.Enabled = inviteView && hasCode && !string.IsNullOrWhiteSpace(referralInvite.inviteLink);
+    }
+
     private void RenderFriends(FriendPlayer[] entries, FriendView group)
     {
+        referralInvite = null;
         string type = group == FriendView.Incoming ? "pending_incoming" :
             group == FriendView.Outgoing ? "pending_outgoing" : "friends";
         friendRows.Rows.Clear();
@@ -270,6 +325,7 @@ internal sealed partial class LauncherForm : Form
                 player.online ? "Online" : "Offline", relation, GiftStatus(player));
         }
         friendRows.ClearSelection();
+        UpdateFriendActionState();
     }
 
     private async Task ChangeFriend(string action)
@@ -338,6 +394,52 @@ internal sealed partial class LauncherForm : Form
         player.gift_ready_at = result.gift_ready_at;
         row.Cells[4].Value = GiftStatus(player);
         Note("Presente enviado. Ele aparece quando " + player.username + " carregar o quintal principal.");
+    }
+
+    private async Task CopyInviteCode()
+    {
+        if ((FriendView)friendGroup.SelectedIndex != FriendView.Invites)
+        {
+            Note("Abra a aba de convites para copiar o codigo.", true);
+            return;
+        }
+        if (referralInvite == null || string.IsNullOrWhiteSpace(referralInvite.code))
+        {
+            await LoadReferralInvite();
+            if (referralInvite == null || string.IsNullOrWhiteSpace(referralInvite.code)) return;
+        }
+        try
+        {
+            Clipboard.SetText(referralInvite.code);
+            Note("Codigo de convite copiado.");
+        }
+        catch (Exception)
+        {
+            Note("Nao foi possivel copiar o codigo automaticamente.", true);
+        }
+    }
+
+    private async Task CopyInviteLink()
+    {
+        if ((FriendView)friendGroup.SelectedIndex != FriendView.Invites)
+        {
+            Note("Abra a aba de convites para copiar o link.", true);
+            return;
+        }
+        if (referralInvite == null || string.IsNullOrWhiteSpace(referralInvite.inviteLink))
+        {
+            await LoadReferralInvite();
+            if (referralInvite == null || string.IsNullOrWhiteSpace(referralInvite.inviteLink)) return;
+        }
+        try
+        {
+            Clipboard.SetText(referralInvite.inviteLink);
+            Note("Link de convite copiado.");
+        }
+        catch (Exception)
+        {
+            Note("Nao foi possivel copiar o link automaticamente.", true);
+        }
     }
 
     private void BuildModeration()
@@ -734,7 +836,7 @@ internal sealed partial class LauncherForm : Form
                 if (IsDisposed || account == null || activeHandoff != handoff) return;
                 if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Maximized;
                 Activate();
-                var view = invite ? FriendView.Search : FriendView.Friends;
+                var view = invite ? FriendView.Invites : FriendView.Friends;
                 if (busy)
                 {
                     queuedFriendsView = view;
