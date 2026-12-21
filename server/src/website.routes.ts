@@ -42,8 +42,9 @@ import {
 import { launcherPlayerProfile } from "./services/launcher/playerProfile.js";
 import {
   applyShinyDistribution, moderationShiny, previewShinyDistribution, shinyDistributionSchema,
-  signupPromotionSchema, updateSignupPromotion,
+  signupPromotionSchema, updateSignupPromotion, updateMonthlyShiny,
 } from "./services/launcher/moderationShiny.js";
+import { monthlyShinySchema } from "./services/launcher/monthlyShiny.js";
 import { logger } from "./utils/logger.js";
 import { changeNewsArticle, createNewsDraft, launcherNews, moderationNews, newsChangeSchema, newsDraftSchema } from "./services/launcher/news.js";
 
@@ -369,6 +370,11 @@ website.get("/moderation/shiny", websiteAuth, moderatorOnly, publicReadLimiter, 
 
 website.patch("/moderation/shiny/signup", sameOrigin, websiteAuth, moderatorOnly, async (ctx) => {
   await updateSignupPromotion(ctx.authUser.userid, signupPromotionSchema.parse(ctx.request.body));
+  ctx.status = Status.NO_CONTENT;
+});
+
+website.patch("/moderation/shiny/monthly", sameOrigin, websiteAuth, moderatorOnly, async (ctx) => {
+  await updateMonthlyShiny(ctx.authUser.userid, monthlyShinySchema.parse(ctx.request.body));
   ctx.status = Status.NO_CONTENT;
 });
 

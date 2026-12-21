@@ -204,7 +204,7 @@ async function eventManagement(context, initial = "calendar") {
 async function shiny({ api, root, run, feedback }) {
   const route = "moderation/shiny";
   async function load() {
-    const { promotion, pending, history } = await api(route);
+    const { promotion, pending, history, monthly } = await api(route);
     const editable = promotion && !["ended", "stopped"].includes(promotion.state);
     const revision = { id: promotion?.id ?? null, revision: promotion?.revision ?? 0 };
     const now = Math.floor(Date.now() / 1000);
@@ -214,7 +214,23 @@ async function shiny({ api, root, run, feedback }) {
       await load();
       feedback("Promoção atualizada.");
     }
-    root.replaceChildren(heading("Distribuir Shiny"), heading("Promoção para novas contas", "h3"),
+    root.replaceChildren(heading("Distribuir Shiny"),
+      ...(monthly ? [heading("Crédito mensal automático", "h3"),
+        note(monthly.due ? "Envio do mês aguardando processamento." : "Próximo envio em " + dateTime(monthly.nextAt)),
+        note(monthly.lastRun ? "Último envio em " + dateTime(monthly.lastRun.ranAt) : "Nenhum envio mensal registrado."),
+        form([
+          field("Dia de envio", "number", "day", { min: 1, max: 31, value: monthly.day }),
+          field("Shiny por jogador", "number", "amount", { min: 1, max: 2147483647, value: monthly.amount }),
+          field("Atividade nos últimos dias (opcional)", "number", "activeDays",
+            { min: 1, max: 365, required: false, value: monthly.activeDays ?? "" }),
+          note("O envio é realizado às 10h de Brasília (13h UTC) e, em meses mais curtos, no último dia. Cada mês é creditado uma vez. Deixe a atividade em branco para incluir todas as contas habilitadas. Contas banidas, arquivadas ou com Shiny oculto ficam fora do envio."),
+        ], "Salvar programação mensal", run(async (data) => {
+          await api(route + "/monthly", "PATCH", { revision: monthly.revision, day: Number(data.day), amount: Number(data.amount),
+            activeDays: data.activeDays ? Number(data.activeDays) : null });
+          await load();
+          feedback("Programação mensal de Shiny salva.");
+        }))] : []),
+      heading("Promoção para novas contas", "h3"),
       ...(promotion ? [note(`${states[promotion.state]} · ${number(promotion.awardedCount)} contas contempladas`)] : []),
       form([
         field("Início (horário local)", "datetime-local", "startsAt",
@@ -251,7 +267,7 @@ async function shiny({ api, root, run, feedback }) {
       heading("Histórico de envios", "h3"),
       ...(history.length ? history.map((row) => card(element("strong", {}, row.eventName),
         note(`${number(row.applied)} jogadores · ${number(row.amount)} Shiny por jogador · ${dateTime(row.appliedAt)}`)))
-        : [note("Nenhum envio em massa realizado.")]));
+        : [note("Nenhum envio realizado.")]));
   }
   await load();
 }

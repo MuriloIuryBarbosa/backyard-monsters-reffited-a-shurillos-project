@@ -1,6 +1,6 @@
 # Quintal dos Monstros
 
-[**Baixar o instalador para Windows (v1.17.0)**](https://github.com/MuriloIuryBarbosa/backyard-monsters-reffited-a-shurillos-project/releases/download/launcher-v1.17.0/Quintal-dos-Monstros-Setup.exe)
+[**Baixar o instalador para Windows (v1.18.0)**](https://github.com/MuriloIuryBarbosa/backyard-monsters-reffited-a-shurillos-project/releases/download/launcher-v1.18.0/Quintal-dos-Monstros-Setup.exe)
 
 Quintal dos Monstros é o servidor comunitário administrado por Shurillo. Cada jogador tem uma conta no servidor e pode construir seu quintal, completar missões, explorar os mapas e disputar eventos. O launcher Windows reúne o acesso ao jogo e os recursos da comunidade. O progresso é salvo na VPS e acompanha a conta.
 
@@ -40,6 +40,8 @@ Em **Moderação → Jogadores** do launcher 1.11.1, a lista exibe o e-mail cada
 Use os filtros de contas e a busca por nome, e-mail ou ID para localizar jogadores. **Banir conta** bloqueia o acesso até o desbanimento e registra o motivo e a data. **Desbanir conta** libera o acesso após uma nova sessão, respeitando a situação de arquivamento da conta. O progresso do jogador é preservado.
 
 Em **Moderação → Distribuir Shiny**, a promoção de cadastro define o saldo inicial, o período e um limite opcional para as primeiras contas. O padrão do formulário é 5.000 Shiny. O servidor reserva o saldo no cadastro elegível e o coloca no primeiro quintal principal do jogador. Para eventos, o envio em massa seleciona quintais principais salvos no intervalo informado. O painel exibe a prévia, pede confirmação e registra quantas contas receberam o crédito.
+
+Na seção **Mensal**, o crédito automático começa configurado para 500 Shiny no dia 20 de cada mês às 10h de Brasília (13h UTC), para contas com atividade nos últimos 30 dias. A moderação pode alterar o dia, o valor e o intervalo de atividade. Em meses mais curtos, o pagamento ocorre no último dia. O histórico registra os envios e o servidor impede créditos mensais duplicados.
 
 Em **Notícias → Gerenciar publicações**, a moderação pode escrever e revisar rascunhos, publicá-los ou retirá-los do feed. Uma notícia publicada aparece para os jogadores conectados quando abrem **Notícias**. Quem já está lendo o feed na versão 1.6.0 ou superior recebe a atualização em até 30 segundos durante o uso normal.
 
