@@ -76,14 +76,14 @@ const windowsFlags = [csc, "/nologo", "/target:winexe", "/platform:anycpu", "/op
 const launcher = "Quintal dos Monstros.exe";
 await run([
   ...windowsFlags, "/reference:System.Drawing.dll", "/reference:System.Net.Http.dll", "/reference:System.Web.Extensions.dll",
-  "/reference:System.IO.Compression.dll",
+  "/reference:System.IO.Compression.dll", "/reference:System.Security.dll",
   "/resource:" + join(brand, "fortaleza-qdm.jpg") + ",fortaleza-qdm.jpg",
   "/resource:" + missionArchive + ",mission-assets.zip",
   "/out:" + join(work, launcher), buildInfo,
   ...["AbrirJogo.cs", "AccountApi.cs", "FlashHandoff.cs", "FlashChatRelay.cs", "LauncherForm.cs", "LauncherShell.cs", "LauncherTheme.cs",
       "LauncherCommunity.cs", "LauncherChat.cs", "LauncherAccount.cs", "LauncherModerationData.cs", "LauncherFriendNotifications.cs",
       "LauncherProfiles.cs", "LauncherModerationEvents.cs", "LauncherModerationShiny.cs", "LauncherNewsManagement.cs",
-      "LauncherAttackHistory.cs", "LauncherFanQuest.cs", "LauncherUpdater.cs"]
+      "LauncherAttackHistory.cs", "LauncherFanQuest.cs", "LauncherUpdater.cs", "LauncherSavedAccounts.cs", "SavedLauncherAccounts.cs"]
     .map(file => join(source, file)),
 ]);
 

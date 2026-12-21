@@ -90,18 +90,26 @@ internal sealed partial class LauncherForm : Form
         loginPanel.AutoScroll = true;
         loginPanel.Controls.Add(CardTitle("Entrar na conta"));
         loginPanel.Controls.Add(CardCopy("Entre com a mesma conta usada no navegador."));
-        loginPanel.Controls.Add(Caption("E-mail"));
-        loginPanel.Controls.Add(LauncherTheme.Field(email, AccountCardWidth));
-        loginPanel.Controls.Add(Caption("Senha"));
-        loginPanel.Controls.Add(LauncherTheme.Field(password, AccountCardWidth));
+        BuildSavedAccountPicker();
+        manualLoginFields.Dock = DockStyle.None;
+        manualLoginFields.AutoSize = true;
+        manualLoginFields.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        manualLoginFields.Padding = manualLoginFields.Margin = Padding.Empty;
+        manualLoginFields.Controls.Add(Caption("E-mail"));
+        manualLoginFields.Controls.Add(LauncherTheme.Field(email, AccountCardWidth));
+        manualLoginFields.Controls.Add(Caption("Senha"));
+        manualLoginFields.Controls.Add(LauncherTheme.Field(password, AccountCardWidth));
         revealPassword.ForeColor = LauncherTheme.Paper;
         revealPassword.Margin = new Padding(0, 6, 0, 0);
         revealPassword.CheckedChanged += delegate { password.UseSystemPasswordChar = !revealPassword.Checked; };
-        loginPanel.Controls.Add(revealPassword);
+        manualLoginFields.Controls.Add(revealPassword);
+        manualLoginFields.Controls.Add(rememberLogin);
+        loginPanel.Controls.Add(manualLoginFields);
         signInButton = AsyncButton("Entrar", () => RunWithButtonText(signInButton, "Entrando…", SignIn));
         LauncherTheme.Primary(signInButton);
         CardButton(signInButton, new Padding(0, 18, 0, 8));
         loginPanel.Controls.Add(signInButton);
+        loginPanel.Controls.Add(forgetSavedAccount);
         var register = Button("Criar conta", () => ShowRegistration(true));
         CardButton(register, new Padding(0, 0, 0, 4));
         loginPanel.Controls.Add(register);
@@ -116,17 +124,56 @@ internal sealed partial class LauncherForm : Form
     private async Task SignIn()
     {
         revealPassword.Checked = false;
-        if (string.IsNullOrWhiteSpace(email.Text) || string.IsNullOrEmpty(password.Text))
+        var selected = savedAccountPicker.SelectedItem as SavedLauncherAccount;
+        string enteredEmail = email.Text.Trim();
+        string enteredPassword = password.Text;
+        bool remember = rememberLogin.Checked;
+        if (selected != null)
+        {
+            try
+            {
+                var saved = savedAccounts.Read(selected.id);
+                enteredEmail = saved.email;
+                enteredPassword = saved.password;
+                remember = true;
+            }
+            catch (Exception error)
+            {
+                if (!SavedLauncherAccounts.StorageError(error)) throw;
+                RefreshSavedAccountPicker();
+                UseManualLogin(selected.email);
+                Note("Não foi possível recuperar a senha salva. Entre novamente com sua senha.", true);
+                return;
+            }
+        }
+        if (string.IsNullOrWhiteSpace(enteredEmail) || string.IsNullOrEmpty(enteredPassword))
         {
             Note("Informe o e-mail e a senha.", true);
             return;
         }
         try
         {
-            var result = await api.Send<AuthResponse>("POST", "login", new { email = email.Text.Trim(), password = password.Text });
+            var result = await api.Send<AuthResponse>("POST", "login", new { email = enteredEmail, password = enteredPassword });
             if (result == null || result.user == null) throw new InvalidOperationException("O servidor não devolveu a conta.");
+            if (selected != null && selected.id != result.user.id)
+            {
+                try { await api.Send<object>("POST", "logout"); }
+                finally { SetAccount(null); }
+                UseManualLogin(enteredEmail);
+                Note("A conta salva foi alterada. Entre novamente com seu e-mail e sua senha.", true);
+                return;
+            }
+            bool savedChoice = SaveLoginChoice(result.user, enteredPassword, remember);
             SetAccount(result.user);
-            Note("Sessão iniciada no painel.");
+            Note(savedChoice ? "Sessão iniciada no painel." :
+                "Sessão iniciada, mas não foi possível atualizar as contas salvas.", !savedChoice);
+        }
+        catch (AccountApiException error)
+        {
+            if (selected != null && (error.Status == HttpStatusCode.Forbidden ||
+                error.Status == HttpStatusCode.BadRequest || error.Status == HttpStatusCode.Unauthorized))
+                UseManualLogin(enteredEmail);
+            throw;
         }
         finally { password.Clear(); }
     }
@@ -150,6 +197,10 @@ internal sealed partial class LauncherForm : Form
         var manage = Button("Gerenciar conta", OpenAccountSettings);
         CardButton(manage, new Padding(0, 0, 0, 8));
         signedInPanel.Controls.Add(manage);
+        var switchAccount = AsyncButton("Trocar de conta", SignOut);
+        CardButton(switchAccount, Padding.Empty);
+        LauncherTheme.Link(switchAccount);
+        signedInPanel.Controls.Add(switchAccount);
     }
 
     private async Task SignOut()
@@ -185,6 +236,11 @@ internal sealed partial class LauncherForm : Form
         ShowView(home, homeNav);
         if (user == null)
         {
+            if (activeHandoff != null)
+            {
+                activeHandoff.Dispose();
+                activeHandoff = null;
+            }
             api.Dispose();
             api = new AccountApi();
             pendingShiny.Clear();
@@ -200,6 +256,7 @@ internal sealed partial class LauncherForm : Form
             playerState.SelectedIndex = 0;
             page = 1;
             pages = 1;
+            RefreshSavedAccountPicker();
             return;
         }
         identity.Text = user.username;

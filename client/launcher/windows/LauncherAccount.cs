@@ -86,7 +86,7 @@ internal sealed partial class LauncherForm
             return;
         }
         await SaveAccountCredentials(new { change = "email", email = address, currentPassword = addressPassword.Text },
-            address, "E-mail atualizado. Entre com o novo endereço.");
+            address.ToLowerInvariant(), addressPassword.Text, "E-mail atualizado. Entre com o novo endereço.");
     }
 
     private async Task ChangeAccountPassword()
@@ -98,21 +98,23 @@ internal sealed partial class LauncherForm
             return;
         }
         await SaveAccountCredentials(new { change = "password", password = newPassword.Text, currentPassword = currentPassword.Text },
-            account.email, "Senha atualizada. Entre novamente com a nova senha.");
+            account.email, newPassword.Text, "Senha atualizada. Entre novamente com a nova senha.");
     }
 
-    private async Task SaveAccountCredentials(object change, string signInEmail, string confirmation)
+    private async Task SaveAccountCredentials(object change, string signInEmail, string signInPassword, string confirmation)
     {
         bool gameOpen = flash != null && !flash.HasExited;
         var message = "A alteração encerra as sessões desta conta. Você precisará entrar novamente.";
         if (gameOpen) message += " Salve o quintal antes de continuar.";
         if (!Confirm(message)) return;
 
+        var updated = new PlayerAccount { id = account.id, username = account.username, email = signInEmail };
         await api.Send<object>("PATCH", "credentials", change);
+        bool savedChoice = SaveLoginChoice(updated, signInPassword, true, existingOnly: true);
         if (gameOpen && !flash.HasExited) flash.CloseMainWindow();
         SetAccount(null);
         email.Text = signInEmail;
-        Note(confirmation);
+        Note(savedChoice ? confirmation : confirmation + " Não foi possível atualizar a conta salva.", !savedChoice);
     }
 
     private static FlowLayoutPanel SettingsCard(int width)
