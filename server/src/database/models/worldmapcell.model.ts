@@ -60,6 +60,9 @@ export class WorldMapCell {
   @Property({ type: Date, nullable: true })
   destroyed_at?: Date | null;
 
+  @Property({ type: "boolean", default: false })
+  suspended = false;
+
   @ManyToOne(() => World, { fieldName: 'world_id' })
   world!: World;
 

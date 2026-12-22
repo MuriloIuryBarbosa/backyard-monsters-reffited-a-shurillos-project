@@ -45,12 +45,13 @@ export const leaveWorld = async (user: User, save: Save, manager: PostgresEM = p
       world: worldid,
       map_version: MapRoomVersion.V3,
       base_type: EnumYardType.PLAYER,
+      suspended: false,
     });
 
     if (homeCell) await removeDefenders(em, worldid, homeCell, userid);
 
-    await em.nativeDelete(Save, { userid, type: BaseType.OUTPOST });
-    await em.nativeDelete(WorldMapCell, { uid: userid });
+    await em.nativeDelete(Save, { userid, type: BaseType.OUTPOST, worldid, suspended: false });
+    await em.nativeDelete(WorldMapCell, { uid: userid, world: worldid, suspended: false });
 
     save.worldid = null;
     save.usemap = 0;

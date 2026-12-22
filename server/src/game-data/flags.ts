@@ -91,6 +91,7 @@ export const getFlags = (settings: EventSettings, user: Pick<User, "save">, now 
     ...getDefaultFlags(),
     ...getInvasionFlags(settings.calendar, now),
     ...getReplayableEventFlags(settings.calendar, now),
+    maproom3: Number(settings.map3Enabled ?? true),
     krallen: Number(isKrallenOpen(settings, now) && !!user.save && isInKrallenMapRoom(user.save, rules)),
     krallen_min_town_hall: rules.minTownHall,
     krallen_duration: KRALLEN_ROUND_DAYS,

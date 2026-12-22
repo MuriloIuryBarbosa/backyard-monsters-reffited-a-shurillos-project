@@ -2,6 +2,8 @@ import { BaseUpdate } from "../../database/models/baseupdate.model.js";
 import { postgres } from "../../server.js";
 import { registerHelp } from "./registerHelp.js";
 import type { User } from "../../database/models/user.model.js";
+import { Save } from "../../database/models/save.model.js";
+import { permissionErr } from "../../errors/errors.js";
 
 export type BaseUpdateEvent = [timestamp: number, opcode: string, ...args: unknown[]];
 
@@ -27,6 +29,7 @@ const DELIVERY_FIELDS = ["id", "data", "sender.userid", "sender.username"] as co
  * @param {BaseUpdateEvent[]} events - The events as posted.
  */
 export const recordBaseUpdates = async (sender: User, baseid: string, events: BaseUpdateEvent[]) => {
+  if (await postgres.em.findOne(Save, { baseid, suspended: true })) throw permissionErr();
   for (const event of events) {
     const isHelp = event[1] === HELP_OPCODE;
     const counted = isHelp ? await registerHelp(baseid, Number(event[2]), sender.userid) : true;

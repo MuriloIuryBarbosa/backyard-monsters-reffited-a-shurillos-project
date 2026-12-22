@@ -32,6 +32,7 @@ export const leavePosition = async (user: User, save: Save) => {
       world: worldid,
       map_version: MapRoomVersion.V3,
       base_type: EnumYardType.PLAYER,
+      suspended: false,
     });
 
     if (!homeCell) return;

@@ -48,7 +48,7 @@ export const baseModeBuild = async (user: User, baseid: string, eventSettings: E
     const baseSave = await postgres.em.findOne(Save, { baseid });
 
     if (!baseSave) throw new Error(`Base save not found for baseid: ${baseid}`);
-    if (baseSave.userid !== user.userid) throw permissionErr();
+    if (baseSave.suspended || baseSave.userid !== user.userid) throw permissionErr();
     if (isAttackActive(baseSave)) throw baseUnderAttackErr();
 
     return baseSave;

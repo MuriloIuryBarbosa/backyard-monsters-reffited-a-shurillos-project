@@ -200,8 +200,10 @@ export const clearPendingInvites = async (userId: number): Promise<number> =>
  */
 const checkAllianceSpace = async (em: PostgresEM, allianceId: number) => {
   const members = await em.count(User, { alliance_id: allianceId });
+  const [parked] = await em.execute<{ count: number }[]>(
+    "SELECT count(*)::int AS count FROM bym.map_parked_yard WHERE alliance_id = ?", [allianceId]);
 
-  if (members >= MAX_ALLIANCE_MEMBERS) throw allianceFullErr();
+  if (members + parked.count >= MAX_ALLIANCE_MEMBERS) throw allianceFullErr();
 };
 
 /**

@@ -17,6 +17,7 @@ export const ownedResourceOutposts = (save: Save) => postgres.em.find(Save, {
   wmid: EnumYardType.RESOURCE,
   mapversion: MapRoomVersion.V3,
   worldid: save.worldid,
+  suspended: false,
 }, { fields: ["level"] });
 
 /** Returns the main yard resource pool with limits calculated from its current territory. */

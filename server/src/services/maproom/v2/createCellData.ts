@@ -22,7 +22,7 @@ export const createCellData = async (
   ctx: Context,
   cellOwners: Map<number, UserCellOwner> = new Map(),
 ) => {
-  if (cell.terrainHeight <= Terrain.WATER3) return { i: cell.terrainHeight };
+  if (cell.suspended || cell.terrainHeight <= Terrain.WATER3) return { i: cell.terrainHeight };
 
   // If it's a homebase cell or outpost
   if (cell.base_type >= 2) return await userCell(ctx, cell, cellOwners);

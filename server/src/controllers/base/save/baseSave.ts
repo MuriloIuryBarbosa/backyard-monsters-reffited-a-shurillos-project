@@ -69,7 +69,7 @@ export const baseSave: KoaController = async (ctx) => {
     return;
   }
 
-  if (!baseSave) throw saveFailureErr();
+  if (!baseSave || baseSave.suspended) throw saveFailureErr();
 
   const isOwner = baseSave.saveuserid === user.userid;
   const isOutpostOwner = isOwner && baseSave.type === BaseType.OUTPOST;

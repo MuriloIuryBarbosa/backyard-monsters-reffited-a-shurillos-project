@@ -18,8 +18,13 @@ type ExitShout = AllianceMessageType.KICKED | AllianceMessageType.LEFT;
  * @param {number} allianceId - The alliance being counted.
  * @returns {Promise<number>} The number of other members.
  */
-export const countOtherMembers = async (user: User, allianceId: number): Promise<number> =>
-  await postgres.em.count(User, { alliance_id: allianceId, userid: { $ne: user.userid } });
+export const countOtherMembers = async (user: User, allianceId: number): Promise<number> => {
+  const active = await postgres.em.count(User, { alliance_id: allianceId, userid: { $ne: user.userid } });
+  const [parked] = await postgres.em.execute<{ count: number }[]>(
+    "SELECT count(*)::int AS count FROM bym.map_parked_yard WHERE alliance_id = ? AND user_id <> ?",
+    [allianceId, user.userid]);
+  return active + parked.count;
+};
 
 /**
  * Adds a user to an alliance with the given role.

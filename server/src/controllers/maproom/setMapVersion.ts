@@ -7,6 +7,8 @@ import { joinOrCreateWorld } from "../../services/maproom/v2/joinOrCreateWorld.j
 import { leaveWorld } from "../../services/maproom/v2/leaveWorld.js";
 import { FilterFrontendKeys } from "../../utils/FrontendKey.js";
 import { MapRoomVersion } from "../../enums/MapRoom.js";
+import { isMap3Enabled, map3DisabledError, parkedMapYard } from "../../services/maproom/mapAvailability.js";
+import { ClientSafeError } from "../../middleware/clientSafeError.js";
 import { Status } from "../../enums/StatusCodes.js";
 import { joinNewWorldMap } from "../../services/maproom/v3/joinNewWorldMap.js";
 import { extractTownHall } from "../../utils/extractTownHall.js";
@@ -51,6 +53,12 @@ export const setMapVersion: KoaController = async (ctx) => {
   const { version } = SetMapVersionSchema.parse(ctx.request.body);
 
   if (!ctx.meetsDiscordAgeCheck) throw discordAgeErr();
+  if (version === MapRoomVersion.V3 && !await isMap3Enabled()) throw map3DisabledError();
+  if (version === MapRoomVersion.NONE && (
+    await parkedMapYard(postgres.em, user.userid, MapRoomVersion.V2) ||
+    await parkedMapYard(postgres.em, user.userid, MapRoomVersion.V3)
+  )) throw new ClientSafeError({ status: Status.CONFLICT,
+    message: "Seu território está reservado. Aguarde a próxima alternância do Mapa 3.", data: {} });
 
   switch (version) {
     case MapRoomVersion.NONE: {

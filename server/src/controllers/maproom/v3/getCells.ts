@@ -176,7 +176,7 @@ export const getMapRoomCells: KoaController = async (ctx) => {
     // Lazy-delete expired destroyed outpost cells and remove them from dbCellsByCoord
     // so Phase 5 treats those positions as empty and repopulates from generated data.
     for (const [key, dbCell] of dbCellsByCoord) {
-      if (!dbCell.destroyed_at) continue;
+      if (dbCell.suspended || !dbCell.destroyed_at) continue;
       if (Date.now() - dbCell.destroyed_at.getTime() < TRIBE_REGEN_TIME) continue;
 
       if (dbCell.save) postgres.em.remove(dbCell.save);

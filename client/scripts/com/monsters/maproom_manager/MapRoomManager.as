@@ -219,6 +219,10 @@ package com.monsters.maproom_manager {
         }
 
         public function UpgradeToMapRoom3():void {
+            if (GLOBAL._flags.hasOwnProperty("maproom3") && !Boolean(GLOBAL._flags.maproom3)) {
+                GLOBAL.Message("O Mapa 3 está temporariamente desativado.");
+                return;
+            }
             if (ALLIANCES._myAlliance != null) {
                 GLOBAL.Message(KEYS.Get("map_alliance_upgrade", {"v1": ALLIANCES._myAlliance.name}));
                 return;

@@ -16,6 +16,7 @@ internal sealed partial class LauncherForm
         sections.Controls.Add(AsyncButton("Configurar evento", EditCalendarEvent));
         sections.Controls.Add(AsyncButton("Caçada ao Krallen", EditEventSettings));
         sections.Controls.Add(AsyncButton("DAVE Club", EditDaveClub));
+        sections.Controls.Add(AsyncButton("Mapa 3", EditMap3));
         sections.Controls.Add(AsyncButton("Atualizar", LoadModerationEvents));
         var actions = Flow(false);
         actions.Controls.Add(AsyncButton("Pontuação Krallen", ShowKrallenScores));
@@ -41,7 +42,8 @@ internal sealed partial class LauncherForm
         string status = events.krallenOpen ? "Caçada ativa"
             : events.settings.krallenEnabled ? "Início em " + EventDate(events.settings.krallenStartAt) : "Caçada desativada";
         eventStatus.Text = status + "  ·  Fim da rodada " + EventDate(events.roundEnd)
-            + (events.pendingRules != null ? "  ·  Novas regras programadas" : "");
+            + (events.pendingRules != null ? "  ·  Novas regras programadas" : "")
+            + (events.settings.map3Enabled != false ? "  ·  Mapa 3 ativo" : "  ·  Mapa 3 pausado");
         eventRows.ClearSelection();
         ShowModerationSurface(eventsPanel, ModerationSection.Events);
         Note("Selecione um evento para configurar sua programação.");
@@ -165,6 +167,37 @@ internal sealed partial class LauncherForm
         Note("Configuração do DAVE Club atualizada.");
     }
 
+    private async Task EditMap3()
+    {
+        var data = await api.Send<ModerationEventsData>("GET", EventApi);
+        var maps = data.mapAvailability;
+        if (maps == null) { Note("Aguarde a atualização do servidor."); return; }
+        var enabled = data.settings.map3Enabled != false;
+        using (var dialog = EventDialog("Disponibilidade do Mapa 3", 620, 250))
+        {
+            var fields = Flow(true);
+            fields.Padding = new Padding(16);
+            fields.Controls.Add(Caption(enabled ? "Mapa 3 ativo" : "Mapa 3 pausado"));
+            fields.Controls.Add(Caption("Mapa 2: " + maps.map2Players + " quintais ativos · " + maps.parkedMap2 + " territórios reservados"));
+            fields.Controls.Add(Caption("Mapa 3: " + maps.map3Players + " quintais ativos · " + maps.parkedMap3 + " territórios reservados"));
+            var description = Caption("Os quintais e seu progresso acompanham os jogadores. Os territórios e postos avançados ficam reservados. Os jogadores afetados precisam salvar, fechar o jogo e aguardar o fim dos ataques.");
+            description.MaximumSize = new Size(570, 0);
+            fields.Controls.Add(description);
+            var toggle = LauncherTheme.Button(enabled ? "Desativar Mapa 3" : "Reativar Mapa 3");
+            toggle.Click += delegate
+            {
+                if (MessageBox.Show(dialog, enabled ? "Transferir temporariamente os jogadores para o Mapa 2?" : "Restaurar os territórios reservados do Mapa 3?",
+                    dialog.Text, MessageBoxButtons.YesNo) == DialogResult.Yes) dialog.DialogResult = DialogResult.OK;
+            };
+            fields.Controls.Add(EventDialogButtons(dialog, toggle));
+            dialog.Controls.Add(fields);
+            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        }
+        await api.Send<object>("PATCH", EventApi, new { data.settings.revision, @event = "map3", enabled = !enabled });
+        await LoadModerationEvents();
+        Note("Disponibilidade do Mapa 3 atualizada.");
+    }
+
     private async Task ShowKrallenScores()
     {
         var data = await api.Send<ModerationEventsData>("GET", EventApi);
@@ -285,6 +318,7 @@ internal sealed partial class LauncherForm
 
 public sealed class ModerationEventsData
 {
+    public MapAvailabilityData mapAvailability { get; set; }
     public EventSettingsData settings { get; set; }
     public KrallenRulesData currentRules { get; set; }
     public KrallenRulesData pendingRules { get; set; }
@@ -301,6 +335,15 @@ public sealed class EventSettingsData
     public bool krallenEnabled { get; set; }
     public long krallenStartAt { get; set; }
     public bool daveClubEnabled { get; set; }
+    public bool? map3Enabled { get; set; }
+}
+
+public sealed class MapAvailabilityData
+{
+    public int map2Players { get; set; }
+    public int map3Players { get; set; }
+    public int parkedMap2 { get; set; }
+    public int parkedMap3 { get; set; }
 }
 
 public sealed class CalendarEventData

@@ -20,6 +20,7 @@ import { requireDiscord } from "../../config/AccountPolicy.js";
 import { SessionType } from "../../enums/SessionType.js";
 import { fetchDiscordAvatar } from "../../services/discord/fetchDiscordAvatar.js";
 import { radioAlertSettings } from "../../services/user/radioAlertSettings.js";
+import { markMapActivity, withMapPolicyReadLock } from "../../services/maproom/mapPolicyLock.js";
 
 type SessionLifetime = NonNullable<SignOptions["expiresIn"]>;
 
@@ -104,7 +105,12 @@ export const issueSessionToken = async (
     process.env.SECRET_KEY!,
     { expiresIn: (process.env.SESSION_LIFETIME || "30d") as SessionLifetime },
   );
-  await redis.setex(sessionTokenKey(sessionType, user.email, sessionId), sessionTtlSeconds(token), token);
+  const store = () => redis.setex(sessionTokenKey(sessionType, user.email, sessionId), sessionTtlSeconds(token), token);
+  if (sessionType === SessionType.GAME) await withMapPolicyReadLock(async () => {
+    await store();
+    await markMapActivity(user.userid);
+  });
+  else await store();
   return token;
 };
 

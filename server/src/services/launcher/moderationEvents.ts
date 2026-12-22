@@ -13,6 +13,7 @@ import { GameEvent } from "../../enums/GameEvent.js";
 import { calendarControl } from "../../config/EventCalendarConfig.js";
 import { moderationCalendar } from "../events/calendar/calendarManagement.js";
 import { getScheduledEvent } from "../events/calendar/eventCalendar.js";
+import { mapAvailabilitySummary, setMap3Availability } from "../maproom/mapAvailability.js";
 
 const maxScore = 2_147_483_647;
 const unixTime = z.number().int().min(946684800).max(4_102_444_800);
@@ -36,6 +37,7 @@ export const updateEventSettingsSchema = z.union([
   z.strictObject({ revision: z.number().int().nonnegative(), event: z.enum(GameEvent),
     enabled: z.boolean(), startAt: z.union([unixTime, z.literal("now"), z.null()]) }),
   z.strictObject({ revision: z.number().int().nonnegative(), event: z.literal("daveClub"), enabled: z.boolean() }),
+  z.strictObject({ revision: z.number().int().nonnegative(), event: z.literal("map3"), enabled: z.boolean() }),
 ]);
 
 const conflict = () => new ClientSafeError({
@@ -62,7 +64,7 @@ export const moderationEvents = async () => {
   const { schedule: _schedule, calendar, ...publicSettings } = settings;
   return { settings: publicSettings, currentRules, pendingRules: pending?.rules ?? null,
     roundEnd, krallenOpen: isKrallenOpen(settings, now), scores, now,
-    events: moderationCalendar(calendar ?? {}, now) };
+    events: moderationCalendar(calendar ?? {}, now), mapAvailability: await mapAvailabilitySummary() };
 };
 
 export const updateModerationEventSettings = async (actor: number, input: z.infer<typeof updateEventSettingsSchema>) => {
@@ -71,6 +73,11 @@ export const updateModerationEventSettings = async (actor: number, input: z.infe
 
   const now = getCurrentDateTime();
   if ("event" in input) {
+    if (input.event === "map3") {
+      await setMap3Availability(actor, input.revision, input.enabled);
+      logger.info("Moderator {actor} updated Map Room 3 availability to {enabled}", { actor, enabled: input.enabled });
+      return;
+    }
     let result: { revision: number }[];
     if (input.event === "daveClub") {
       result = await postgres.em.getConnection().execute(`

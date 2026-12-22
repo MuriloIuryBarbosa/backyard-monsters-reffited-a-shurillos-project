@@ -4,6 +4,7 @@ import website from "./website.routes.js";
 import { logRequest } from "./middleware/logRequest.js";
 import { apiVersion } from "./middleware/apiVersioning.js";
 import { verifyUserAuth, verifyAccountStatus } from "./middleware/auth.js";
+import { requireMap3Enabled } from "./services/maproom/mapAvailability.js";
 import { verifyApiConsumer } from "./middleware/apiConsumer.js";
 import {
   changeUsernameLimiter,
@@ -188,12 +189,12 @@ router.post("/api/:apiVersion/player/savebookmarks", apiVersion, verifyUserAuth,
 /**  ────────────────────────────────────────────────
 * 📦 Map Room 3
 * ──────────────────────────────────────────────── */
-router.post("/worldmapv3/initworldmap", verifyUserAuth, verifyAccountStatus, logRequest, initialPlayerCellData);
-router.get("/worldmapv3/initworldmap", verifyUserAuth, verifyAccountStatus, logRequest, initialPlayerCellData);
-router.post("/worldmapv3/getcells", verifyUserAuth, verifyAccountStatus, getCellsLimiter, logRequest, getMapRoomCells);
-router.get("/worldmapv3/relocate", verifyUserAuth, verifyAccountStatus, logRequest, relocate);
-router.post("/worldmapv3/relocate", verifyUserAuth, verifyAccountStatus, logRequest, relocate);
-router.get("/worldmapv3/getfriendinfo", verifyUserAuth, verifyAccountStatus, getFriendInfo);
+router.post("/worldmapv3/initworldmap", verifyUserAuth, verifyAccountStatus, requireMap3Enabled, logRequest, initialPlayerCellData);
+router.get("/worldmapv3/initworldmap", verifyUserAuth, verifyAccountStatus, requireMap3Enabled, logRequest, initialPlayerCellData);
+router.post("/worldmapv3/getcells", verifyUserAuth, verifyAccountStatus, requireMap3Enabled, getCellsLimiter, logRequest, getMapRoomCells);
+router.get("/worldmapv3/relocate", verifyUserAuth, verifyAccountStatus, requireMap3Enabled, logRequest, relocate);
+router.post("/worldmapv3/relocate", verifyUserAuth, verifyAccountStatus, requireMap3Enabled, logRequest, relocate);
+router.get("/worldmapv3/getfriendinfo", verifyUserAuth, verifyAccountStatus, requireMap3Enabled, getFriendInfo);
 router.get("/worldmapv3/setmapversion", verifyUserAuth, verifyAccountStatus, logRequest, setMapVersion);
 router.post("/worldmapv3/setmapversion", verifyUserAuth, verifyAccountStatus, logRequest, setMapVersion);
 

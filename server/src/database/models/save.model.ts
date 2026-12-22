@@ -207,6 +207,9 @@ export class Save {
   @Property({ type: 'number', default: MapRoomVersion.V1 })
   mapversion: Opt<number> = MapRoomVersion.V1;
 
+  @Property({ type: "boolean", default: false })
+  suspended: Opt<boolean> = false;
+
   @Property({ type: 'boolean', default: false })
   mr2upgraded: Opt<boolean> = false;
 

@@ -23,6 +23,7 @@ import { recordAttack } from "../../../../services/maproom/attackHistory.js";
 import { addNeighbours, areNeighbours } from "../../../../services/maproom/neighbours/neighbours.js";
 import { levelGapFor, requireAttackLevel, type RequireAttackLevel } from "../../../../services/maproom/attackPermission.js";
 import { isShinyLocked } from "../../../../services/user/shinyLock.js";
+import { guardReservedTerritory } from "../../../../services/maproom/mapAvailability.js";
 import {
   generateNoise,
   getTerrainHeight,
@@ -53,6 +54,8 @@ interface BaseModeAttack {
  */
 export const baseModeAttack = async ({ user, baseid, mapversion, attackCost }: BaseModeAttack) => {
   const userSave = user.save!;
+  if (mapversion !== MapRoomVersion.V1 && userSave.mapversion !== mapversion) throw playerLeftMapRoomErr();
+  await guardReservedTerritory(baseid, userSave.worldid, mapversion);
   let save: Save | null = null;
 
   if (mapversion === MapRoomVersion.V1 && MR1_TRIBE_IDS.has(baseid)) {
@@ -63,6 +66,8 @@ export const baseModeAttack = async ({ user, baseid, mapversion, attackCost }: B
   }
 
   if (!save) throw new Error(`Save not found for baseid: ${baseid}`);
+  if (save.suspended || (mapversion !== MapRoomVersion.V1 && save.type !== BaseType.TRIBE &&
+    (save.worldid !== userSave.worldid || save.mapversion !== mapversion))) throw playerLeftMapRoomErr();
 
   let permission = AttackPermission.ATTACKABLE;
 
@@ -129,7 +134,8 @@ export const baseModeAttack = async ({ user, baseid, mapversion, attackCost }: B
   save.attackid = Math.floor(Math.random() * 99999) + 1;
 
   if (mapversion !== MapRoomVersion.V1) {
-    let cell = await postgres.em.findOne(WorldMapCell, { baseid });
+    let cell = await postgres.em.findOne(WorldMapCell, { baseid, world: userSave.worldid!,
+      map_version: mapversion, suspended: false });
 
     if (!cell) {
       const cellX = parseInt(baseid.slice(-6, -3));

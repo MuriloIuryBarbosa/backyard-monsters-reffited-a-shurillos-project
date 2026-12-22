@@ -27,6 +27,7 @@ export const createCellData = async (
   ctx: Context,
   cellOwners: Map<number, PlayerCellOwner> = new Map(),
 ): Promise<CellData> => {
+  if (cell.suspended) return terrainCell({ x: cell.x, y: cell.y, i: cell.terrainHeight });
   if (cell.uid > 0) return await playerCell(ctx, cell, cellOwners);
 
   switch (cell.base_type) {

@@ -5,6 +5,9 @@ import { postgres } from "../../../../server.js";
 import { tribeSaveHandler } from "../../../../services/maproom/tribeSaveHandler.js";
 import { getCurrentDateTime } from "../../../../utils/getCurrentDateTime.js";
 import { MR1_TRIBE_IDS } from "../../../../game-data/tribes/v1/index.js";
+import { BaseType } from "../../../../enums/Base.js";
+import { guardReservedTerritory } from "../../../../services/maproom/mapAvailability.js";
+import { playerLeftMapRoomErr } from "../../../../errors/errors.js";
 
 /**
  * The expiration time for a wild monster save in seconds.
@@ -25,11 +28,14 @@ export const baseModeView = async (baseid: string, mapversion: MapRoomVersion = 
   if (mapversion === MapRoomVersion.V1 && MR1_TRIBE_IDS.has(baseid))
     return tribeSaveHandler(baseid, mapversion, worldid, user);
 
+  await guardReservedTerritory(baseid, worldid, mapversion);
   let save = await postgres.em.findOne(Save, { baseid });
+  if (save?.suspended || (save?.type === BaseType.OUTPOST && save.mapversion !== mapversion))
+    throw playerLeftMapRoomErr();
 
   if (!save) save = await tribeSaveHandler(baseid, mapversion, worldid, user);
 
-  if (mapversion !== MapRoomVersion.V3 && save && save.wmid !== 0) {
+  if (mapversion !== MapRoomVersion.V3 && save?.type === BaseType.TRIBE && save.wmid !== 0) {
     const currentTimestamp = getCurrentDateTime();
 
     if (currentTimestamp - save.savetime > WILD_MONSTER_EXPIRATION) {

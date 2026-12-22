@@ -161,7 +161,7 @@ export const acceptMigrateInvite = async (user: User, baseid: string, threadid: 
 
     const destination = await em.findOne(WorldMapCell, {
       cellid: outpostCell.cellid, baseid, uid: inviterId, world: world.uuid,
-      base_type: MapRoomCell.OUTPOST, map_version: MapRoomVersion.V2,
+      base_type: MapRoomCell.OUTPOST, map_version: MapRoomVersion.V2, suspended: false,
     }, { lockMode: LockMode.PESSIMISTIC_WRITE, populate: ["save"], refresh: true });
     if (!destination?.save) throw loadFailureErr();
 

@@ -193,13 +193,33 @@ async function daveClub({ api, root, run, feedback }) {
 
 async function eventManagement(context, initial = "calendar") {
   const { root, run } = context;
-  const views = { calendar, krallen, daveClub };
+  const views = { calendar, krallen, daveClub, map3 };
   async function show(section) {
     const host = element("div", { className: "section-stack" }, note("Carregando…"));
-    root.replaceChildren(heading("Eventos"), choices({ calendar: "Calendário", krallen: "Caçada ao Krallen", daveClub: "DAVE Club" }, section, run(show)), host);
+    root.replaceChildren(heading("Eventos"), choices({ calendar: "Calendário", krallen: "Caçada ao Krallen", daveClub: "DAVE Club", map3: "Mapa 3" }, section, run(show)), host);
     await views[section]({ ...context, root: host });
   }
   await show(initial);
+}
+
+async function map3({ api, root, run, feedback }) {
+  const route = "moderation/events";
+  async function load() {
+    const { settings, mapAvailability: maps } = await api(route);
+    const enabled = settings.map3Enabled !== false;
+    root.replaceChildren(heading("Disponibilidade do Mapa 3", "h3"),
+      note(enabled ? "Mapa 3 ativo" : "Mapa 3 pausado"),
+      note(`Mapa 2 — ${number(maps.map2Players)} quintais ativos, ${number(maps.parkedMap2)} territórios reservados`),
+      note(`Mapa 3 — ${number(maps.map3Players)} quintais ativos, ${number(maps.parkedMap3)} territórios reservados`),
+      note("Os quintais e seu progresso acompanham os jogadores. Os territórios e postos avançados ficam reservados em cada mapa. Para alternar, os jogadores afetados precisam salvar e fechar o jogo e os ataques precisam terminar."),
+      actions(action(enabled ? "Desativar Mapa 3" : "Reativar Mapa 3", run(async () => {
+        if (!window.confirm(enabled ? "Transferir os jogadores do Mapa 3 para o Mapa 2 temporariamente?" : "Restaurar os territórios reservados do Mapa 3?")) return;
+        await api(route, "PATCH", { revision: settings.revision, event: "map3", enabled: !enabled });
+        await load();
+        feedback("Disponibilidade do Mapa 3 atualizada.");
+      })), action("Atualizar", run(load))));
+  }
+  await load();
 }
 
 async function shiny({ api, root, run, feedback }) {

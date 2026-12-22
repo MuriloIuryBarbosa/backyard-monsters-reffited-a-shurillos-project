@@ -57,7 +57,7 @@ export type TakeoverResult = Promise<TakeoverData | null>;
 export const takeoverCellMR3 = async (baseSave: Save, attacker: Save): TakeoverResult => {
   const { baseid, wmid, level } = baseSave;
 
-  if (!isMR3Structure(wmid)) return null;
+  if (baseSave.suspended || !isMR3Structure(wmid)) return null;
 
   const cell = await postgres.em.transactional(async (em) => {
     const { userid, worldid } = attacker;
@@ -67,6 +67,7 @@ export const takeoverCellMR3 = async (baseSave: Save, attacker: Save): TakeoverR
       baseid,
       world: worldid,
       map_version: MapRoomVersion.V3,
+      suspended: false,
     }, { lockMode: LockMode.PESSIMISTIC_WRITE });
 
     const previousOwnerId = baseSave.type === BaseType.OUTPOST ? baseSave.saveuserid : 0;

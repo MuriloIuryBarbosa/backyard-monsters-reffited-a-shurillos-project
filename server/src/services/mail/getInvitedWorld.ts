@@ -34,6 +34,7 @@ export const getInvitedWorld = async (userid: number, worldid: string): Promise<
     base_type: MapRoomCell.OUTPOST,
     map_version: MapRoomVersion.V2,
     world: worldid,
+    suspended: false,
   }
 
   const outpost = await postgres.em.findOne(WorldMapCell, where);

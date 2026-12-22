@@ -45,6 +45,7 @@ export const takeoverCell: KoaController = async (ctx) => {
       baseid,
       world: worldid,
       map_version: MapRoomVersion.V2,
+      suspended: false,
     }, { lockMode: LockMode.PESSIMISTIC_WRITE });
 
     if (!cell) throw takeoverCellErr();

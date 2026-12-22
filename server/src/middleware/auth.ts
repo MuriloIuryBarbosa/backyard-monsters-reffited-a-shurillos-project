@@ -12,6 +12,7 @@ import { requireDiscord } from "../config/AccountPolicy.js";
 import { isDiscordAccountOldEnough } from "../services/discord/discordAccountStatus.js";
 import { SessionType } from "../enums/SessionType.js";
 import { logger } from "../utils/logger.js";
+import { markMapActivity, withMapPolicyReadLock } from "../services/maproom/mapPolicyLock.js";
 
 export interface JwtClaims {
   user: {
@@ -69,8 +70,11 @@ export const verifyUserAuth = async (ctx: Context, next: Next) => {
 
   if (!authHeader || !authHeader.startsWith("Bearer ")) throw authFailureErr();
 
-  await authenticateSession(ctx, authHeader.slice("Bearer ".length));
-  await next();
+  await withMapPolicyReadLock(async () => {
+    await authenticateSession(ctx, authHeader.slice("Bearer ".length));
+    if (ctx.sessionType === SessionType.GAME) await markMapActivity(ctx.authUser.userid);
+    await next();
+  });
 };
 
 export const authenticateSession = async (ctx: Context, token: string) => {

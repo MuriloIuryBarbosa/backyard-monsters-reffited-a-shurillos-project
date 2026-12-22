@@ -83,6 +83,8 @@ export const SNAPSHOT_MAX_AGE_SECONDS = SNAPSHOT_TTL_MS / 1000;
 
 const snapshotCache = new Map<string, CachedSnapshot>();
 
+export const invalidateWorldSnapshots = () => snapshotCache.clear();
+
 /**
  * Builds a world's occupancy snapshot from the database.
  *
@@ -116,6 +118,7 @@ const buildSnapshot = async (worldid: string): Promise<WorldSnapshot> => {
       map_version: MapRoomVersion.V2,
       base_type: { $gte: MapRoomCell.WM },
       destroyed_at: null,
+      suspended: false,
     })
     .orderBy({ x: "asc", y: "asc" })
     .execute<CellRow[]>("all");

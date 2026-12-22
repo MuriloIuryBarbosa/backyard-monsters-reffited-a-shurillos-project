@@ -48,7 +48,8 @@ export const transferMonsters: KoaController = async (ctx) => {
   }
 
   // Verify that both bases belong to the same user
-  if (fromBase.saveuserid !== toBase.saveuserid) {
+  if (fromBase.suspended || toBase.suspended || fromBase.saveuserid !== ctx.authUser.userid ||
+      fromBase.saveuserid !== toBase.saveuserid || fromBase.worldid !== toBase.worldid) {
     ctx.status = Status.FORBIDDEN;
     ctx.body = { error: 1 };
     throw new Error(`Bases belong to different users. From: ${frombaseid} with SaveId: ${fromBase.saveuserid}, To: ${tobaseid} with SaveId: ${toBase.saveuserid}`);
