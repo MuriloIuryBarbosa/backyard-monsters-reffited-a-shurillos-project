@@ -1,0 +1,40 @@
+* { box-sizing: border-box; }
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+body { font-family: "Trebuchet MS", sans-serif; color: #fff8df; background: #192b21; }
+button { font: inherit; cursor: pointer; }
+.game, canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+canvas { display: block; }
+.hud { position: absolute; inset: 24px 28px auto; display: flex; justify-content: space-between; gap: 15px; pointer-events: none; text-shadow: 0 2px 6px #1c2719; }
+h1 { margin: 3px 0; font-size: 30px; }
+.eyebrow { color: #e7d99a; font-size: 10px; font-weight: bold; letter-spacing: .16em; }
+.resources { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.resources span { background: #263d2be8; border: 1px solid #a2b16c; border-radius: 9px; padding: 10px 12px; font-size: 13px; }
+.resources strong { color: #ffe38a; margin-left: 5px; }
+.crosshair { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 28px; color: white; text-shadow: 0 1px 5px black; pointer-events: none; }
+.prompt { position: absolute; bottom: 80px; left: 50%; transform: translateX(-50%); padding: 10px 16px; border-radius: 8px; background: #1d3024e8; text-align: center; white-space: nowrap; }
+.prompt:empty { display: none; }
+footer { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); width: max-content; max-width: 95%; color: #f5efd7; font-size: 12px; text-align: center; text-shadow: 0 1px 4px #172017; }
+footer span { color: #e3c66a; padding: 0 5px; }
+.intro { position: absolute; inset: 0; display: grid; place-items: center; background: #0c2118a8; padding: 20px; }
+.intro[hidden], .panel[hidden], .error[hidden] { display: none; }
+.intro-card, .panel { background: #243a2eee; border: 1px solid #a1ae6d; box-shadow: 0 14px 40px #10201588; border-radius: 16px; }
+.intro-card { width: min(510px, 100%); padding: 35px; text-align: center; }
+.intro-card h2 { font-size: 32px; margin: 10px 0; }
+p { line-height: 1.5; color: #e6ebd6; }
+.intro-card small { display: block; margin-top: 18px; color: #c4cfb0; line-height: 1.5; }
+.primary { border: 1px solid #ffde7f; border-radius: 8px; padding: 12px 19px; color: #38290f; background: #edbd56; font-weight: bold; }
+.primary:hover { background: #ffda7e; }
+.primary:disabled { opacity: .55; cursor: not-allowed; }
+.panel { position: absolute; right: 28px; top: 110px; width: min(320px, calc(100% - 40px)); padding: 24px; }
+.panel h2 { margin: 7px 25px 10px 0; }
+.panel p { font-size: 14px; }
+.close { position: absolute; right: 14px; top: 10px; color: white; border: 0; background: none; font-size: 28px; }
+#feedback { color: #ffe38a; min-height: 1.5em; }
+.error { position: absolute; inset: 0; display: grid; place-items: center; padding: 30px; background: #311d18; text-align: center; }
+@media (max-width: 600px) {
+  .hud { inset: 15px; }
+  h1 { font-size: 23px; }
+  .resources { max-width: 230px; gap: 4px; }
+  .resources span { padding: 7px; font-size: 11px; }
+  .panel { right: 20px; top: 95px; }
+}

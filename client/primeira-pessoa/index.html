@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quintal em primeira pessoa — protótipo</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game">
+    <canvas id="view" aria-label="Vista do quintal em primeira pessoa"></canvas>
+    <header class="hud">
+      <div><span class="eyebrow">EXPERIMENTO 2,5D</span><h1>Meu Quintal</h1></div>
+      <div class="resources" aria-label="Recursos simulados">
+        <span>Pedras <strong id="stones">0</strong></span>
+        <span>Gosma <strong id="goo">0</strong></span>
+        <span>Monstros <strong id="monsters">0</strong></span>
+      </div>
+    </header>
+    <div class="crosshair" aria-hidden="true">+</div>
+    <div id="prompt" class="prompt" aria-live="polite"></div>
+    <aside id="panel" class="panel" hidden>
+      <button id="close" class="close" aria-label="Fechar">×</button>
+      <span class="eyebrow">CONSTRUÇÃO</span>
+      <h2 id="building-name"></h2>
+      <p id="building-description"></p>
+      <p id="building-status"></p>
+      <button id="action" class="primary"></button>
+      <p id="feedback" role="status"></p>
+    </aside>
+    <section id="intro" class="intro">
+      <div class="intro-card">
+        <span class="eyebrow">UM NOVO OLHAR SOBRE O QUINTAL</span>
+        <h2>Entre no seu quintal</h2>
+        <p>Uma experiência inicial em primeira pessoa com a atmosfera e os personagens do jogo original.</p>
+        <p><strong>W A S D</strong> para andar · <strong>mouse ou setas</strong> para olhar · <strong>E</strong> para interagir</p>
+        <button id="start" class="primary">Explorar o quintal</button>
+        <small>Protótipo isolado: progresso temporário, sem conta ou conexão com o servidor.</small>
+      </div>
+    </section>
+    <footer>WASD mover <span>·</span> mouse / setas olhar <span>·</span> E interagir <span>·</span> Esc liberar mouse</footer>
+    <div id="error" class="error" role="alert" hidden></div>
+  </main>
+  <script type="module" src="game.js"></script>
+</body>
+</html>

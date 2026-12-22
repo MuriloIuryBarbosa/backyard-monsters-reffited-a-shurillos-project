@@ -18,6 +18,18 @@ O launcher mostra **Buscando atualizações** enquanto consulta a versão estáv
 
 A atualização automática está disponível a partir da versão **1.3.0**. Quem usa uma versão anterior precisa instalar a versão atual pelo link acima uma vez.
 
+### Protótipo em primeira pessoa
+
+Para experimentar localmente a versão 2,5D em desenvolvimento, instale o Bun e execute na raiz do repositório:
+
+```powershell
+bun client\primeira-pessoa\serve.mjs
+```
+
+Abra `http://127.0.0.1:4177/`. Use WASD para andar, o mouse ou as setas para olhar e E para interagir. Clique novamente na cena para capturar o mouse; Esc libera o cursor. Encerre o servidor com Ctrl+C.
+
+O protótipo reutiliza imagens existentes e permite recolher recursos, melhorar o Centro da Cidade e incubar um monstro. É uma simulação isolada, sem login, servidor ou progresso persistente; recarregar a página reinicia o quintal. As construções são sprites vistos de fora, não interiores navegáveis. Ele não substitui o jogo tradicional nem implementa todas as suas mecânicas.
+
 ## Comunidade e jogo
 
 - **Amigos, convites e presentes.** Gere um código de indicação no launcher ou no painel, compartilhe com novos jogadores e receba 5.000 Shiny por cadastro confirmado. Envie presentes para amigos a cada 24 horas. Os botões de amizade e presentes do jogo abrem a área correspondente no launcher.
