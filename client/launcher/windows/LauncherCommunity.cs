@@ -18,7 +18,7 @@ internal sealed partial class LauncherForm
         Dock = DockStyle.Right, Width = 275, TextAlign = ContentAlignment.MiddleRight, AutoEllipsis = true,
         ForeColor = LauncherTheme.Accent, LinkColor = LauncherTheme.Accent, ActiveLinkColor = LauncherTheme.Paper,
         LinkBehavior = LinkBehavior.AlwaysUnderline, Font = LauncherTheme.Strong, LinkArea = new LinkArea(0, 0),
-        AccessibleName = "Ver jogadores online",
+        AccessibleName = "Contas cadastradas e online", Text = "Atualizando contadores…",
     };
     private readonly Timer overviewTimer = new Timer { Interval = 30000 };
     private readonly Panel newsReader = new Panel { Dock = DockStyle.Fill, BackColor = LauncherTheme.Surface, Padding = new Padding(18) };
@@ -32,7 +32,8 @@ internal sealed partial class LauncherForm
     private Button[] rankCategories;
     private RankingCategory rankingCategory;
     private int rankingPage = 1;
-    private AccountApi fetchingOverview;
+    private bool fetchingOverview;
+    private ServerOverview lastOverview;
     private AccountApi refreshingNews;
     private long newsRequest;
     private NewsArticle[] renderedNews;
@@ -177,36 +178,46 @@ internal sealed partial class LauncherForm
 
     private async void RefreshOverview(object sender, EventArgs e)
     {
-        if (account == null || fetchingOverview == api) return;
-        var requestApi = api;
-        fetchingOverview = requestApi;
+        if (!UiActive || fetchingOverview) return;
+        fetchingOverview = true;
         try
         {
-            var overview = await requestApi.Send<ServerOverview>("GET", "overview");
-            if (requestApi == api && account != null && !IsDisposed)
+            var overview = await publicHomeApi.Send<ServerOverview>("GET", "overview", cancellation: closing.Token);
+            if (UiActive)
                 SetServerCounts(overview.registered, overview.online);
         }
         catch (Exception)
         {
-            if (requestApi == api && account != null && !IsDisposed)
+            if (UiActive && lastOverview == null)
             {
                 serverCounters.LinkArea = new LinkArea(0, 0);
                 serverCounters.Text = "Contadores indisponíveis";
             }
         }
-        finally { if (fetchingOverview == requestApi) fetchingOverview = null; }
+        finally { fetchingOverview = false; }
     }
 
     private void SetServerCounts(int registered, int online)
     {
-        string totals = registered.ToString("N0") + " cadastrados   •   ";
-        string onlineText = online.ToString("N0") + " online";
+        lastOverview = new ServerOverview { registered = registered, online = online };
+        UpdateServerCountLink();
+    }
+
+    private void UpdateServerCountLink()
+    {
+        serverCounters.LinkArea = new LinkArea(0, 0);
+        serverCounters.TabStop = account != null && lastOverview != null;
+        serverCounters.AccessibleName = account == null ? "Contas cadastradas e online" : "Contas cadastradas e online. Ver jogadores online";
+        if (lastOverview == null) return;
+        string totals = lastOverview.registered.ToString("N0") + " contas cadastradas   •   ";
+        string onlineText = lastOverview.online.ToString("N0") + " online";
         serverCounters.Text = totals + onlineText;
-        serverCounters.LinkArea = new LinkArea(totals.Length, onlineText.Length);
+        if (account != null) serverCounters.LinkArea = new LinkArea(totals.Length, onlineText.Length);
     }
 
     private async Task ShowOnlinePlayers()
     {
+        if (account == null) return;
         var requestApi = api;
         var presence = await requestApi.Send<ServerPresence>("GET", "overview/online");
         if (requestApi != api || account == null || IsDisposed) return;

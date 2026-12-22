@@ -47,6 +47,7 @@ import {
 import { monthlyShinySchema } from "./services/launcher/monthlyShiny.js";
 import { logger } from "./utils/logger.js";
 import { changeNewsArticle, createNewsDraft, launcherNews, moderationNews, newsChangeSchema, newsDraftSchema } from "./services/launcher/news.js";
+import { carouselRevisionSchema, carouselSlotSchema, carouselUpdateSchema, launcherCarousel, launcherCarouselImage, updateCarouselSlot } from "./services/launcher/carousel.js";
 import { getReferralInvite } from "./services/launcher/referrals.js";
 
 const website = new Router({ prefix: "/account" });
@@ -290,6 +291,12 @@ website.get("/overview", publicReadLimiter, async (ctx) => {
 website.get("/overview/online", websiteAuth, publicReadLimiter, async (ctx) => {
   ctx.body = await launcherPresence();
 });
+website.get("/launcher-carousel", publicReadLimiter, async (ctx) => {
+  ctx.body = await launcherCarousel();
+});
+website.get("/launcher-carousel/:slot/image", publicReadLimiter, async (ctx) => {
+  ctx.body = await launcherCarouselImage(carouselSlotSchema.parse(ctx.params.slot), carouselRevisionSchema.parse(ctx.query.revision));
+});
 website.get("/ranking", websiteAuth, publicReadLimiter, async (ctx) => {
   const page = rankingPage.parse(ctx.query.page);
   const category = rankingCategory.parse(ctx.query.type);
@@ -329,6 +336,15 @@ website.post("/moderation/fan-quest/:id/approve", sameOrigin, websiteAuth, moder
 
 website.get("/moderation/news", websiteAuth, moderatorOnly, publicReadLimiter, async (ctx) => {
   ctx.body = await moderationNews(rankingPage.parse(ctx.query.page));
+});
+website.get("/moderation/launcher-carousel", websiteAuth, moderatorOnly, publicReadLimiter, async (ctx) => {
+  ctx.body = await launcherCarousel(true);
+});
+website.get("/moderation/launcher-carousel/:slot/image", websiteAuth, moderatorOnly, publicReadLimiter, async (ctx) => {
+  ctx.body = await launcherCarouselImage(carouselSlotSchema.parse(ctx.params.slot), carouselRevisionSchema.parse(ctx.query.revision), true);
+});
+website.put("/moderation/launcher-carousel/:slot", sameOrigin, websiteAuth, moderatorOnly, async (ctx) => {
+  ctx.body = await updateCarouselSlot(ctx.authUser.userid, carouselSlotSchema.parse(ctx.params.slot), carouselUpdateSchema.parse(ctx.request.body));
 });
 
 website.post("/moderation/news", sameOrigin, websiteAuth, moderatorOnly, async (ctx) => {

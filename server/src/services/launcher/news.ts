@@ -46,7 +46,7 @@ export async function moderationNews(page: number) {
   return { articles: rows.slice(0, pageSize), hasMore: rows.length > pageSize };
 }
 
-function withNewsModerator<T>(actor: number, work: (em: PostgresEM) => Promise<T>) {
+export function withNewsModerator<T>(actor: number, work: (em: PostgresEM) => Promise<T>) {
   return postgres.em.transactional(async (em) => {
     const [moderator] = await em.execute(`SELECT userid FROM bym."user"
       WHERE userid = ? AND server_role = ? AND NOT banned AND archived_at IS NULL FOR SHARE`, [actor, ServerRole.MODERATOR]);

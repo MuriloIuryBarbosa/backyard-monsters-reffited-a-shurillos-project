@@ -83,7 +83,14 @@ internal sealed partial class LauncherForm : Form
         BuildShell();
         SetAccount(null);
         Note("");
-        Shown += async delegate { await Perform(ShowStartupUpdate); };
+        Shown += async delegate
+        {
+            overviewTimer.Start();
+            carouselTimer.Start();
+            RefreshOverview(this, EventArgs.Empty);
+            RefreshCarousel(this, EventArgs.Empty);
+            await Perform(ShowStartupUpdate);
+        };
     }
 
     private void BuildLogin()
@@ -201,6 +208,9 @@ internal sealed partial class LauncherForm : Form
         var manage = Button("Gerenciar conta", OpenAccountSettings);
         CardButton(manage, new Padding(0, 0, 0, 8));
         signedInPanel.Controls.Add(manage);
+        editCarouselButton = AsyncButton("Editar carrossel de notícias", EditCarousel);
+        CardButton(editCarouselButton, new Padding(0, 0, 0, 8));
+        signedInPanel.Controls.Add(editCarouselButton);
         var switchAccount = AsyncButton("Trocar de conta", SignOut);
         CardButton(switchAccount, Padding.Empty);
         LauncherTheme.Link(switchAccount);
@@ -997,6 +1007,8 @@ internal sealed partial class LauncherForm : Form
         closing.Dispose();
         if (activeHandoff != null) activeHandoff.Dispose();
         overviewTimer.Dispose();
+        DisposeCarousel();
+        publicHomeApi.Dispose();
         incomingFriendsTimer.Dispose();
         api.Dispose();
         if (flash != null) flash.Dispose();

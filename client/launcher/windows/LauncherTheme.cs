@@ -200,7 +200,13 @@ internal sealed class LauncherMark : Control
 internal sealed class LauncherCover : Panel
 {
     private readonly Bitmap artwork;
-    private int Inset { get { return LogicalToDevice(34); } }
+    private Bitmap slideArtwork;
+    private string headline = "Quintal dos Monstros";
+    private string subtitle = "Construa seu quintal e defenda seu território.";
+    private readonly Button linkButton = LauncherTheme.Button("Saiba mais");
+    private Uri link;
+    private int Inset { get { return LogicalToDevice(24); } }
+    internal event Action<Uri> LinkRequested;
 
     internal LauncherCover()
     {
@@ -209,41 +215,88 @@ internal sealed class LauncherCover : Panel
         using (Stream stream = typeof(LauncherCover).Assembly.GetManifestResourceStream("fortaleza-qdm.jpg"))
         using (Image image = Image.FromStream(stream))
             artwork = new Bitmap(image);
+        linkButton.AutoSize = true;
+        linkButton.Visible = false;
+        LauncherTheme.Primary(linkButton);
+        linkButton.Click += delegate
+        {
+            if (link != null && LinkRequested != null) LinkRequested(link);
+        };
+        Controls.Add(linkButton);
+    }
+
+    internal void SetSlide(CarouselSlide slide, Bitmap image)
+    {
+        headline = slide == null ? "Quintal dos Monstros" : slide.title;
+        subtitle = slide == null ? "Construa seu quintal e defenda seu território." : slide.subtitle ?? "";
+        slideArtwork = image;
+        link = slide == null ? null : LauncherForm.CarouselLink(slide.linkUrl);
+        linkButton.Text = slide == null || string.IsNullOrWhiteSpace(slide.linkText) ? "Saiba mais" : slide.linkText;
+        linkButton.Visible = link != null;
+        AccessibleName = headline + ". " + subtitle;
+        PositionLink();
+        Invalidate();
+    }
+
+    protected override void OnResize(EventArgs e)
+    {
+        base.OnResize(e);
+        PositionLink();
+    }
+
+    private void PositionLink()
+    {
+        if (linkButton == null) return;
+        linkButton.MaximumSize = new Size(Math.Max(1, ClientSize.Width - 2 * Inset), 0);
+        linkButton.Location = new Point(Inset, Math.Max(0, ClientSize.Height - Inset - linkButton.Height));
     }
 
     protected override void OnPaint(PaintEventArgs args)
     {
         Rectangle bounds = ClientRectangle;
         if (bounds.Width == 0 || bounds.Height == 0) return;
-        float scale = Math.Max((float)bounds.Width / artwork.Width, (float)bounds.Height / artwork.Height);
-        float width = artwork.Width * scale;
-        float height = artwork.Height * scale;
+        Bitmap picture = slideArtwork ?? artwork;
+        float scale = Math.Max((float)bounds.Width / picture.Width, (float)bounds.Height / picture.Height);
+        float width = picture.Width * scale;
+        float height = picture.Height * scale;
         args.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
-        args.Graphics.DrawImage(artwork, (bounds.Width - width) * 0.72f, (bounds.Height - height) / 2, width, height);
+        args.Graphics.DrawImage(picture, (bounds.Width - width) / 2, (bounds.Height - height) / 2, width, height);
         Color clearCanvas = Color.FromArgb(0, LauncherTheme.Canvas);
-        using (var shade = new LinearGradientBrush(bounds, Color.FromArgb(232, LauncherTheme.Canvas),
-            clearCanvas, LinearGradientMode.Horizontal))
-            args.Graphics.FillRectangle(shade, bounds);
         using (var shade = new LinearGradientBrush(bounds, clearCanvas,
-            Color.FromArgb(225, LauncherTheme.Canvas), LinearGradientMode.Vertical))
+            Color.FromArgb(250, LauncherTheme.Canvas), LinearGradientMode.Vertical))
             args.Graphics.FillRectangle(shade, bounds);
 
-        float titleSize = Math.Min(LogicalToDevice(68), (bounds.Width - 2 * Inset) / 6.4f);
-        if (titleSize < 1) return;
-        int y = Math.Max(LogicalToDevice(44), bounds.Height - (int)(titleSize * 2.1) - LogicalToDevice(94));
-        TextRenderer.DrawText(args.Graphics, "SERVIDOR COMUNITÁRIO", LauncherTheme.Strong,
-            new Point(Inset, y - LogicalToDevice(27)), LauncherTheme.Accent, TextFormatFlags.NoPadding);
-        using (var title = new Font("Segoe UI", titleSize, FontStyle.Bold, GraphicsUnit.Pixel))
+        int textWidth = bounds.Width - 2 * Inset;
+        int bottom = bounds.Height - Inset - (link == null ? 0 : linkButton.Height + LogicalToDevice(14));
+        if (textWidth <= 0 || bottom <= Inset) return;
+        const TextFormatFlags wrap = TextFormatFlags.NoPadding | TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl | TextFormatFlags.NoPrefix;
+        int available = bottom - Inset;
+        int subtitleHeight = string.IsNullOrEmpty(subtitle) ? 0 : TextRenderer.MeasureText(args.Graphics, subtitle,
+            LauncherTheme.Body, new Size(textWidth, available), wrap).Height;
+        subtitleHeight = Math.Min(subtitleHeight, available / 2);
+        int gap = subtitleHeight == 0 ? 0 : LogicalToDevice(12);
+        int titleSize = Math.Min(LogicalToDevice(48), Math.Max(LogicalToDevice(24), textWidth / 9));
+        int headlineHeight;
+        while (true)
         {
-            TextRenderer.DrawText(args.Graphics, "Quintal dos", title, new Point(Inset, y),
-                LauncherTheme.Paper, TextFormatFlags.NoPadding);
-            TextRenderer.DrawText(args.Graphics, "Monstros", title, new Point(Inset, y + (int)titleSize),
-                LauncherTheme.Accent, TextFormatFlags.NoPadding);
+            using (var measureFont = new Font("Segoe UI", titleSize, FontStyle.Bold, GraphicsUnit.Pixel))
+                headlineHeight = TextRenderer.MeasureText(args.Graphics, headline, measureFont, new Size(textWidth, available), wrap).Height;
+            if (headlineHeight + subtitleHeight + gap <= available || titleSize <= LogicalToDevice(20)) break;
+            titleSize -= 2;
         }
-        var copy = new Rectangle(Inset, y + (int)(titleSize * 2) + LogicalToDevice(17),
-            bounds.Width - 2 * Inset, LogicalToDevice(63));
-        TextRenderer.DrawText(args.Graphics, "Construa seu quintal e defenda seu território.", LauncherTheme.Body,
-            copy, LauncherTheme.Paper, TextFormatFlags.NoPadding | TextFormatFlags.WordBreak);
+        headlineHeight = Math.Min(headlineHeight, Math.Max(1, available - subtitleHeight - gap));
+        int y = bottom - headlineHeight - subtitleHeight - gap;
+        // A solid-to-transparent gradient under the text keeps custom artwork legible.
+        var textArea = new Rectangle(0, Math.Max(0, y - Inset), bounds.Width, bounds.Height - Math.Max(0, y - Inset));
+        using (var shade = new LinearGradientBrush(textArea, Color.FromArgb(0, LauncherTheme.Canvas),
+            Color.FromArgb(245, LauncherTheme.Canvas), LinearGradientMode.Vertical))
+            args.Graphics.FillRectangle(shade, textArea);
+        using (var title = new Font("Segoe UI", titleSize, FontStyle.Bold, GraphicsUnit.Pixel))
+            TextRenderer.DrawText(args.Graphics, headline, title, new Rectangle(Inset, y, textWidth, headlineHeight),
+                LauncherTheme.Paper, wrap | TextFormatFlags.EndEllipsis);
+        if (subtitleHeight > 0)
+            TextRenderer.DrawText(args.Graphics, subtitle, LauncherTheme.Body,
+                new Rectangle(Inset, y + headlineHeight + gap, textWidth, subtitleHeight), LauncherTheme.Paper, wrap | TextFormatFlags.EndEllipsis);
         using (var border = new Pen(LauncherTheme.Line))
             args.Graphics.DrawRectangle(border, 0, 0, bounds.Width - 1, bounds.Height - 1);
     }

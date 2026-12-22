@@ -57,7 +57,7 @@ internal sealed partial class LauncherForm
         };
         menu.Controls.Add(new LauncherMark());
         menu.Controls.Add(name);
-        homeNav = Button("Jogar", () => ShowView(home, homeNav));
+        homeNav = Button("Início", () => ShowView(home, homeNav));
         friendsNav = AsyncButton("Amigos", async delegate
         {
             if (account == null)
@@ -137,21 +137,10 @@ internal sealed partial class LauncherForm
         foreach (var item in navigation) item.Visible = signedIn;
         modNav.Visible = Moderator;
         manageNewsButton.Visible = Moderator;
+        editCarouselButton.Visible = Moderator;
         logoffButton.Visible = signedIn;
-        serverCounters.Visible = signedIn;
-        serverCounters.LinkArea = new LinkArea(0, 0);
-        if (signedIn)
-        {
-            serverCounters.Text = "Atualizando contadores…";
-            overviewTimer.Start();
-            RefreshOverview(this, EventArgs.Empty);
-        }
-        else
-        {
-            overviewTimer.Stop();
-            serverCounters.Text = "";
-            ResetCommunity();
-        }
+        UpdateServerCountLink();
+        if (!signedIn) ResetCommunity();
     }
 
     private void SetNavigationEnabled(bool enabled)
@@ -232,11 +221,11 @@ internal sealed partial class LauncherForm
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 364));
-        var cover = new LauncherCover { Dock = DockStyle.Fill, Margin = Padding.Empty };
+        var cover = BuildCarousel();
         var side = new Panel
         {
             Dock = DockStyle.Fill, BackColor = LauncherTheme.Surface, BorderStyle = BorderStyle.FixedSingle,
-            Margin = new Padding(16, 0, 0, 0), Padding = new Padding(26, 24, 26, 24),
+            Margin = new Padding(16, 0, 0, 0), Padding = new Padding(20, 20, 20, 20),
         };
         side.Controls.Add(signedInPanel);
         side.Controls.Add(registrationPanel);
@@ -326,7 +315,7 @@ internal sealed partial class LauncherForm
     {
         if (view != chatTab) StopChat();
         currentView = view;
-        section.Text = view == home && account == null ? "Acesso ao servidor" : selected.Text;
+        section.Text = selected.Text;
         if (account != null) AcceptButton = view == home ? playButton : null;
         foreach (Button button in navigation)
             LauncherTheme.Navigation(button, button == selected);
