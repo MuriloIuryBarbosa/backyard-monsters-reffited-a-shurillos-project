@@ -49,7 +49,7 @@ async function home({ api, root, run, user, signal }) {
     counters,
     element("div", { className: "panel panel-card launcher-card" },
       element("div", {}, heading("Jogar no Windows", "h3"), note("Use esta mesma conta no launcher.")),
-      link("Ver downloads", "/#downloads")),
+      link("Ver downloads", "/quintal-dos-monstros/#downloads")),
     onlineDialog,
   );
   mountCarousel(carousel, signal);
