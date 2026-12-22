@@ -13,7 +13,7 @@ export interface EventSettings {
 }
 
 export const getEventSettings = async () => {
-  const [settings] = await postgres.em.getConnection().execute<EventSettings[]>(`
+  const [settings] = await postgres.em.execute<EventSettings[]>(`
     SELECT revision, krallen_enabled AS "krallenEnabled", krallen_start_at::float8 AS "krallenStartAt",
       krallen_schedule AS schedule, event_calendar AS calendar, dave_club_enabled AS "daveClubEnabled",
       map3_enabled AS "map3Enabled"

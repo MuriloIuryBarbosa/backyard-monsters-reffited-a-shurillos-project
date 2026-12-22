@@ -55,7 +55,7 @@ const APPEND_HELPER = `
 export const registerHelp = async (baseid: string, buildingId: number, helperId: number): Promise<boolean> => {
   const key = String(buildingId);
 
-  const updated = await postgres.em.getConnection().execute(APPEND_HELPER, [key, helperId, baseid]);
+  const updated = await postgres.em.execute(APPEND_HELPER, [key, helperId, baseid]);
 
   return updated.length > 0;
 };

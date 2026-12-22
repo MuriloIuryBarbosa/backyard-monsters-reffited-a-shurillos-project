@@ -4,6 +4,8 @@ import { EnumYardType } from "../../enums/EnumYardType.js";
 import { postgres, redis } from "../../server.js";
 import { isKnownWorld } from "../../services/maproom/knownWorlds.js";
 import type { KoaController } from "../../utils/KoaController.js";
+import { getEventSettings } from "../../services/events/eventSettings.js";
+import { map3DisabledError } from "../../services/maproom/mapAvailability.js";
 
 interface MR2Leaderboard {
   username: string;
@@ -65,7 +67,9 @@ export const getLeaderboards: KoaController = async (ctx) => {
     return;
   }
 
-  const cacheKey = `leaderboards_${worldid}_v${version}`;
+  const settings = await getEventSettings();
+  if (version === MapRoomVersion.V3 && settings.map3Enabled === false) throw map3DisabledError();
+  const cacheKey = `leaderboards_${worldid}_v${version}_r${settings.revision}`;
   const cachedData = await redis.get(cacheKey);
 
   if (cachedData) {
@@ -77,7 +81,7 @@ export const getLeaderboards: KoaController = async (ctx) => {
   let leaderboard: MR2Leaderboard[] | MR3Leaderboard[];
 
   if (version === MapRoomVersion.V3) {
-    leaderboard = await postgres.em.getConnection().execute<MR3Leaderboard[]>(
+    leaderboard = await postgres.em.execute<MR3Leaderboard[]>(
       `
         SELECT
           u.username,
@@ -91,6 +95,7 @@ export const getLeaderboards: KoaController = async (ctx) => {
           AND wmc.map_version = ?
           AND wmc.base_type IN (?, ?)
           AND wmc.destroyed_at IS NULL
+          AND NOT wmc.suspended
         GROUP BY u.userid, u.username, u.discord_tag
         ORDER BY (COUNT(*) FILTER (WHERE wmc.base_type = ?) + COUNT(*) FILTER (WHERE wmc.base_type = ?)) DESC
         LIMIT 25
@@ -107,14 +112,14 @@ export const getLeaderboards: KoaController = async (ctx) => {
       ],
     );
   } else {
-    leaderboard = await postgres.em.getConnection().execute<MR2Leaderboard[]>(
+    leaderboard = await postgres.em.execute<MR2Leaderboard[]>(
       `
         SELECT u.username, u.discord_tag, u.pic_square, sub.outpost_count
         FROM bym.user u
         JOIN (
             SELECT s.userid, COUNT(*) AS outpost_count
             FROM bym.save s
-            WHERE s.type = 'outpost' AND s.worldid = ?
+            WHERE s.type = 'outpost' AND s.worldid = ? AND NOT s.suspended
             GROUP BY s.userid
         ) AS sub ON u.userid = sub.userid
         ORDER BY sub.outpost_count DESC
