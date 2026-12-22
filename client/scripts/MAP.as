@@ -301,7 +301,9 @@ package {
             var _loc3_:DisplayObject = null;
             var _loc4_:int = 0;
             var _loc5_:int = 0;
-            s_texture = param1;
+            // Subscription terrain rewards can run after the yard has been built.
+            // Inferno yards always use their original lava terrain.
+            s_texture = BASE.isInfernoMainYardOrOutpost ? "lava" : param1;
             if (!BYMConfig.instance.RENDERER_ON) {
                 while (_BGTILES.numChildren) {
                     _BGTILES.removeChildAt(0);
