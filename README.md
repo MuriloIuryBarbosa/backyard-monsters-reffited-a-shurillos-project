@@ -1,6 +1,6 @@
 # Quintal dos Monstros
 
-[**Baixar o instalador para Windows (v1.20.3)**](https://github.com/MuriloIuryBarbosa/backyard-monsters-reffited-a-shurillos-project/releases/download/launcher-v1.20.3/Quintal-dos-Monstros-Setup.exe)
+[**Baixar o instalador para Windows (v1.21.0)**](https://github.com/MuriloIuryBarbosa/backyard-monsters-reffited-a-shurillos-project/releases/download/launcher-v1.21.0/Quintal-dos-Monstros-Setup.exe)
 
 Quintal dos Monstros é o servidor comunitário administrado por Shurillo. Cada jogador tem uma conta no servidor e pode construir seu quintal, completar missões, explorar os mapas e disputar eventos. O launcher Windows reúne o acesso ao jogo e os recursos da comunidade. O progresso é salvo na VPS e acompanha a conta.
 
@@ -20,6 +20,7 @@ A atualização automática está disponível a partir da versão **1.3.0**. Que
 
 ## Comunidade e jogo
 
+- **Tela inicial.** Confira o carrossel de até cinco notícias e os totais de contas cadastradas e jogadores online. Entre na sua conta para consultar a lista de jogadores online. A moderação pode editar os slots em **Início → Editar carrossel de notícias**.
 - **Amigos, convites e presentes.** Gere um código de indicação no launcher ou no painel, compartilhe com novos jogadores e receba 5.000 Shiny por cadastro confirmado. Envie presentes para amigos a cada 24 horas. Os botões de amizade e presentes do jogo abrem a área correspondente no launcher.
 - **Chat.** Abra **Chat** no launcher ou no painel do jogador para participar da mesma conversa. As mensagens da equipe exibem os selos **Moderação** ou **Administração**. O chat do jogo tem sua própria conversa.
 - **Perfis e ranking.** Veja as missões concluídas, o ranking por nível e a quantidade de jogadores cadastrados e online. As coordenadas do quintal no mapa aparecem para o dono, amigos confirmados e moderadores.
