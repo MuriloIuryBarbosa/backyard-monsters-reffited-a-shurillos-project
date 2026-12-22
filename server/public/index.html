@@ -8,8 +8,9 @@
     <title>Quintal dos Monstros | Portfólio de Shurillo</title>
     <link rel="icon" href="/brand/quintal.ico" sizes="any" />
     <link rel="stylesheet" href="/main.css?v=7" />
-    <link rel="stylesheet" href="/institucional.css?v=4" />
-    <script src="/landing-status.js" defer></script>
+    <link rel="stylesheet" href="/institucional.css?v=5" />
+    <link rel="stylesheet" href="/carousel.css?v=1" />
+    <script src="/landing-status.js?v=2" type="module"></script>
   </head>
   <body class="institutional">
     <a class="button skip-link" href="#conteudo">Ir para o conteúdo</a>
@@ -19,6 +20,7 @@
         <span>Quintal dos<br />Monstros</span>
       </a>
       <nav aria-label="Navegação principal">
+        <a href="#noticias">Notícias</a>
         <a href="#downloads">Downloads</a>
         <a href="#projeto">Projeto</a>
         <a href="#portfolio">Portfólio</a>
@@ -27,15 +29,22 @@
     </header>
 
     <main id="conteudo" tabindex="-1">
-      <section class="landing-hero" aria-labelledby="landing-title">
-        <img class="hero-art" src="/brand/fortaleza-qdm.jpg" width="1536" height="1024" alt="" fetchpriority="high" />
-        <div class="hero-content">
-          <p class="eyebrow">Servidor comunitário</p>
-          <h1 id="landing-title">Quintal dos <span>Monstros</span></h1>
-          <p>Construa seu quintal, defenda seu território e dispute eventos em um mundo compartilhado.</p>
+      <section class="landing-featured" id="noticias" aria-label="Notícias e acesso ao servidor">
+        <div id="landing-carousel">
+          <section class="news-carousel" aria-label="Notícias do servidor">
+            <div class="news-carousel-stage">
+              <img class="news-carousel-image" src="/brand/fortaleza-qdm.jpg" alt="" width="1536" height="1024" fetchpriority="high" />
+              <div class="news-carousel-copy">
+                <h1 class="news-carousel-title">Quintal dos Monstros</h1>
+                <p class="news-carousel-subtitle">Construa seu quintal e defenda seu território.</p>
+              </div>
+            </div>
+          </section>
+        </div>
+        <div class="panel landing-server-summary">
           <div class="row-actions">
             <a class="button primary" href="https://github.com/MuriloIuryBarbosa/backyard-monsters-reffited-a-shurillos-project/releases/latest/download/Quintal-dos-Monstros-Setup.exe">Baixar para Windows</a>
-            <a class="button" href="#downloads">Como começar</a>
+            <a class="button" href="/painel/">Painel do jogador</a>
           </div>
           <dl class="hero-stats" aria-label="Jogadores do servidor">
             <div>

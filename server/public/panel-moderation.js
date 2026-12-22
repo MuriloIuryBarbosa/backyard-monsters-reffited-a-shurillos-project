@@ -1,5 +1,6 @@
 import { action, actions, card, choices, dateTime, element, epoch, field, form, heading, localInput,
   note, number, pageControls, stats, yardName } from "./panel-ui.js";
+import { carouselManagement } from "./panel-carousel-editor.js?v=1";
 
 async function database({ api, root }) {
   const { accounts, yards, gifts } = await api("moderation/database");
@@ -311,6 +312,7 @@ async function publications({ api, root, run, feedback }) {
 }
 
 export const moderationViews = {
+  carrossel: carouselManagement,
   vps: database, quintais: yards, presentes: gifts, aliancas: alliances, eventos: eventManagement,
   krallen: context => eventManagement(context, "krallen"), shiny, noticias: publications, "fan-tastico": fans,
 };

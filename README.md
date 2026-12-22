@@ -20,7 +20,8 @@ A atualização automática está disponível a partir da versão **1.3.0**. Que
 
 ## Comunidade e jogo
 
-- **Tela inicial.** Confira o carrossel de até cinco notícias e os totais de contas cadastradas e jogadores online. Entre na sua conta para consultar a lista de jogadores online. A moderação pode editar os slots em **Início → Editar carrossel de notícias**.
+- **Tela inicial.** Confira o mesmo carrossel de até cinco notícias e os totais de contas cadastradas e jogadores online no launcher e no site. Entre na sua conta para consultar a lista de jogadores online. A moderação pode editar os slots em **Início → Editar carrossel de notícias** nas duas interfaces.
+- **Contas lembradas.** Escolha uma conta salva no launcher ou lembre uma conta no próprio navegador para entrar novamente pelo painel web. No navegador, a autorização é vinculada ao dispositivo e revogada quando as credenciais da conta mudam.
 - **Amigos, convites e presentes.** Gere um código de indicação no launcher ou no painel, compartilhe com novos jogadores e receba 5.000 Shiny por cadastro confirmado. Envie presentes para amigos a cada 24 horas. Os botões de amizade e presentes do jogo abrem a área correspondente no launcher.
 - **Chat.** Abra **Chat** no launcher ou no painel do jogador para participar da mesma conversa. As mensagens da equipe exibem os selos **Moderação** ou **Administração**. O chat do jogo tem sua própria conversa.
 - **Perfis e ranking.** Veja as missões concluídas, o ranking por nível e a quantidade de jogadores cadastrados e online. As coordenadas do quintal no mapa aparecem para o dono, amigos confirmados e moderadores.

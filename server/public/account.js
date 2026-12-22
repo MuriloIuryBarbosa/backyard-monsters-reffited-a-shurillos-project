@@ -1,11 +1,15 @@
 import { createFriendsView } from "./friends.js?v=3";
-import { communityViews } from "./panel-community.js?v=6";
-import { moderationViews } from "./panel-moderation.js?v=5";
+import { communityViews } from "./panel-community.js?v=7";
+import { moderationViews } from "./panel-moderation.js?v=6";
+import { mountCarousel, mountPublicCounters } from "./panel-carousel.js?v=1";
 
 const find = (selector) => document.querySelector(selector);
 const loginForm = find("#login");
 const password = loginForm.elements.password;
 const showPasswordButton = find("#show-password");
+const browserPicker = find("#browser-account-picker");
+const manualLogin = find("#manual-login");
+const forgetBrowserButton = find("#forget-browser-account");
 const registerForm = find("#register");
 const preferencesForm = find("#preferences");
 const recoveryForm = find("#recovery");
@@ -25,6 +29,8 @@ let panelController;
 let inboxTimer;
 let inboxRequest;
 let pendingFriends = "";
+let browserAccountsLoaded = false;
+let browserAccountsRequest = 0;
 const openProfile = (id) => { location.hash = "perfil/" + id; };
 const friendsView = createFriendsView({ api, button, feedback, showError, openProfile, updateInbox });
 const accountChanges = "BroadcastChannel" in window ? new BroadcastChannel("bymr-account") : null;
@@ -84,6 +90,43 @@ function showPassword(visible) {
 }
 
 showPasswordButton.addEventListener("click", () => showPassword(password.type === "password"));
+
+function selectBrowserAccount(clearPassword = true) {
+  const remembered = Boolean(browserPicker.value);
+  manualLogin.hidden = manualLogin.disabled = remembered;
+  forgetBrowserButton.hidden = !remembered;
+  if (clearPassword) password.value = "";
+  showPassword(false);
+}
+
+async function refreshBrowserAccounts() {
+  const request = ++browserAccountsRequest;
+  try {
+    const { accounts } = await api("browser-accounts");
+    if (request !== browserAccountsRequest || accountUser) return;
+    const previous = browserPicker.value;
+    browserPicker.replaceChildren(new Option("Outra conta", ""), ...accounts.map((user) => new Option(`${user.username} · ${user.email}`, String(user.id))));
+    browserPicker.value = accounts.some((user) => String(user.id) === previous) ? previous : "";
+    find("#browser-accounts").hidden = !accounts.length;
+    browserAccountsLoaded = true;
+    selectBrowserAccount(previous !== browserPicker.value);
+  } catch (error) {
+    if (request === browserAccountsRequest && !accountUser) feedback("Não foi possível carregar as contas lembradas.", true);
+  }
+}
+
+browserPicker.addEventListener("change", () => { selectBrowserAccount(); feedback(); });
+forgetBrowserButton.addEventListener("click", async () => {
+  const id = browserPicker.value;
+  if (!id || forgetBrowserButton.disabled) return;
+  forgetBrowserButton.disabled = true;
+  try {
+    await api("browser-accounts/" + id, "DELETE");
+    await refreshBrowserAccounts();
+    feedback("Conta esquecida neste navegador.");
+  } catch (error) { showError(error); }
+  finally { forgetBrowserButton.disabled = false; }
+});
 find("#skip-panel").addEventListener("click", (event) => {
   event.preventDefault();
   find("#conteudo").focus();
@@ -101,6 +144,8 @@ async function renderSession(user) {
     inboxRequest = undefined;
     updateInbox([]);
     if (dialog.open) dialog.close();
+    ++browserAccountsRequest;
+    browserAccountsLoaded = false;
   }
   accountUser = user;
   find("#guest").hidden = Boolean(user);
@@ -163,7 +208,13 @@ async function showAccountView() {
     if (link.dataset.mod === modView) link.setAttribute("aria-current", "true");
     else link.removeAttribute("aria-current");
   }
-  if (!accountUser) return;
+  if (!accountUser) {
+    selectBrowserAccount(false);
+    mountCarousel(find("#guest-carousel"), controller.signal, "h1");
+    mountPublicCounters(find("#guest-counters"), controller.signal);
+    if (!browserAccountsLoaded) void refreshBrowserAccounts();
+    return;
+  }
   if (current === "amigos") {
     await friendsView.refresh();
     return;
@@ -252,7 +303,7 @@ function button(label, fn, { disabled = false, danger = false } = {}) {
   return element;
 }
 
-function addPlayer(player, archived) {
+function addPlayer(player) {
   const row = rows.insertRow();
   const name = row.insertCell();
   const username = document.createElement("strong");
@@ -261,7 +312,15 @@ function addPlayer(player, archived) {
   id.className = "secondary";
   id.textContent = "#" + player.id;
   name.append(username, id);
-  row.insertCell().textContent = player.role === "moderator" ? "Moderação" : player.banned ? "Banida" : "Jogador";
+  const status = row.insertCell();
+  status.textContent = player.archived ? (player.banned ? "Arquivada · banida" : "Arquivada") : player.banned ? "Banida" : "Ativa";
+  if (player.banned) {
+    const details = document.createElement("span");
+    details.className = "secondary";
+    details.textContent = (player.bannedAt ? new Date(player.bannedAt).toLocaleString("pt-BR") : "Data não registrada") + " · " + (player.banReason || "Motivo não registrado");
+    status.append(details);
+  }
+  row.insertCell().textContent = player.roleProtected ? "Gestão de papéis" : player.role === "moderator" ? "Moderação" : "Jogador";
   const balance = row.insertCell();
   balance.className = "credits";
   balance.textContent = player.credits === null ? "Sem quintal" : numbers.format(player.credits);
@@ -271,19 +330,19 @@ function addPlayer(player, archived) {
     locked.textContent = "Shiny oculto no jogo";
     balance.append(locked);
   }
+  row.insertCell().textContent = player.email || "Sem e-mail cadastrado";
   const actions = document.createElement("div");
   actions.className = "row-actions";
   row.insertCell().append(actions);
-  if (archived) {
-    actions.append(button("Restaurar", () => openChange("restore", player)));
-    return;
-  }
-  actions.append(button("Ajustar Shiny", () => openChange("shiny", player), { disabled: player.credits === null }));
-  if (accountUser.canManageRoles && accountUser.id !== player.id && !player.roleProtected && !player.banned) {
+  const protectedAccount = player.banProtected || player.role === "moderator" || accountUser.id === player.id;
+  if (!player.archived && !player.banned) actions.append(button("Ver perfil", () => openProfile(player.id)));
+  if (!player.archived) actions.append(button("Ajustar Shiny", () => openChange("shiny", player), { disabled: player.credits === null }));
+  if (accountUser.canManageRoles && accountUser.id !== player.id && !player.roleProtected && !player.banned && !player.archived) {
     actions.append(button("Alterar papel", () => openChange("role", player)));
   }
-  if (player.role !== "moderator") {
-    actions.append(button("Arquivar", () => openChange("archive", player), { danger: true }));
+  if (!protectedAccount) {
+    actions.append(button(player.banned ? "Desbanir" : "Banir", () => openChange(player.banned ? "unban" : "ban", player), { danger: !player.banned }));
+    actions.append(button(player.archived ? "Restaurar" : "Arquivar", () => openChange(player.archived ? "restore" : "archive", player), { danger: !player.archived }));
   }
 }
 
@@ -301,10 +360,10 @@ async function loadPlayers() {
       return;
     }
     rows.replaceChildren();
-    for (const player of data.players) addPlayer(player, params.get("status") === "archived");
+    for (const player of data.players) addPlayer(player);
     if (!data.players.length) {
       const empty = rows.insertRow().insertCell();
-      empty.colSpan = 4;
+      empty.colSpan = 6;
       empty.textContent = "Nenhum jogador encontrado.";
     }
     find("#result-count").textContent = numbers.format(data.total) + (data.total === 1 ? " conta" : " contas");
@@ -326,7 +385,8 @@ function openChange(action, player) {
   change = { action, player };
   changeForm.reset();
   const shiny = action === "shiny";
-  const label = { shiny: "Ajustar Shiny", archive: "Arquivar conta", restore: "Restaurar conta", role: "Alterar papel" }[action];
+  const ban = action === "ban";
+  const label = { shiny: "Ajustar Shiny", archive: "Arquivar conta", restore: "Restaurar conta", role: "Alterar papel", ban: "Banir conta", unban: "Desbanir conta" }[action];
   find("#change-title").textContent = label;
   confirm.textContent = shiny ? "Aplicar ajuste" : label;
   find("#change-description").textContent = shiny
@@ -335,12 +395,16 @@ function openChange(action, player) {
       ? (player.role === "moderator" ? "Retirar a moderação de " : "Conceder moderação a ") + player.username + "?"
     : action === "archive"
       ? player.username + " perderá o acesso ao jogo. Você pode restaurar o cadastro na lista de contas arquivadas."
-      : "A conta de " + player.username + " voltará para a lista de contas ativas.";
+      : action === "ban" ? "Bloquear o acesso de " + player.username + " ao jogo, launcher e painel até o desbanimento."
+      : action === "unban" ? "Remover o banimento de " + player.username + "? " + (player.archived ? "A conta continuará arquivada até ser restaurada." : "O jogador poderá entrar novamente.")
+      : "Restaurar a conta de " + player.username + "?" + (player.banned ? " O banimento continuará ativo." : "");
   find("#shiny-fields").hidden = !shiny;
   find("#quantity").required = shiny;
+  find("#ban-fields").hidden = !ban;
+  find("#ban-reason").required = ban;
   find("#change-error").hidden = true;
   dialog.showModal();
-  (shiny ? find("#quantity") : cancel).focus();
+  (shiny ? find("#quantity") : ban ? find("#ban-reason") : cancel).focus();
 }
 
 changeForm.addEventListener("submit", async (event) => {
@@ -361,9 +425,15 @@ changeForm.addEventListener("submit", async (event) => {
       const role = player.role === "moderator" ? "player" : "moderator";
       await api(path + "/role", "PATCH", { role, expectedRole: player.role });
       feedback(role === "moderator" ? "Acesso à moderação concedido." : "Acesso à moderação retirado.");
+    } else if (action === "ban" || action === "unban") {
+      const banned = action === "ban";
+      const reason = find("#ban-reason").value.trim();
+      if (banned && !reason) throw new Error("Informe o motivo do banimento.");
+      await api(path + "/ban", "PATCH", banned ? { banned, reason } : { banned });
+      feedback(banned ? "Conta banida." : player.archived ? "Banimento removido. A conta permanece arquivada." : "Conta desbanida.");
     } else {
       await (action === "archive" ? api(path, "DELETE") : api(path + "/restore", "POST"));
-      feedback(action === "archive" ? "Conta arquivada." : "Conta restaurada.");
+      feedback(action === "archive" ? "Conta arquivada." : player.banned ? "Conta restaurada. O banimento continua ativo." : "Conta restaurada.");
     }
     dialog.close();
     await loadPlayers();
@@ -401,8 +471,13 @@ function submitForm(form, path, method, success) {
     }
     feedback();
     try {
-      await success(await api(path, method, Object.fromEntries(new FormData(form))));
+      const rememberedId = login ? browserPicker.value : "";
+      const body = Object.fromEntries(new FormData(form));
+      if (login) body.remember = find("#remember-login").checked;
+      if (form === registerForm) body.remember = find("#remember-registration").checked;
+      await success(await (rememberedId ? api("browser-accounts/" + rememberedId + "/login", "POST") : api(path, method, body)));
     } catch (error) {
+      if (login && error.status === 401) { browserAccountsLoaded = false; void refreshBrowserAccounts(); }
       showError(error);
     } finally {
       submit.textContent = label;
@@ -413,7 +488,7 @@ function submitForm(form, path, method, success) {
   });
 }
 
-async function signedIn({ user, verificationRequired }) {
+async function signedIn({ user, verificationRequired, rememberedUpdated }) {
   if (location.hash === "#cadastro") history.replaceState(null, "", "#inicio");
   clearReferralCodeFromLocation();
   loginForm.reset();
@@ -425,6 +500,7 @@ async function signedIn({ user, verificationRequired }) {
   }
   accountChanges?.postMessage("session");
   await renderSession(user);
+  if (rememberedUpdated === false) feedback("Você entrou na conta, mas não foi possível atualizar as contas lembradas.", true);
   if (user) find("#conteudo").focus();
 }
 

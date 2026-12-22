@@ -49,15 +49,17 @@ import { logger } from "./utils/logger.js";
 import { changeNewsArticle, createNewsDraft, launcherNews, moderationNews, newsChangeSchema, newsDraftSchema } from "./services/launcher/news.js";
 import { carouselRevisionSchema, carouselSlotSchema, carouselUpdateSchema, launcherCarousel, launcherCarouselImage, updateCarouselSlot } from "./services/launcher/carousel.js";
 import { getReferralInvite } from "./services/launcher/referrals.js";
+import { browserAccountLifetimeMs, browserDeviceHash, forgetBrowserAccount, listBrowserAccounts, newBrowserDevice, rememberBrowserAccount, rememberedBrowserUser } from "./services/launcher/browserAccounts.js";
 
 const website = new Router({ prefix: "/account" });
 const SESSION_COOKIE = "bymr_website";
+const BROWSER_DEVICE_COOKIE = "bymr_browser_accounts";
 const PAGE_SIZE = 25;
 const MAX_CREDITS = 2147483647;
 
-const credentials = UserLoginSchema.pick({ email: true, password: true }).required();
+const credentials = UserLoginSchema.pick({ email: true, password: true }).required().extend({ remember: z.boolean().optional() });
 const preferences = z.strictObject({ language: z.enum(GAME_LANGUAGES) });
-const registration = UserRegistrationSchema.extend(preferences.shape);
+const registration = UserRegistrationSchema.extend(preferences.shape).extend({ remember: z.boolean().optional() });
 const playerId = z.coerce.number().int().positive().max(MAX_CREDITS);
 const adjustShiny = z.strictObject({
   delta: z.number().int().min(-MAX_CREDITS).max(MAX_CREDITS).refine((value) => value !== 0),
@@ -87,6 +89,31 @@ const cookieOptions = (ctx: Context) => ({
   secure: ctx.secure,
   signed: false,
 });
+
+const browserDevice = (ctx: Context) => ctx.cookies.get(BROWSER_DEVICE_COOKIE, { signed: false });
+const setBrowserDevice = (ctx: Context, device: string) => ctx.cookies.set(BROWSER_DEVICE_COOKIE, device, {
+  ...cookieOptions(ctx), maxAge: browserAccountLifetimeMs,
+});
+const browserRequiresVerification = () => process.env.ENV === Env.PROD && requireDiscord;
+
+async function updateBrowserAccountChoice(ctx: Context, user: User, remember: boolean | undefined) {
+  if (remember === undefined) return undefined;
+  try {
+    const previous = browserDevice(ctx);
+    const previousHash = browserDeviceHash(previous);
+    if (remember) {
+      const device = previousHash ? previous! : newBrowserDevice();
+      await rememberBrowserAccount(browserDeviceHash(device)!, user);
+      setBrowserDevice(ctx, device);
+    } else if (previousHash) {
+      await forgetBrowserAccount(previousHash, user.userid);
+    }
+    return true;
+  } catch {
+    logger.warn("Could not update remembered browser account for user {userid}", { userid: user.userid });
+    return false;
+  }
+}
 
 const canManageRoles = (user: User) =>
   user.server_role === ServerRole.MODERATOR && user.can_manage_roles;
@@ -152,7 +179,7 @@ website.use(async (ctx, next) => {
 website.post("/login", sameOrigin, loginLimiter, async (ctx) => {
   const input = credentials.safeParse(ctx.request.body);
   if (!input.success) fail(Status.BAD_REQUEST, "Informe o e-mail e a senha da sua conta.");
-  ctx.request.body = { ...input.data, sessionType: SessionType.WEBSITE };
+  ctx.request.body = { email: input.data.email, password: input.data.password, sessionType: SessionType.WEBSITE };
   try {
     await login(ctx);
   } catch (error) {
@@ -166,7 +193,8 @@ website.post("/login", sameOrigin, loginLimiter, async (ctx) => {
   const { token, userId } = ctx.body as { token: string; userId: number };
   const user = await postgres.em.findOneOrFail(User, userId);
   ctx.cookies.set(SESSION_COOKIE, token, cookieOptions(ctx));
-  ctx.body = { user: identity(user) };
+  const rememberedUpdated = await updateBrowserAccountChoice(ctx, user, input.data.remember);
+  ctx.body = { user: identity(user), rememberedUpdated };
 });
 
 website.post("/register", sameOrigin, registerLimiter, async (ctx) => {
@@ -180,7 +208,32 @@ website.post("/register", sameOrigin, registerLimiter, async (ctx) => {
   }
   const token = await issueSessionToken(user, SessionType.WEBSITE);
   ctx.cookies.set(SESSION_COOKIE, token, cookieOptions(ctx));
+  const rememberedUpdated = await updateBrowserAccountChoice(ctx, user, input.data.remember);
+  ctx.body = { user: identity(user), rememberedUpdated };
+});
+
+website.get("/browser-accounts", publicReadLimiter, async (ctx) => {
+  const deviceHash = browserDeviceHash(browserDevice(ctx));
+  ctx.body = { accounts: deviceHash ? await listBrowserAccounts(deviceHash, browserRequiresVerification()) : [] };
+});
+
+website.post("/browser-accounts/:id/login", sameOrigin, loginLimiter, async (ctx) => {
+  const device = browserDevice(ctx);
+  const deviceHash = browserDeviceHash(device);
+  if (!deviceHash) fail(Status.UNAUTHORIZED, "Entre com seu e-mail e senha novamente.");
+  const user = await rememberedBrowserUser(deviceHash, playerId.parse(ctx.params.id), browserRequiresVerification());
+  if (!user) fail(Status.UNAUTHORIZED, "Entre com seu e-mail e senha novamente.");
+  const token = await issueSessionToken(user, SessionType.WEBSITE);
+  setBrowserDevice(ctx, device!);
+  ctx.cookies.set(SESSION_COOKIE, token, cookieOptions(ctx));
   ctx.body = { user: identity(user) };
+});
+
+website.delete("/browser-accounts/:id", sameOrigin, async (ctx) => {
+  const deviceHash = browserDeviceHash(browserDevice(ctx));
+  const id = playerId.parse(ctx.params.id);
+  if (deviceHash) await forgetBrowserAccount(deviceHash, id);
+  ctx.status = Status.NO_CONTENT;
 });
 
 website.get("/session", websiteAuth, async (ctx) => {

@@ -1,3 +1,10 @@
+import { mountCarousel } from "./panel-carousel.js?v=1";
+
+const carouselHost = document.querySelector("#landing-carousel");
+const carouselController = new AbortController();
+if (carouselHost) mountCarousel(carouselHost, carouselController.signal, "h1");
+window.addEventListener("pagehide", (event) => { if (!event.persisted) carouselController.abort(); });
+
 const registered = document.querySelector("#registered-players");
 const online = document.querySelector("#online-players");
 const feedback = document.querySelector("#server-status-feedback");

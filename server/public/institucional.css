@@ -63,6 +63,10 @@
   font: 750 clamp(1.6rem, 3vw, 2.2rem)/1.05 var(--display);
   font-variant-numeric: tabular-nums;
 }
+.landing-featured { display: grid; gap: .85rem; }
+.landing-server-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; padding: clamp(.9rem, 2vw, 1.3rem); }
+.landing-server-summary .row-actions { flex-wrap: wrap; }
+.landing-server-summary .hero-stats { margin: 0; }
 #online-players { color: var(--accent); }
 
 .eyebrow {

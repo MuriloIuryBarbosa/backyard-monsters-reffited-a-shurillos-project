@@ -79,7 +79,7 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
     if (["/", "/index.html", "/painel", "/painel/", "/painel/index.html"].includes(ctx.path)) {
       ctx.set("Cache-Control", "no-cache");
       ctx.set("Content-Security-Policy",
-        "default-src 'self'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+        "default-src 'self'; img-src 'self' blob:; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
     }
     return staticFiles(ctx, next);
   });

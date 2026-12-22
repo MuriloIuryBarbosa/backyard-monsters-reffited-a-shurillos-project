@@ -1,6 +1,7 @@
 import { action, actions, card, choices, dateTime, element, field, form, heading, link, note,
   number, pageControls, yardName } from "./panel-ui.js";
 import { communityChat } from "./panel-chat.js?v=1";
+import { mountCarousel } from "./panel-carousel.js?v=1";
 
 function articles(items) {
   return items.length ? items.map((article) => card(
@@ -10,8 +11,8 @@ function articles(items) {
 }
 
 async function home({ api, root, run, user, signal }) {
-  const registeredCount = element("strong");
-  const onlineCount = element("strong");
+  const registeredCount = element("strong", {}, "—");
+  const onlineCount = element("strong", {}, "—");
   const onlineTitle = element("h2", { id: "online-players-title" }, "Jogadores online");
   const onlineList = element("div", { className: "online-players-list" });
   const onlineDialog = element("dialog", { className: "panel online-players-dialog" }, onlineTitle, onlineList,
@@ -39,17 +40,20 @@ async function home({ api, root, run, user, signal }) {
     registeredCount.textContent = number(registered);
     onlineCount.textContent = number(online);
   }
-  await update();
+  const carousel = element("div");
   root.replaceChildren(
-    element("header", { className: "panel panel-card panel-hero" },
-      heading("Olá, " + user.username, "h1"),
-      actions(link("Ver meu perfil", "#perfil/" + user.id), link("Notícias do servidor", "#noticias"))),
+    element("header", { className: "section-stack panel-home-header" }, heading("Olá, " + user.username, "h1"),
+      actions(link("Ver meu perfil", "#perfil/" + user.id), link("Notícias do servidor", "#noticias"),
+        ...(user.role === "moderator" ? [link("Editar carrossel de notícias", "#moderacao/carrossel")] : []))),
+    carousel,
     counters,
     element("div", { className: "panel panel-card launcher-card" },
       element("div", {}, heading("Jogar no Windows", "h3"), note("Use esta mesma conta no launcher.")),
       link("Ver downloads", "/#downloads")),
     onlineDialog,
   );
+  mountCarousel(carousel, signal);
+  void update().catch(() => {});
   refreshWhileOpen(signal, update);
 }
 
@@ -82,7 +86,7 @@ async function ranking({ api, run, root }) {
   const categories = { level: "Nível", stolen: "Maior ladrão", lost: "Maior vítima" };
   async function load(category, page = 1) {
     const { players, hasMore } = await api(`ranking?type=${category}&page=${page}`);
-    root.replaceChildren(heading("Ranking"), choices(categories, category, run(load)),
+    root.replaceChildren(heading("Ranking"), actions(choices(categories, category, run(load)), action("Atualizar", run(() => load(category, page)))),
       ...(category === "level" ? [] : [note("Saques registrados em quintais de outros jogadores.")]),
       ...(players.length ? players.map((player) => card(
         element("strong", {}, `${player.position}. ${player.username}`),
@@ -99,7 +103,7 @@ async function attacks({ api, run, root }) {
   const directions = { received: "Recebidos", sent: "Realizados" };
   async function load(direction, page = 1) {
     const result = await api(`attack-logs?direction=${direction}&page=${page}`);
-    root.replaceChildren(heading("Histórico de ataques"), choices(directions, direction, run(load)),
+    root.replaceChildren(heading("Histórico de ataques"), actions(choices(directions, direction, run(load)), action("Atualizar", run(() => load(direction, page)))),
       ...(result.attacks.length ? result.attacks.map((item) => {
         const location = item.x !== null && item.y !== null ? ` · (${item.x}, ${item.y})` : "";
         const details = item.loot ? element("details", {},
@@ -165,7 +169,7 @@ async function profile(context) {
     ] : [note(!player.level ? "O jogador ainda precisa criar o quintal."
       : player.locationShared ? "O quintal ainda está sem coordenadas no mapa mundial."
         : "As coordenadas do quintal são compartilhadas com amigos.")])),
-    heading("Missões concluídas", "h3"));
+    heading(player.missions.length === 1 ? "1 missão concluída" : `${number(player.missions.length)} missões concluídas`, "h3"));
   for (const [region, label] of [["surface", "Superfície"], ["inferno", "Inferno"]]) {
     const entries = player.missions.filter((item) => item.region === region);
     if (!entries.length) continue;

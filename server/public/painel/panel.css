@@ -7,6 +7,13 @@
 .login-layout .welcome { min-height: 31rem; align-items: end; background-position: 64% center; }
 .login-layout .welcome h1 { text-wrap: balance; }
 .login-layout .auth-stack { padding-block: .75rem; }
+.manual-login, .browser-accounts { display: grid; gap: .625rem; padding: 0; margin: 0; border: 0; min-width: 0; }
+.login-form .remember-browser { display: flex; align-items: center; gap: .5rem; }
+.remember-browser input { width: 1rem; min-height: 1rem; accent-color: var(--accent); }
+#ban-reason { width: 100%; resize: vertical; border: 1px solid var(--border-strong); border-radius: .45rem; padding: .55rem; background: var(--input); color: var(--paper); font: inherit; }
+#mod-players table { min-width: 55rem; }
+#mod-players td { overflow-wrap: anywhere; }
+#mod-players td:last-child { min-width: 12rem; }
 .login-form h2 { font: 700 1.55rem/1.2 var(--display); letter-spacing: -.035em; }
 .auth-copy { color: var(--muted); margin: -.45rem 0 .4rem; }
 .auth-links { display: flex; justify-content: space-between; gap: .45rem 1rem; flex-wrap: wrap; padding-top: .25rem; }
@@ -42,11 +49,15 @@
 .panel-tabs [aria-pressed="true"] { color: var(--accent); background: var(--selected); border-color: var(--accent); opacity: 1; }
 .count-badge { margin-inline-start: .35rem; border-radius: 1rem; padding: 0 .35rem; background: var(--accent); color: var(--ink); }
 .account-tools { margin-top: .75rem; }
+.panel-home-header h1 { font-size: clamp(1.65rem, 3vw, 2.25rem); }
+.panel-home-header .row-actions { flex-wrap: wrap; }
 
 .section-stack { display: grid; gap: 1rem; min-width: 0; align-content: start; }
 .section-stack :is(h2, h3, p) { overflow-wrap: anywhere; }
 .section-stack h2, .friends-heading h2, #moderation-title { font: 730 clamp(1.45rem, 3vw, 2.1rem)/1.1 var(--display); letter-spacing: -.04em; }
 .section-stack h3 { margin: 0; font-size: 1rem; }
+.section-stack > .row-actions { flex-wrap: wrap; }
+.row-actions > .panel-tabs { margin-bottom: 0; }
 .panel-card { display: grid; gap: .65rem; min-width: 0; padding: clamp(.95rem, 2vw, 1.35rem); }
 .panel-card strong { overflow-wrap: anywhere; }
 .panel-card label { display: grid; gap: .35rem; }
@@ -119,10 +130,13 @@
   #panel-navigation { grid-template-columns: repeat(auto-fit, minmax(7.8rem, 1fr)); }
   #panel-navigation .button { justify-content: center; }
   .login-layout { grid-template-columns: minmax(0, 1fr); }
-  .login-layout .auth-stack { grid-row: 1; }
+  .login-layout .auth-stack { grid-row: auto; }
   .login-layout .welcome { min-height: 11rem; }
 }
 @media (max-width: 29rem) {
   .panel-hero { min-height: 11rem; }
   .launcher-card { grid-template-columns: minmax(0, 1fr); }
+  #mod-players table { min-width: 0; }
+  #mod-players td:nth-child(3), #mod-players td:nth-child(5) { grid-column: 1 / -1; }
+  #mod-players td:last-child { min-width: 0; }
 }

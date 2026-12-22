@@ -1,0 +1,54 @@
+.news-carousel {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+.news-carousel-stage {
+  position: relative;
+  display: grid;
+  align-items: end;
+  min-height: clamp(19rem, 46vw, 30rem);
+  isolation: isolate;
+}
+.news-carousel-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -2;
+}
+.news-carousel-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #0d15171a 12%, #0d151781 48%, #0d1517f5 91%);
+  z-index: -1;
+}
+.news-carousel-copy { padding: clamp(1rem, 4vw, 2.5rem); display: grid; gap: .8rem; }
+.news-carousel-title { font: 750 clamp(1.6rem, 4.6vw, 3rem)/1.12 var(--display); letter-spacing: -.035em; overflow-wrap: anywhere; }
+.news-carousel-subtitle { max-width: 65ch; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--paper); }
+.news-carousel-copy .button { justify-self: start; }
+.carousel-controls, .carousel-indicators { display: flex; gap: .35rem; align-items: center; flex-wrap: wrap; }
+.carousel-controls { padding: .65rem; border-top: 1px solid var(--border); }
+.carousel-indicators .button, .carousel-arrow { min-width: 2.65rem; min-height: 2.65rem; padding: .3rem; }
+.carousel-indicators [aria-current="true"] { background: var(--selected); color: var(--accent); border-color: var(--accent); }
+.carousel-controls .carousel-pause { margin-inline-start: auto; }
+.guest-news { display: grid; align-content: start; gap: .75rem; min-width: 0; }
+.carousel-editor-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(16rem, 1fr); gap: 1rem; align-items: start; }
+.carousel-image-editor { display: grid; gap: .65rem; min-width: 0; }
+.carousel-image-preview { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border: 1px solid var(--border); border-radius: .5rem; background: var(--input); }
+.carousel-slot-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: .5rem; }
+.carousel-slot-list button { display: grid; text-align: start; justify-items: start; gap: .25rem; min-width: 0; overflow-wrap: anywhere; }
+.carousel-slot-list [aria-pressed="true"] { border-color: var(--accent); background: var(--selected); color: var(--accent); }
+.carousel-slot-list small { font-weight: 400; }
+@media (max-width: 42rem) {
+  .carousel-editor-grid { grid-template-columns: minmax(0, 1fr); }
+  .news-carousel-stage { min-height: 17rem; }
+}
+@media (max-width: 29rem) {
+  .carousel-controls .carousel-pause { margin-inline-start: 0; }
+  .carousel-indicators .button, .carousel-arrow { min-width: 2.35rem; }
+}
