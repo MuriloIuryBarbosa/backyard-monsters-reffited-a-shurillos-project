@@ -7,9 +7,9 @@
     <title>Painel do jogador | Quintal dos Monstros</title>
     <link rel="icon" href="/brand/quintal.ico" sizes="any" />
     <link rel="stylesheet" href="/main.css?v=7" />
-    <link rel="stylesheet" href="/painel/panel.css?v=7" />
+    <link rel="stylesheet" href="/painel/panel.css?v=8" />
     <link rel="stylesheet" href="/carousel.css?v=1" />
-    <script src="/account.js?v=25" type="module"></script>
+    <script src="/account.js?v=26" type="module"></script>
   </head>
   <body class="player-portal">
     <a class="button skip-link" id="skip-panel" href="#conteudo">Ir para o conteúdo</a>
@@ -20,6 +20,7 @@
       </a>
       <div class="portal-header-actions">
         <a class="text-link" href="/quintal-dos-monstros/#downloads">Downloads</a>
+        <a id="nav-carousel-editor" class="button" href="#moderacao/carrossel" hidden>Editar carrossel</a>
         <span id="nav-player-name" hidden></span>
         <button id="logout" class="button" type="button" hidden>Sair / trocar conta</button>
       </div>
@@ -43,8 +44,8 @@
       <noscript><p>Ative o JavaScript para entrar na sua conta.</p></noscript>
       <section id="guest" class="login-layout" aria-label="Acesso ao servidor" hidden>
         <div class="guest-news">
-          <div id="guest-carousel"></div>
           <div id="guest-counters" class="panel-stats" aria-label="Contas do servidor"></div>
+          <div id="guest-carousel"></div>
         </div>
         <div class="auth-stack">
           <form id="login" class="panel login-form">

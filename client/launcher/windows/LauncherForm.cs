@@ -891,7 +891,10 @@ internal sealed partial class LauncherForm : Form
                 startupUpdateDetail.Text = "Baixando e instalando a versão " + version + ".";
             }
             Note("Atualizando o launcher " + version + "…");
-        }, closing.Token);
+        }, closing.Token, () =>
+        {
+            if (UiActive) Note("Não foi possível consultar atualizações. Tente novamente ao abrir o launcher.", true);
+        });
         if (UiActive)
         {
             if (installed) Close();

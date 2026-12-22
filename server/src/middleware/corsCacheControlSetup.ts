@@ -24,7 +24,7 @@ export const corsCacheControl = async (ctx: Context, next: Next) => {
   ctx.set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
   ctx.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
 
-  const cacheable = cacheStaticAssets && isStaticPath(ctx.path);
+  const cacheable = cacheStaticAssets && ctx.path !== "/launcher-release.json" && isStaticPath(ctx.path);
 
   ctx.set("Cache-Control", cacheable ? STATIC_CACHE_CONTROL : NO_STORE);
 

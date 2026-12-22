@@ -1,5 +1,5 @@
 import { createFriendsView } from "./friends.js?v=3";
-import { communityViews } from "./panel-community.js?v=8";
+import { communityViews } from "./panel-community.js?v=9";
 import { moderationViews } from "./panel-moderation.js?v=6";
 import { mountCarousel, mountPublicCounters } from "./panel-carousel.js?v=1";
 
@@ -152,6 +152,7 @@ async function renderSession(user) {
   find("#account").hidden = !user;
   find("#panel-navigation").hidden = !user;
   find("#logout").hidden = !user;
+  find("#nav-carousel-editor").hidden = user?.role !== "moderator";
   find("#account-role").textContent = user?.role === "moderator" ? "Moderação" : "Jogador";
   find("#account-title").textContent = user?.username ?? "";
   find("#account-email").textContent = user?.email ?? "";

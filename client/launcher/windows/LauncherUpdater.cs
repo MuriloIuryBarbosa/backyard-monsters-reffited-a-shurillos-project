@@ -16,8 +16,9 @@ internal static class LauncherUpdater
     private const string TagPrefix = "launcher-v";
     private const int MaxInstallerBytes = 150 * 1024 * 1024;
     private static readonly Uri LatestRelease = new Uri("https://api.github.com/repos/" + Repository + "/releases/latest");
+    private static readonly Uri PublishedManifest = new Uri(new Uri(LauncherBuild.PublicOrigin), "launcher-release.json");
 
-    internal static async Task<bool> CheckAndInstall(Action<Version> installing, CancellationToken cancellation)
+    internal static async Task<bool> CheckAndInstall(Action<Version> installing, CancellationToken cancellation, Action checkFailed = null)
     {
         Version assembly = typeof(LauncherUpdater).Assembly.GetName().Version;
         var current = new Version(assembly.Major, assembly.Minor, assembly.Build);
@@ -26,26 +27,16 @@ internal static class LauncherUpdater
             client.DefaultRequestHeaders.UserAgent.ParseAdd("QuintalDosMonstros/" + current);
             client.MaxResponseContentBufferSize = 512 * 1024;
 
-            Update update;
-            try
+            Update update = await ReadPublishedRelease(client, PublishedManifest, cancellation);
+            if (update == null && !cancellation.IsCancellationRequested)
+                update = await ReadPublishedRelease(client, LatestRelease, cancellation);
+            if (cancellation.IsCancellationRequested) return false;
+            if (update == null)
             {
-                using (var check = CancellationTokenSource.CreateLinkedTokenSource(cancellation))
-                {
-                    check.CancelAfter(TimeSpan.FromSeconds(6));
-                    using (var response = await client.GetAsync(LatestRelease, check.Token))
-                    {
-                        response.EnsureSuccessStatusCode();
-                        update = ParseRelease(await response.Content.ReadAsStringAsync(), current);
-                    }
-                }
-            }
-            catch (Exception error)
-            {
-                if (!UpdateFailure(error)) throw;
+                if (checkFailed != null) checkFailed();
                 return false;
             }
-
-            if (update == null || cancellation.IsCancellationRequested) return false;
+            if (update.Version <= current) return false;
             installing(update.Version);
             string directory = Path.Combine(Path.GetTempPath(), "QuintalDosMonstros-" + Guid.NewGuid().ToString("N"));
             string installer = Path.Combine(directory, InstallerName);
@@ -89,7 +80,34 @@ internal static class LauncherUpdater
         }
     }
 
+    private static async Task<Update> ReadPublishedRelease(HttpClient client, Uri address, CancellationToken cancellation)
+    {
+        try
+        {
+            using (var check = CancellationTokenSource.CreateLinkedTokenSource(cancellation))
+            {
+                check.CancelAfter(TimeSpan.FromSeconds(6));
+                using (var response = await client.GetAsync(address, check.Token))
+                {
+                    response.EnsureSuccessStatusCode();
+                    return ParsePublishedRelease(await response.Content.ReadAsStringAsync());
+                }
+            }
+        }
+        catch (Exception error)
+        {
+            if (!UpdateFailure(error)) throw;
+            return null;
+        }
+    }
+
     internal static Update ParseRelease(string json, Version current)
+    {
+        var release = ParsePublishedRelease(json);
+        return release != null && release.Version > current ? release : null;
+    }
+
+    internal static Update ParsePublishedRelease(string json)
     {
         var release = new JavaScriptSerializer().Deserialize<GitHubRelease>(json);
         Version version;
@@ -97,7 +115,7 @@ internal static class LauncherUpdater
             string.IsNullOrEmpty(release.tag_name) ||
             !Regex.IsMatch(release.tag_name, @"\Alauncher-v(0|[1-9]\d{0,4})\.(0|[1-9]\d{0,4})\.(0|[1-9]\d{0,4})\z") ||
             !Version.TryParse(release.tag_name.Substring(TagPrefix.Length), out version) ||
-            version.Major > 65534 || version.Minor > 65534 || version.Build > 65534 || version <= current)
+            version.Major > 65534 || version.Minor > 65534 || version.Build > 65534)
             return null;
 
         var url = new Uri("https://github.com/" + Repository + "/releases/download/" + release.tag_name + "/" + InstallerName);

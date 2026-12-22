@@ -101,4 +101,18 @@ await run([
 ]);
 const checksum = await Bun.CryptoHasher.hash("sha256", await Bun.file(installer).arrayBuffer(), "hex");
 await writeFile(installer + ".sha256", checksum + "  " + `Quintal-dos-Monstros-Setup-v${version}.exe\n`);
+const releaseTag = `launcher-v${version}`;
+const releaseManifest = {
+  tag_name: releaseTag,
+  draft: false,
+  prerelease: false,
+  assets: [{
+    name: "Quintal-dos-Monstros-Setup.exe",
+    state: "uploaded",
+    size: Bun.file(installer).size,
+    digest: `sha256:${checksum}`,
+    browser_download_url: `https://github.com/MuriloIuryBarbosa/backyard-monsters-reffited-a-shurillos-project/releases/download/${releaseTag}/Quintal-dos-Monstros-Setup.exe`,
+  }],
+};
+await writeFile(join(output, `launcher-release-v${version}.json`), JSON.stringify(releaseManifest, null, 2) + "\n");
 console.log("Instalador: " + installer);

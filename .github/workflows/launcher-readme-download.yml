@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
-      - name: Atualizar o link direto no README
+      - name: Atualizar o manifesto e o link direto no README
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -31,6 +31,7 @@ jobs:
           const installer = 'Quintal-dos-Monstros-Setup.exe';
           const url = `${process.env.GITHUB_API_URL}/repos/${repo}`;
           const readmeFile = '/contents/README.md';
+          const manifestFile = '/contents/server/public/launcher-release.json';
           const downloadLine = /^\[\*\*Baixar o instalador para Windows(?: \(v\d+\.\d+\.\d+\))?\*\*\]\([^\r\n]+\)$/gm;
 
           function request(path, method = 'GET', input) {
@@ -59,6 +60,25 @@ jobs:
               item.size > 0 && /^sha256:[a-f\d]{64}$/i.test(item.digest) && item.browser_download_url === download);
             if (!version || release.draft || release.prerelease || !asset) {
               throw new Error('A release estável do launcher precisa ter o instalador do Windows enviado e verificado.');
+            }
+
+            const manifest = JSON.stringify({
+              tag_name: release.tag_name, draft: false, prerelease: false,
+              assets: [{ name: asset.name, state: asset.state, size: asset.size, digest: asset.digest,
+                browser_download_url: asset.browser_download_url }],
+            }, null, 2) + '\n';
+            const currentManifest = await request(`${manifestFile}?ref=${encodeURIComponent(branch)}`);
+            if (!currentManifest.ok && currentManifest.status !== 404)
+              throw new Error(`Leitura do manifesto retornou HTTP ${currentManifest.status}`);
+            const manifestRecord = currentManifest.ok ? await currentManifest.json() : null;
+            if (!manifestRecord || Buffer.from(manifestRecord.content, 'base64').toString('utf8') !== manifest) {
+              const putManifest = await request(manifestFile, 'PUT', {
+                branch, ...(manifestRecord && { sha: manifestRecord.sha }),
+                message: `Atualiza manifesto do launcher para ${version}`,
+                content: Buffer.from(manifest, 'utf8').toString('base64'),
+              });
+              if (putManifest.status === 409) return false;
+              if (!putManifest.ok) throw new Error(`Atualização do manifesto retornou HTTP ${putManifest.status}`);
             }
 
             const response = await request(`${readmeFile}?ref=${encodeURIComponent(branch)}`);

@@ -14,7 +14,7 @@ A [página do Quintal dos Monstros](https://vps75388.publiccloud.com.br/quintal-
 
 ### Atualizações do launcher
 
-O launcher mostra **Buscando atualizações** enquanto consulta a versão estável deste repositório na abertura. Ele também verifica a disponibilidade antes de iniciar uma sessão em **Jogar no Flash**. Quando encontra uma versão mais recente, baixa o instalador, verifica a versão e o SHA-256 informado pelo GitHub e atualiza o launcher e o cliente do jogo. A versão instalada continua disponível se o GitHub estiver inacessível ou se a atualização falhar.
+O launcher mostra **Buscando atualizações** enquanto consulta o manifesto da versão estável na VPS e usa a API do GitHub como alternativa. Ele também verifica a disponibilidade antes de iniciar uma sessão em **Jogar no Flash**. Quando encontra uma versão mais recente, baixa o instalador, verifica a versão e o SHA-256 informado pelo GitHub e atualiza o launcher e o cliente do jogo. A versão instalada continua disponível se uma atualização falhar.
 
 A atualização automática está disponível a partir da versão **1.3.0**. Quem usa uma versão anterior precisa instalar a versão atual pelo link acima uma vez.
 
@@ -94,7 +94,8 @@ Sincronize a cópia de código na VPS com `git pull --ff-only`. Depois de valida
    ```
 
 3. Crie uma release para a tag `launcher-vX.Y.Z` no commit correspondente. Anexe o instalador gerado em `bin/launcher/` com o nome **`Quintal-dos-Monstros-Setup.exe`** antes de publicar. Marque a release como a versão estável mais recente do repositório.
-4. A ação **Atualizar download do launcher** atualiza o número da versão e o link direto no início deste README quando a release é publicada ou editada. Confira o resultado em **Actions**. A ação também pode ser executada manualmente.
+4. Após publicar a release, confira o tamanho e o SHA-256 do instalador e sincronize o manifesto gerado em `bin/launcher/launcher-release-vX.Y.Z.json` com `server/public/launcher-release.json`. A ação **Atualizar download do launcher** sincroniza o manifesto e o link direto do README a partir da release estável. Confira o resultado em **Actions** ou atualize ambos manualmente.
+5. Publique o manifesto na VPS e confira `/launcher-release.json` por HTTPS. A versão, o tamanho e o SHA-256 devem corresponder à release estável.
 
 ## Licença
 
