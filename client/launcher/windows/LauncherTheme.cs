@@ -10,12 +10,12 @@ internal static class LauncherTheme
     private const int ImmersiveDarkMode = 20;
     private const int CaptionColor = 35;
     private const int CaptionTextColor = 36;
-    internal static readonly Color Canvas = Color.FromArgb(13, 21, 23);
-    internal static readonly Color Rail = Color.FromArgb(17, 28, 30);
-    internal static readonly Color Surface = Color.FromArgb(21, 34, 37);
-    internal static readonly Color Raised = Color.FromArgb(29, 45, 48);
-    internal static readonly Color FieldFill = Color.FromArgb(16, 26, 29);
-    internal static readonly Color Line = Color.FromArgb(44, 64, 67);
+    internal static readonly Color Canvas = Color.FromArgb(14, 20, 26);
+    internal static readonly Color Rail = Color.FromArgb(19, 28, 35);
+    internal static readonly Color Surface = Color.FromArgb(25, 36, 44);
+    internal static readonly Color Raised = Color.FromArgb(35, 49, 59);
+    internal static readonly Color FieldFill = Color.FromArgb(17, 26, 33);
+    internal static readonly Color Line = Color.FromArgb(55, 72, 82);
     internal static readonly Color Paper = Color.FromArgb(241, 246, 243);
     internal static readonly Color Muted = Color.FromArgb(170, 192, 189);
     internal static readonly Color Accent = Color.FromArgb(137, 229, 196);
@@ -27,8 +27,9 @@ internal static class LauncherTheme
     internal static readonly Font Body = new Font("Segoe UI", 10);
     internal static readonly Font Small = new Font("Segoe UI", 9);
     internal static readonly Font Strong = new Font("Segoe UI", 10, FontStyle.Bold);
-    internal static readonly Font Heading = new Font("Segoe UI", 18, FontStyle.Bold);
-    internal static readonly Font Brand = new Font("Segoe UI", 14, FontStyle.Bold);
+    internal static readonly Font Heading = new Font("Segoe UI Semibold", 18);
+    internal static readonly Font Metric = new Font("Segoe UI Semibold", 27);
+    internal static readonly Font Brand = new Font("Segoe UI", 12, FontStyle.Bold);
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int color, int size);
@@ -46,7 +47,7 @@ internal static class LauncherTheme
 
     internal static Button Button(string label)
     {
-        var button = new Button
+        var button = new RoundedLauncherButton
         {
             Text = label, FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = Strong,
             BackColor = Surface, ForeColor = Paper, UseVisualStyleBackColor = false, AutoSize = true,
@@ -72,6 +73,8 @@ internal static class LauncherTheme
         button.BackColor = active ? Selected : Rail;
         button.ForeColor = active ? Accent : Muted;
         button.FlatAppearance.BorderColor = active ? AccentBorder : Rail;
+        button.FlatAppearance.MouseOverBackColor = active ? Selected : Raised;
+        button.Invalidate();
     }
 
     internal static void Link(Button button)
@@ -151,7 +154,7 @@ internal static class LauncherTheme
             },
         };
         list.AlternatingRowsDefaultCellStyle.BackColor = Rail;
-        list.RowTemplate.Height = 39;
+        list.RowTemplate.Height = 44;
         foreach (string header in headers)
         {
             list.Columns.Add(new DataGridViewTextBoxColumn
@@ -161,6 +164,50 @@ internal static class LauncherTheme
             });
         }
         return list;
+    }
+}
+
+internal sealed class RoundedLauncherButton : Button
+{
+    private bool hovered, pressed;
+
+    internal RoundedLauncherButton()
+    {
+        SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+    }
+
+    protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hovered = true; Invalidate(); }
+    protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hovered = pressed = false; Invalidate(); }
+    protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); pressed = e.Button == MouseButtons.Left; Invalidate(); }
+    protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); pressed = false; Invalidate(); }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        if (SystemInformation.HighContrast) { base.OnPaint(e); return; }
+        if (Width < 3 || Height < 3) return;
+        var bounds = new Rectangle(0, 0, Width - 1, Height - 1);
+        int radius = Math.Min(10, Math.Min(bounds.Width, bounds.Height));
+        Color fill = !Enabled ? LauncherTheme.FieldFill : pressed ? FlatAppearance.MouseDownBackColor :
+            hovered ? FlatAppearance.MouseOverBackColor : BackColor;
+        Color border = Focused && ShowFocusCues ? LauncherTheme.Accent : FlatAppearance.BorderColor;
+        e.Graphics.Clear(Parent == null ? LauncherTheme.Canvas : Parent.BackColor);
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        using (var path = new GraphicsPath())
+        using (var brush = new SolidBrush(fill))
+        using (var pen = new Pen(border))
+        {
+            path.AddArc(0, 0, radius, radius, 180, 90);
+            path.AddArc(bounds.Right - radius, 0, radius, radius, 270, 90);
+            path.AddArc(bounds.Right - radius, bounds.Bottom - radius, radius, radius, 0, 90);
+            path.AddArc(0, bounds.Bottom - radius, radius, radius, 90, 90);
+            path.CloseFigure();
+            e.Graphics.FillPath(brush, path);
+            e.Graphics.DrawPath(pen, path);
+        }
+        var area = new Rectangle(Padding.Left + 3, Padding.Top, Math.Max(1, Width - Padding.Horizontal - 6), Math.Max(1, Height - Padding.Vertical));
+        var align = TextAlign == ContentAlignment.MiddleLeft ? TextFormatFlags.Left : TextAlign == ContentAlignment.MiddleRight ?
+            TextFormatFlags.Right : TextFormatFlags.HorizontalCenter;
+        TextRenderer.DrawText(e.Graphics, Text, Font, area, Enabled ? ForeColor : LauncherTheme.Muted,
+            align | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
     }
 }
 

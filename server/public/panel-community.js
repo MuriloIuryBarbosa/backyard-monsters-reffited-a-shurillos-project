@@ -1,6 +1,6 @@
 import { action, actions, card, choices, dateTime, element, field, form, heading, link, note,
   number, pageControls, yardName } from "./panel-ui.js";
-import { communityChat } from "./panel-chat.js?v=1";
+import { communityChat } from "./panel-chat.js?v=2";
 import { mountCarousel } from "./panel-carousel.js?v=1";
 
 function articles(items) {

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Threading;
@@ -35,6 +36,7 @@ internal sealed partial class LauncherForm : Form
     private readonly ComboBox playerState = Choices("Ativas", "Banidas", "Arquivadas", "Não arquivadas");
     private readonly DataGridView playerRows = LauncherTheme.PlayerList("Jogador", "Situação", "Papel", "Shiny", "E-mail cadastrado");
     private readonly Label pageLabel = Caption("");
+    private readonly Label playerActionSummary = Caption("Selecione uma conta para gerenciar.");
     private readonly Dictionary<string, Guid> pendingShiny = new Dictionary<string, Guid>();
     private readonly CancellationTokenSource closing = new CancellationTokenSource();
     private AccountApi api = new AccountApi();
@@ -56,6 +58,10 @@ internal sealed partial class LauncherForm : Form
     private int pages = 1;
     private Button copyInviteCodeButton;
     private Button copyInviteLinkButton;
+    private Button friendProfileButton, friendAddButton, friendAcceptButton, friendDeclineButton, friendRemoveButton;
+    private Button selectGiftsButton, sendGiftsButton;
+    private readonly Label giftSelection = Caption("");
+    private const int GiftSelectionColumn = 5;
 
     internal LauncherForm()
     {
@@ -81,6 +87,12 @@ internal sealed partial class LauncherForm : Form
         BuildCommunity();
         BuildAttackHistory();
         BuildShell();
+        Activated += delegate
+        {
+            if (account == null) return;
+            if (currentView == chatTab) ClearChatNotification();
+            if (currentView == newsTab && newsReader.Visible) { unreadNews = 0; UpdateNotifications(); }
+        };
         SetAccount(null);
         Note("");
         Shown += async delegate
@@ -242,6 +254,7 @@ internal sealed partial class LauncherForm : Form
         roleChangeButton.Visible = CanManageRoles;
         RefreshAccountSettings();
         SetFriendNotifications(user != null);
+        ResetNotifications();
         if (!Moderator)
         {
             ClearModerationDatabase();
@@ -276,7 +289,9 @@ internal sealed partial class LauncherForm : Form
             return;
         }
         identity.Text = user.username;
-        homeRole.Text = Moderator ? "Moderação" : "Jogador";
+        homeRole.Text = CanManageRoles ? "Administração" : Moderator ? "Moderação" : "Jogador";
+        StartChat();
+        RefreshOpenNews(this, EventArgs.Empty);
     }
 
     private void BuildFriends()
@@ -298,18 +313,49 @@ internal sealed partial class LauncherForm : Form
         friendGroup.SelectedIndexChanged += async delegate { if (account != null && !busy) await Perform(LoadFriends); };
 
         var actions = Flow(false);
-        actions.Controls.Add(AsyncButton("Ver perfil", ViewSelectedFriendProfile));
-        actions.Controls.Add(AsyncButton("Adicionar", () => ChangeFriend("request")));
-        actions.Controls.Add(AsyncButton("Aceitar", () => ChangeFriend("accept")));
-        actions.Controls.Add(AsyncButton("Recusar", () => ChangeFriend("decline")));
-        actions.Controls.Add(AsyncButton("Remover / cancelar", () => ChangeFriend("remove")));
-        actions.Controls.Add(AsyncButton("Enviar presente", SendGift));
-        copyInviteCodeButton = AsyncButton("Copiar codigo", CopyInviteCode);
+        friendProfileButton = AsyncButton("Ver perfil", ViewSelectedFriendProfile);
+        friendAddButton = AsyncButton("Adicionar", () => ChangeFriend("request"));
+        friendAcceptButton = AsyncButton("Aceitar", () => ChangeFriend("accept"));
+        friendDeclineButton = AsyncButton("Recusar", () => ChangeFriend("decline"));
+        friendRemoveButton = AsyncButton("Remover / cancelar", () => ChangeFriend("remove"));
+        friendRemoveButton.ForeColor = LauncherTheme.Error;
+        selectGiftsButton = Button("Selecionar todos", ToggleGiftSelection);
+        sendGiftsButton = AsyncButton("Enviar presentes", SendGift);
+        LauncherTheme.Primary(sendGiftsButton);
+        copyInviteCodeButton = AsyncButton("Copiar código", CopyInviteCode);
         copyInviteLinkButton = AsyncButton("Copiar link", CopyInviteLink);
-        actions.Controls.Add(copyInviteCodeButton);
-        actions.Controls.Add(copyInviteLinkButton);
+        actions.Controls.AddRange(new Control[] { friendProfileButton, friendAddButton, friendAcceptButton,
+            friendDeclineButton, friendRemoveButton, copyInviteCodeButton, copyInviteLinkButton });
+        var gifts = Flow(false);
+        gifts.Controls.AddRange(new Control[] { selectGiftsButton, sendGiftsButton, giftSelection });
+        var footer = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Margin = Padding.Empty };
+        footer.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+        footer.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+        footer.Controls.Add(gifts, 0, 0);
+        footer.Controls.Add(actions, 0, 1);
+        friendRows.ReadOnly = false;
+        foreach (DataGridViewColumn column in friendRows.Columns) column.ReadOnly = true;
+        friendRows.Columns.Add(new DataGridViewCheckBoxColumn { HeaderText = "Enviar", Name = "GiftSelection",
+            FillWeight = 48, MinimumWidth = 65, SortMode = DataGridViewColumnSortMode.NotSortable,
+            DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleCenter, Padding = Padding.Empty } });
+        friendRows.CurrentCellDirtyStateChanged += delegate
+        {
+            if (friendRows.IsCurrentCellDirty && friendRows.CurrentCell != null && friendRows.CurrentCell.ColumnIndex == GiftSelectionColumn)
+                friendRows.CommitEdit(DataGridViewDataErrorContexts.Commit);
+        };
+        friendRows.CellPainting += delegate(object sender, DataGridViewCellPaintingEventArgs args)
+        {
+            if (args.RowIndex < 0 || args.ColumnIndex != GiftSelectionColumn || !friendRows.Rows[args.RowIndex].Cells[GiftSelectionColumn].ReadOnly) return;
+            args.PaintBackground(args.ClipBounds, true);
+            TextRenderer.DrawText(args.Graphics, "—", LauncherTheme.Body, args.CellBounds, LauncherTheme.Muted,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            args.Handled = true;
+        };
+        friendRows.CellValueChanged += delegate { UpdateFriendActionState(); };
         friendRows.SelectionChanged += delegate { UpdateFriendActionState(); };
-        friendsTab.Controls.Add(Table(toolbar, friendRows, actions));
+        var layout = Table(toolbar, friendRows, footer);
+        layout.RowStyles[2].Height = 108;
+        friendsTab.Controls.Add(layout);
         UpdateFriendActionState();
     }
 
@@ -366,20 +412,41 @@ internal sealed partial class LauncherForm : Form
     private void ConfigureFriendColumns(FriendView group)
     {
         var headers = group == FriendView.Invites
-            ? new[] { "Convite", "Codigo", "Cadastros", "Recompensa", "Shiny recebido" }
-            : new[] { "Jogador", "Nivel", "Presenca", "Vinculo", "Presente" };
+            ? new[] { "Convite", "Código", "Cadastros", "Recompensa", "Shiny recebido" }
+            : new[] { "Jogador", "Nível", "Presença", "Vínculo", "Presente" };
         for (int i = 0; i < friendRows.Columns.Count && i < headers.Length; i++)
         {
             friendRows.Columns[i].HeaderText = headers[i];
         }
+        friendRows.Columns[GiftSelectionColumn].Visible = group == FriendView.Friends;
     }
 
     private void UpdateFriendActionState()
     {
         bool inviteView = (FriendView)friendGroup.SelectedIndex == FriendView.Invites;
+        bool giftView = (FriendView)friendGroup.SelectedIndex == FriendView.Friends;
+        var player = Selected<FriendPlayer>(friendRows);
+        string relation = player == null ? "" : player.relation;
+        friendProfileButton.Visible = !inviteView;
+        friendProfileButton.Enabled = player != null;
+        friendAddButton.Visible = (FriendView)friendGroup.SelectedIndex == FriendView.Search;
+        friendAddButton.Enabled = player != null && relation != "friends" && relation != "pending_incoming" && relation != "pending_outgoing";
+        friendAcceptButton.Visible = friendDeclineButton.Visible = !inviteView && !giftView && relation == "pending_incoming";
+        friendRemoveButton.Visible = !inviteView && (giftView || relation == "friends" || relation == "pending_outgoing");
+        friendRemoveButton.Enabled = player != null && (relation == "friends" || relation == "pending_outgoing");
+        copyInviteCodeButton.Visible = copyInviteLinkButton.Visible = inviteView;
         bool hasCode = referralInvite != null && !string.IsNullOrWhiteSpace(referralInvite.code);
         copyInviteCodeButton.Enabled = inviteView && hasCode;
         copyInviteLinkButton.Enabled = inviteView && hasCode && !string.IsNullOrWhiteSpace(referralInvite.inviteLink);
+        selectGiftsButton.Visible = sendGiftsButton.Visible = giftSelection.Visible = giftView;
+        var eligible = EligibleGiftRows();
+        int chosen = eligible.Count(row => Equals(row.Cells[GiftSelectionColumn].Value, true));
+        selectGiftsButton.Enabled = eligible.Count > 0;
+        selectGiftsButton.Text = chosen > 0 && chosen == eligible.Count ? "Limpar seleção" : "Selecionar todos";
+        sendGiftsButton.Enabled = chosen > 0 || (giftView && GiftAvailable(player));
+        sendGiftsButton.Text = chosen > 1 ? "Enviar presentes (" + chosen + ")" : "Enviar presente";
+        giftSelection.Text = chosen + (chosen == 1 ? " selecionado" : " selecionados") + " · " + eligible.Count +
+            (eligible.Count == 1 ? " disponível" : " disponíveis");
     }
 
     private void RenderFriends(FriendPlayer[] entries, FriendView group)
@@ -396,6 +463,11 @@ internal sealed partial class LauncherForm : Form
                 player.relation == "pending_outgoing" ? "Pedido enviado" : "Disponível";
             AddRow(friendRows, player, player.username, player.level > 0 ? player.level.ToString() : "Sem quintal",
                 player.online ? "Online" : "Offline", relation, GiftStatus(player));
+            var row = friendRows.Rows[friendRows.Rows.Count - 1];
+            row.Cells[GiftSelectionColumn].Value = false;
+            row.Cells[GiftSelectionColumn].ReadOnly = !GiftAvailable(player);
+            row.Cells[4].Style.ForeColor = GiftAvailable(player) ? LauncherTheme.Accent : LauncherTheme.Muted;
+            if (player.online) row.Cells[2].Style.ForeColor = LauncherTheme.Accent;
         }
         friendRows.ClearSelection();
         UpdateFriendActionState();
@@ -444,29 +516,77 @@ internal sealed partial class LauncherForm : Form
 
     private async Task SendGift()
     {
-        var player = Selected<FriendPlayer>(friendRows);
-        if ((FriendView)friendGroup.SelectedIndex != FriendView.Friends || player == null)
-        {
-            Note("Selecione um jogador na lista de amizades aceitas.", true);
-            return;
-        }
-        if (player.gift_ready_at.HasValue && player.gift_ready_at.Value > DateTimeOffset.UtcNow.ToUnixTimeSeconds())
-        {
-            Note("O próximo presente para " + player.username + " fica disponível " + GiftStatus(player).ToLowerInvariant() + ".", true);
-            return;
-        }
-        if (!Confirm("Enviar um presente misterioso para " + player.username + "?")) return;
+        if ((FriendView)friendGroup.SelectedIndex != FriendView.Friends) return;
+        var recipients = EligibleGiftRows().Where(row => Equals(row.Cells[GiftSelectionColumn].Value, true))
+            .Select(row => (FriendPlayer)row.Tag).ToList();
+        var selected = Selected<FriendPlayer>(friendRows);
+        if (recipients.Count == 0 && GiftAvailable(selected)) recipients.Add(selected);
+        if (recipients.Count == 0) { Note("Selecione amigos com presentes disponíveis.", true); return; }
+        if (!Confirm("Enviar um presente misterioso para " + (recipients.Count == 1 ? recipients[0].username : recipients.Count + " amigos") + "?")) return;
+        await SendGiftBatch(recipients);
+    }
 
-        var row = friendRows.SelectedRows[0];
-        var result = await api.Send<GiftResponse>("POST", "friends/gift", new { userid = player.user_id });
-        if (result == null || result.gift_id <= 0)
+    private async Task SendGiftBatch(List<FriendPlayer> recipients)
+    {
+        int sent = 0;
+        var failures = new List<string>();
+        var requestApi = api;
+        foreach (var player in recipients)
         {
-            Note("O servidor não confirmou o envio. Atualize a lista antes de tentar novamente.", true);
-            return;
+            if (!UiActive || requestApi != api) return;
+            Note("Enviando presentes… " + sent + " de " + recipients.Count + " confirmados");
+            try
+            {
+                var result = await requestApi.Send<GiftResponse>("POST", "friends/gift", new { userid = player.user_id });
+                if (result == null || result.gift_id <= 0) { failures.Add(player.username + ": envio não confirmado"); break; }
+                player.gift_ready_at = result.gift_ready_at;
+                sent++;
+                if (!UiActive || requestApi != api) return;
+                var row = friendRows.Rows.Cast<DataGridViewRow>().FirstOrDefault(item => item.Tag == player);
+                if (row != null)
+                {
+                    row.Cells[4].Value = GiftStatus(player);
+                    row.Cells[4].Style.ForeColor = LauncherTheme.Muted;
+                    row.Cells[GiftSelectionColumn].Value = false;
+                    row.Cells[GiftSelectionColumn].ReadOnly = true;
+                }
+            }
+            catch (AccountApiException error)
+            {
+                if (error.Status == HttpStatusCode.Unauthorized) throw;
+                failures.Add(player.username + ": " + error.Message);
+                if ((int)error.Status == 429 || (int)error.Status >= 500) break;
+            }
+            catch (HttpRequestException) { failures.Add(player.username + ": conexão interrompida"); break; }
+            catch (TaskCanceledException) { failures.Add(player.username + ": envio não confirmado"); break; }
         }
-        player.gift_ready_at = result.gift_ready_at;
-        row.Cells[4].Value = GiftStatus(player);
-        Note("Presente enviado. Ele aparece quando " + player.username + " carregar o quintal principal.");
+        if (!UiActive || requestApi != api) return;
+        try { await LoadFriends(); }
+        catch (AccountApiException error) { if (error.Status == HttpStatusCode.Unauthorized) throw; failures.Add("Atualize a lista para conferir os envios."); }
+        catch (HttpRequestException) { failures.Add("Atualize a lista para conferir os envios."); }
+        catch (TaskCanceledException) { failures.Add("Atualize a lista para conferir os envios."); }
+        string summary = sent + " de " + recipients.Count + " presentes enviados.";
+        Note(summary, sent != recipients.Count || failures.Count != 0);
+        if (failures.Count != 0) MessageBox.Show(this, summary + "\n\n" + string.Join("\n", failures), "Envio de presentes", MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+
+    private static bool GiftAvailable(FriendPlayer player)
+    {
+        return player != null && player.relation == "friends" &&
+            (!player.gift_ready_at.HasValue || player.gift_ready_at.Value <= DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+    }
+
+    private List<DataGridViewRow> EligibleGiftRows()
+    {
+        return friendRows.Rows.Cast<DataGridViewRow>().Where(row => GiftAvailable(row.Tag as FriendPlayer)).ToList();
+    }
+
+    private void ToggleGiftSelection()
+    {
+        var rows = EligibleGiftRows();
+        bool select = rows.Any(row => !Equals(row.Cells[GiftSelectionColumn].Value, true));
+        foreach (var row in rows) row.Cells[GiftSelectionColumn].Value = select;
+        UpdateFriendActionState();
     }
 
     private async Task CopyInviteCode()
@@ -549,20 +669,27 @@ internal sealed partial class LauncherForm : Form
         playerProfileButton = AsyncButton("Ver perfil", ViewSelectedModerationProfile);
         playerShinyButton = AsyncButton("Ajustar Shiny", AdjustShiny);
         roleChangeButton = AsyncButton("Alterar papel", ChangePlayerRole);
-        actions.Controls.AddRange(new Control[] { playerBanButton, playerArchiveButton, playerProfileButton, playerShinyButton, roleChangeButton });
+        playerArchiveButton.ForeColor = LauncherTheme.Error;
+        actions.Controls.AddRange(new Control[] { playerProfileButton, playerShinyButton, roleChangeButton, playerBanButton, playerArchiveButton });
 
         var pagination = Flow(false);
         pagination.Margin = Padding.Empty;
         playerPrevious = AsyncButton("Anterior", async delegate { if (page > 1) { page--; await LoadPlayers(); } });
         playerNext = AsyncButton("Próxima", async delegate { if (page < pages) { page++; await LoadPlayers(); } });
         pagination.Controls.AddRange(new Control[] { playerPrevious, pageLabel, playerNext });
-        var footer = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Margin = Padding.Empty };
+        var footer = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Margin = Padding.Empty };
+        footer.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
         footer.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
         footer.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
-        footer.Controls.Add(actions, 0, 0);
-        footer.Controls.Add(pagination, 0, 1);
+        playerActionSummary.Dock = DockStyle.Fill;
+        playerActionSummary.Margin = new Padding(6, 5, 4, 0);
+        playerActionSummary.AutoEllipsis = true;
+        playerActionSummary.Font = LauncherTheme.Strong;
+        footer.Controls.Add(playerActionSummary, 0, 0);
+        footer.Controls.Add(actions, 0, 1);
+        footer.Controls.Add(pagination, 0, 2);
         var layout = Table(toolbar, playerRows, footer);
-        layout.RowStyles[2].Height = 120;
+        layout.RowStyles[2].Height = 132;
         modPlayers.Controls.Add(layout);
         playerRows.SelectionChanged += delegate { UpdatePlayerActions(); };
         UpdatePlayerActions();
@@ -640,10 +767,14 @@ internal sealed partial class LauncherForm : Form
         bool archived = selected && player.archived;
         bool banned = selected && player.banned;
         bool protectedAccount = selected && (player.banProtected || player.role == "moderator" || player.id == account.id);
+        playerActionSummary.Text = !selected ? "Selecione uma conta para gerenciar." : player.username + "  #" + player.id +
+            " · " + PlayerRoleLabel(player) + " · " + (archived ? "Arquivada" : banned ? "Banida" : "Ativa") +
+            (protectedAccount ? " · Conta protegida" : "");
         playerBanButton.Text = banned ? "Desbanir conta" : "Banir conta";
         playerBanButton.ForeColor = banned ? LauncherTheme.Accent : LauncherTheme.Error;
         playerBanButton.Enabled = selected && !protectedAccount;
         playerArchiveButton.Text = archived ? "Restaurar conta" : "Arquivar conta";
+        playerArchiveButton.ForeColor = archived ? LauncherTheme.Accent : LauncherTheme.Error;
         playerArchiveButton.Enabled = selected && !protectedAccount;
         playerProfileButton.Enabled = selected && !archived && !banned;
         playerShinyButton.Enabled = selected && !archived && player.credits.HasValue;

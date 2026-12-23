@@ -61,7 +61,6 @@ internal sealed partial class LauncherForm
         chatReader = CancellationTokenSource.CreateLinkedTokenSource(closing.Token);
         chatStatus.Text = "Conectando ao chat…";
         chatSend.Enabled = chatCursor != null && !chatSending;
-        chatInput.Focus();
         ReceiveChat(chatReader);
     }
 
@@ -95,8 +94,10 @@ internal sealed partial class LauncherForm
                     string path = chatCursor == null ? "chat" : "chat?after=" + Uri.EscapeDataString(chatCursor);
                     var result = await api.Send<CommunityChatPage>("GET", path, cancellation: cancellation);
                     if (!UiActive || chatReader != reader || cancellation.IsCancellationRequested) return;
+                    bool initial = chatCursor == null;
                     chatCursor = result.cursor;
                     AppendChatMessages(result.messages);
+                    ObserveChat(result.messages, initial);
                     chatStatus.Text = chatMessageLengths.Count == 0 ? "Nenhuma mensagem ainda." : "Conectado";
                     chatSend.Enabled = !chatSending;
                     retry = 1000;
@@ -230,6 +231,7 @@ public sealed class CommunityChatPage
 
 public sealed class CommunityChatMessage
 {
+    public int userId { get; set; }
     public string username { get; set; }
     public string role { get; set; }
     public string text { get; set; }

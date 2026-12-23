@@ -15,6 +15,12 @@ export function createFriendsView({ api, button, feedback, showError, openProfil
   const referralShiny = document.querySelector("#friend-referral-shiny");
   const copyCode = document.querySelector("#copy-friend-code");
   const copyLink = document.querySelector("#copy-friend-link");
+  const selectAll = document.querySelector("#select-all-gifts");
+  const sendSelected = document.querySelector("#send-selected-gifts");
+  const selectionSummary = document.querySelector("#gift-selection-summary");
+  const selectedGifts = new Set();
+  let eligibleGifts = new Map();
+  let sendingGifts = false;
   let term = "";
   let listRequest = 0;
   let searchRequest = 0;
@@ -23,6 +29,68 @@ export function createFriendsView({ api, button, feedback, showError, openProfil
 
   const respond = (player, accept) => ({ request_id: player.request_id, accept });
   const target = (player) => ({ userid: player.user_id });
+
+  function updateGiftControls() {
+    const count = selectedGifts.size;
+    selectAll.disabled = sendingGifts || !eligibleGifts.size;
+    selectAll.textContent = count && count === eligibleGifts.size ? "Limpar seleção" : "Selecionar todos";
+    sendSelected.disabled = sendingGifts || !count;
+    sendSelected.textContent = `Enviar presentes (${count})`;
+    selectionSummary.textContent = `${count} ${count === 1 ? "selecionado" : "selecionados"} · ${eligibleGifts.size} ${eligibleGifts.size === 1 ? "disponível" : "disponíveis"}`;
+    for (const input of document.querySelectorAll("[data-gift-select]")) {
+      const id = Number(input.value);
+      input.checked = selectedGifts.has(id);
+      input.disabled = sendingGifts || !eligibleGifts.has(id);
+    }
+    for (const control of document.querySelectorAll("[data-gift-send]")) {
+      control.disabled = sendingGifts || !eligibleGifts.has(Number(control.dataset.giftSend));
+    }
+  }
+
+  async function sendGifts(recipients) {
+    if (sendingGifts || !recipients.length) return;
+    const destination = recipients.length === 1 ? recipients[0].username : `${recipients.length} amigos`;
+    if (!window.confirm(`Enviar um presente misterioso para ${destination}?`)) return;
+    const activeSession = session;
+    sendingGifts = true;
+    updateGiftControls();
+    let sent = 0;
+    const failures = [];
+    try {
+      for (const player of recipients) {
+        if (activeSession !== session) return;
+        feedback(`Enviando presentes… ${sent} de ${recipients.length} confirmados`);
+        try {
+          const result = await api("friends/gift", "POST", target(player));
+          if (activeSession !== session) return;
+          if (!result?.gift_id) { failures.push(`${player.username}: envio não confirmado`); break; }
+          selectedGifts.delete(player.user_id);
+          eligibleGifts.delete(player.user_id);
+          sent++;
+        } catch (error) {
+          if (activeSession !== session) return;
+          if (error.status === 401) { showError(error); return; }
+          failures.push(`${player.username}: ${error.message}`);
+          if (!error.status || error.status === 429 || error.status >= 500) break;
+        }
+      }
+      await listFriends();
+      if (activeSession === session) feedback(`${sent} de ${recipients.length} presentes enviados.${failures.length ? " " + failures.join(" · ") : ""}`, sent !== recipients.length);
+    } finally {
+      if (activeSession === session) {
+        sendingGifts = false;
+        updateGiftControls();
+      }
+    }
+  }
+
+  selectAll.addEventListener("click", () => {
+    const allSelected = selectedGifts.size === eligibleGifts.size;
+    selectedGifts.clear();
+    if (!allSelected) for (const id of eligibleGifts.keys()) selectedGifts.add(id);
+    updateGiftControls();
+  });
+  sendSelected.addEventListener("click", () => void sendGifts([...selectedGifts].map((id) => eligibleGifts.get(id)).filter(Boolean)));
 
   function updateReferral(data = null) {
     referralCode.value = data?.code ?? "";
@@ -74,7 +142,7 @@ export function createFriendsView({ api, button, feedback, showError, openProfil
   const cancelRequest = (player) =>
     action("Cancelar pedido", "remove", target(player), "Pedido cancelado.");
 
-  function playerRow(list, player, actions, state) {
+  function playerRow(list, player, actions, state, giftSelection = false) {
     const row = document.createElement("li");
     row.className = "friend-row";
     const info = document.createElement("div");
@@ -84,7 +152,22 @@ export function createFriendsView({ api, button, feedback, showError, openProfil
     details.className = "secondary";
     const level = player.level > 0 ? "Nível " + player.level : "Sem quintal";
     details.textContent = [level, player.online ? "Online" : "Offline", state].filter(Boolean).join(" · ");
-    info.append(name, details);
+    if (giftSelection) {
+      const selection = document.createElement("label");
+      selection.className = "gift-choice";
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.value = String(player.user_id);
+      input.dataset.giftSelect = "";
+      input.setAttribute("aria-label", `Selecionar presente para ${player.username}`);
+      input.addEventListener("change", () => {
+        if (input.checked) selectedGifts.add(player.user_id);
+        else selectedGifts.delete(player.user_id);
+        updateGiftControls();
+      });
+      selection.append(input, name);
+      info.append(selection, details);
+    } else info.append(name, details);
     row.append(info);
     const controls = document.createElement("div");
     controls.className = "row-actions";
@@ -106,6 +189,8 @@ export function createFriendsView({ api, button, feedback, showError, openProfil
       const data = await api("friends");
       if (pending !== listRequest) return;
       updateInbox(data.incoming);
+      eligibleGifts = new Map(data.friends.filter((player) => !(player.gift_ready_at > Date.now() / 1000)).map((player) => [player.user_id, player]));
+      for (const id of selectedGifts) if (!eligibleGifts.has(id)) selectedGifts.delete(id);
       for (const [group, [selector, count, emptyMessage]] of Object.entries(sections)) {
         const list = document.querySelector(selector);
         const players = data[group];
@@ -114,9 +199,11 @@ export function createFriendsView({ api, button, feedback, showError, openProfil
         if (!players.length) empty(list, emptyMessage);
         for (const player of players) {
           const cooling = player.gift_ready_at > Date.now() / 1000;
+          const giftButton = button("Enviar presente", () => sendGifts([player]), { disabled: cooling });
+          giftButton.dataset.giftSend = String(player.user_id);
           const actions = group === "incoming" ? acceptOrDecline(player)
             : group === "outgoing" ? [cancelRequest(player)]
-              : [action("Enviar presente", "gift", target(player), "Presente enviado para " + player.username + ".", { disabled: cooling }),
+              : [giftButton,
                 action("Remover amigo", "remove", target(player), player.username + " saiu da sua lista de amigos.", {
                   danger: true,
                   confirm: "Remover " + player.username + " da sua lista de amigos?",
@@ -124,9 +211,10 @@ export function createFriendsView({ api, button, feedback, showError, openProfil
           const status = group === "friends" ? cooling
             ? "Próximo presente em " + new Date(player.gift_ready_at * 1000).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })
             : "Presente disponível" : "";
-          playerRow(list, player, actions, status);
+          playerRow(list, player, actions, status, group === "friends");
         }
       }
+      updateGiftControls();
     } catch (error) {
       if (pending === listRequest) showError(error);
     }
@@ -215,6 +303,10 @@ export function createFriendsView({ api, button, feedback, showError, openProfil
       ++searchRequest;
       ++referralRequest;
       term = "";
+      selectedGifts.clear();
+      eligibleGifts.clear();
+      sendingGifts = false;
+      updateGiftControls();
       form.reset();
       results.replaceChildren();
       results.hidden = true;

@@ -1,16 +1,20 @@
 import { action, actions, card, choices, dateTime, element, epoch, field, form, heading, localInput,
-  note, number, pageControls, stats, yardName } from "./panel-ui.js";
+  note, number, pageControls, yardName } from "./panel-ui.js";
 import { carouselManagement } from "./panel-carousel-editor.js?v=1";
 
-async function database({ api, root }) {
-  const { accounts, yards, gifts } = await api("moderation/database");
-  root.replaceChildren(
-    heading("Dados da VPS"),
-    heading("Contas", "h3"), stats([["Cadastradas", accounts.registered], ["Moderadores", accounts.moderators],
-      ["Arquivadas", accounts.archived], ["Banidas", accounts.banned]]),
-    heading("Quintais", "h3"), stats([["Principais", yards.main], ["Postos avançados", yards.outposts], ["Inferno", yards.inferno]]),
-    heading("Presentes", "h3"), stats([["Enviados", gifts.sent], ["Resgatados", gifts.claimed]]),
-  );
+async function database({ api, root, run }) {
+  const metric = (title, total, details) => card(heading(title, "h3"),
+    element("strong", { className: "moderation-metric" }, number(total)),
+    ...details.map(([label, value]) => note(`${label}: ${number(value)}`)));
+  async function load() {
+    const { accounts, yards, gifts } = await api("moderation/database");
+    root.replaceChildren(heading("Visão geral da VPS"), action("Atualizar", run(load)),
+      element("div", { className: "moderation-overview" },
+        metric("Contas cadastradas", accounts.registered, [["Arquivadas", accounts.archived], ["Banidas", accounts.banned], ["Moderadores ativos", accounts.moderators]]),
+        metric("Quintais principais", yards.main, [["Postos avançados", yards.outposts], ["Inferno", yards.inferno]]),
+        metric("Presentes enviados", gifts.sent, [["Resgatados", gifts.claimed], ["Pendentes", gifts.sent - gifts.claimed]])));
+  }
+  await load();
 }
 
 function paginated(title, endpoint, empty, row) {

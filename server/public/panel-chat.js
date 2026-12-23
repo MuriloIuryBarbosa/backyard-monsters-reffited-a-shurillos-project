@@ -14,7 +14,48 @@ function messageItem(message) {
   return element("li", {}, header, element("p", {}, message.text));
 }
 
-export function communityChat({ root, api, run, signal }) {
+export function createChatFeed({ api, signal, onMessages, onError }) {
+  let cursor;
+  let history = [];
+  let retryDelay = 1000;
+  let status = "Conectando ao chat…";
+  const listeners = new Set();
+  const publish = (messages) => {
+    for (const listener of listeners) listener(messages, status, cursor !== undefined);
+  };
+  async function receive() {
+    while (!signal.aborted) {
+      try {
+        const initial = cursor === undefined;
+        const response = await api(initial ? "chat" : "chat?after=" + encodeURIComponent(cursor));
+        if (signal.aborted) return;
+        cursor = response.cursor;
+        retryDelay = 1000;
+        history = [...history, ...response.messages].slice(-historySize);
+        status = history.length ? "Conectado" : "Nenhuma mensagem ainda.";
+        onMessages(response.messages, initial);
+        publish(response.messages);
+      } catch (error) {
+        if (signal.aborted) return;
+        if (error.status === 401) { onError(error); return; }
+        status = "Reconectando ao chat…";
+        publish([]);
+        await new Promise((resolve) => setTimeout(resolve, retryDelay));
+        retryDelay = Math.min(retryDelay * 2, 8000);
+      }
+    }
+  }
+  void receive();
+  return {
+    subscribe(listener) {
+      listeners.add(listener);
+      listener(history, status, cursor !== undefined);
+      return () => listeners.delete(listener);
+    },
+  };
+}
+
+export function communityChat({ root, api, run, signal, chatFeed }) {
   const log = element("ol", { className: "chat-log", tabIndex: 0 });
   log.setAttribute("role", "log");
   log.setAttribute("aria-label", "Mensagens do chat");
@@ -25,13 +66,11 @@ export function communityChat({ root, api, run, signal }) {
   status.setAttribute("role", "status");
   root.replaceChildren(heading("Chat"), element("section", { className: "panel panel-card chat-panel" }, status, log, form));
 
-  let cursor;
+  let ready = false;
   let draft;
   let operationId;
   let sending = false;
-  let retryDelay = 1000;
-
-  const updateSend = () => { send.disabled = sending || cursor === undefined; };
+  const updateSend = () => { send.disabled = sending || !ready; };
 
   form.addEventListener("submit", run(async (event) => {
     event.preventDefault();
@@ -56,34 +95,17 @@ export function communityChat({ root, api, run, signal }) {
     }
   }));
 
-  async function receive() {
-    while (!signal.aborted) {
-      try {
-        const response = await api(cursor === undefined ? "chat" : "chat?after=" + encodeURIComponent(cursor));
-        if (signal.aborted) return;
-        cursor = response.cursor;
-        updateSend();
-        retryDelay = 1000;
-        if (response.messages.length) {
-          const follow = log.scrollHeight - log.scrollTop - log.clientHeight < 32;
-          log.append(...response.messages.map(messageItem));
-          while (log.children.length > historySize) log.firstElementChild.remove();
-          if (follow) log.scrollTop = log.scrollHeight;
-        }
-        const onlineStatus = log.children.length ? "Conectado" : "Nenhuma mensagem ainda.";
-        if (status.textContent !== onlineStatus) status.textContent = onlineStatus;
-      } catch (error) {
-        if (signal.aborted) return;
-        if (error.status === 401) {
-          await run(() => { throw error; })();
-          return;
-        }
-        status.textContent = "Reconectando ao chat…";
-        await new Promise((resolve) => setTimeout(resolve, retryDelay));
-        retryDelay = Math.min(retryDelay * 2, 8000);
-      }
+  const unsubscribe = chatFeed.subscribe((messages, connection, connected) => {
+    if (signal.aborted) return;
+    ready = connected;
+    updateSend();
+    if (messages.length) {
+      const follow = log.scrollHeight - log.scrollTop - log.clientHeight < 32;
+      log.append(...messages.map(messageItem));
+      while (log.children.length > historySize) log.firstElementChild.remove();
+      if (follow) log.scrollTop = log.scrollHeight;
     }
-  }
-
-  void receive();
+    if (status.textContent !== connection) status.textContent = connection;
+  });
+  signal.addEventListener("abort", unsubscribe, { once: true });
 }

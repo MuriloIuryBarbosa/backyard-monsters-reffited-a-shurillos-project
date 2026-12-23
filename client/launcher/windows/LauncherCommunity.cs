@@ -125,6 +125,7 @@ internal sealed partial class LauncherForm
         var feed = await requestApi.Send<NewsFeed>("GET", "news");
         if (IsDisposed || account == null || requestApi != api || request != newsRequest) return;
         var articles = feed.articles ?? new NewsArticle[0];
+        ObserveNews(articles);
         if (renderedNews != null && articles.Length == renderedNews.Length && articles.Zip(renderedNews, (a, b) =>
             a.title == b.title && a.body == b.body && a.publishedOn == b.publishedOn).All(same => same)) return;
         renderedNews = articles;
@@ -146,7 +147,7 @@ internal sealed partial class LauncherForm
 
     private async void RefreshOpenNews(object sender, EventArgs e)
     {
-        if (account == null || currentView != newsTab || !newsReader.Visible || refreshingNews == api || busy) return;
+        if (account == null || refreshingNews == api || (busy && sender == overviewTimer)) return;
         var requestApi = api;
         refreshingNews = requestApi;
         try { await LoadNews(); }

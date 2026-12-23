@@ -16,7 +16,7 @@ internal sealed partial class LauncherForm
     private void BuildNewsManagement()
     {
         var toolbar = Flow(false);
-        toolbar.Controls.Add(AsyncButton("Voltar ao feed", async () => { ShowNewsReader(); await LoadNews(); }));
+        toolbar.Controls.Add(AsyncButton("Voltar ao feed", async () => { ShowView(newsTab, newsNav); ShowNewsReader(); await LoadNews(); }));
         var create = AsyncButton("Nova notícia", () => EditNewsDraft(null));
         LauncherTheme.Primary(create);
         toolbar.Controls.Add(create);
@@ -42,13 +42,17 @@ internal sealed partial class LauncherForm
         newsReader.Visible = true;
         newsReader.BringToFront();
         section.Text = "Notícias";
+        unreadNews = 0;
+        UpdateNotifications();
         Note("");
     }
 
     private async Task OpenNewsManagement(int page, string selectId = null)
     {
         if (!Moderator || page < 1) return;
-        var data = await api.Send<ManagedNewsPage>("GET", NewsManagementApi + "?page=" + page.ToString(CultureInfo.InvariantCulture));
+        var requestApi = api;
+        var data = await requestApi.Send<ManagedNewsPage>("GET", NewsManagementApi + "?page=" + page.ToString(CultureInfo.InvariantCulture));
+        if (!UiActive || !Moderator || requestApi != api) return;
         newsPage = page;
         newsManagementRows.Rows.Clear();
         foreach (var article in data.articles ?? new ManagedNewsArticle[0])
@@ -70,9 +74,18 @@ internal sealed partial class LauncherForm
         newsNext.Enabled = data.hasMore;
         newsManagementPage.Text = "Página " + page;
         newsReader.Visible = false;
-        newsManagement.Visible = true;
-        newsManagement.BringToFront();
-        section.Text = "Gerenciar notícias";
+        if (currentView == modTab)
+        {
+            if (newsManagement.Parent != moderationContent) moderationContent.Controls.Add(newsManagement);
+            ShowModerationSurface(newsManagement, ModerationSection.News);
+        }
+        else
+        {
+            if (newsManagement.Parent != newsTab) newsTab.Controls.Add(newsManagement);
+            newsManagement.Visible = true;
+            newsManagement.BringToFront();
+            section.Text = "Gerenciar notícias";
+        }
         UpdateNewsActions();
         Note(newsManagementRows.Rows.Count == 0 ? "Nenhum rascunho ou publicação nesta página." : "");
     }

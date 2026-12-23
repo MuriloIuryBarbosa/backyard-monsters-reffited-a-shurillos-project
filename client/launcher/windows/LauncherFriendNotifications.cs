@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -10,6 +12,121 @@ internal sealed partial class LauncherForm
     private AccountApi pollingFriendAccount;
     private Button incomingFriendsNotice;
     private long incomingFriendsRequest;
+    private readonly Panel notificationsTab = new Panel { Dock = DockStyle.Fill };
+    private Button notificationNav;
+    private Label chatNotification, newsNotification, friendsNotification;
+    private int unreadChat, unreadNews;
+    private string latestChat, latestNews;
+    private HashSet<string> knownNews;
+
+    private Control BuildNotifications()
+    {
+        notificationNav = Button("Notificações", () => ShowView(notificationsTab, notificationNav));
+        notificationNav.Dock = DockStyle.Fill;
+        notificationNav.AutoSize = false;
+        var header = new Panel { Dock = DockStyle.Right, Width = 170, Padding = new Padding(12, 15, 0, 15) };
+        header.Controls.Add(notificationNav);
+        var scroll = new Panel { Dock = DockStyle.Fill, BackColor = LauncherTheme.Surface, AutoScroll = true, Padding = new Padding(20) };
+        var content = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 4, Margin = Padding.Empty };
+        content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        content.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
+        for (int i = 0; i < 3; i++) content.RowStyles.Add(new RowStyle(SizeType.Absolute, 112));
+        var tools = Flow(false);
+        tools.Padding = Padding.Empty;
+        tools.Controls.Add(Button("Marcar chat e notícias como lidos", () =>
+        {
+            unreadChat = unreadNews = 0;
+            UpdateNotifications();
+        }));
+        content.Controls.Add(tools, 0, 0);
+        chatNotification = AddNotificationCard(content, "Chat da comunidade", "Abrir chat", () => ShowView(chatTab, chatNav));
+        newsNotification = AddNotificationCard(content, "Notícias", "Ler notícias", () => newsNav.PerformClick());
+        friendsNotification = AddNotificationCard(content, "Pedidos de amizade", "Ver pedidos", async () => await Perform(() => OpenFriendsView(FriendView.Incoming)));
+        scroll.Controls.Add(content);
+        notificationsTab.Controls.Add(scroll);
+        return header;
+    }
+
+    private Label AddNotificationCard(TableLayoutPanel content, string title, string action, Action open)
+    {
+        var card = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2,
+            BackColor = LauncherTheme.Rail, Padding = new Padding(16, 12, 16, 12), Margin = new Padding(0, 0, 0, 10) };
+        card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        card.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 142));
+        card.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
+        card.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        var heading = Caption(title);
+        heading.Font = LauncherTheme.Strong;
+        heading.ForeColor = LauncherTheme.Paper;
+        heading.Margin = Padding.Empty;
+        card.Controls.Add(heading, 0, 0);
+        var detail = Caption("");
+        detail.AutoSize = false;
+        detail.AutoEllipsis = true;
+        detail.Dock = DockStyle.Fill;
+        detail.Margin = Padding.Empty;
+        detail.Font = LauncherTheme.Body;
+        card.Controls.Add(detail, 0, 1);
+        var openButton = Button(action, open);
+        openButton.Anchor = AnchorStyles.Right;
+        card.Controls.Add(openButton, 1, 0);
+        card.SetRowSpan(openButton, 2);
+        content.Controls.Add(card, 0, content.Controls.Count);
+        return detail;
+    }
+
+    private void ResetNotifications()
+    {
+        unreadChat = unreadNews = 0;
+        latestChat = latestNews = null;
+        knownNews = null;
+        UpdateNotifications();
+    }
+
+    private void UpdateNotifications()
+    {
+        int total = unreadChat + unreadNews + pendingFriendRequests.Count;
+        notificationNav.Text = total == 0 ? "Notificações" : "Notificações (" + total + ")";
+        notificationNav.ForeColor = total > 0 || currentView == notificationsTab ? LauncherTheme.Accent : LauncherTheme.Paper;
+        chatNav.Text = unreadChat == 0 ? "Chat" : "Chat (" + unreadChat + ")";
+        newsNav.Text = unreadNews == 0 ? "Notícias" : "Notícias (" + unreadNews + ")";
+        chatNotification.Text = unreadChat == 0 ? "Nenhuma mensagem nova." : unreadChat + (unreadChat == 1 ? " mensagem nova\n" : " mensagens novas\n") + latestChat;
+        newsNotification.Text = unreadNews == 0 ? "Nenhuma notícia nova." : unreadNews + (unreadNews == 1 ? " publicação nova\n" : " publicações novas\n") + latestNews;
+        int requests = pendingFriendRequests.Count;
+        friendsNotification.Text = requests == 0 ? "Nenhum pedido pendente." : requests + (requests == 1 ? " pedido aguardando resposta." : " pedidos aguardando resposta.");
+    }
+
+    private void ClearChatNotification()
+    {
+        unreadChat = 0;
+        UpdateNotifications();
+    }
+
+    private void ObserveChat(CommunityChatMessage[] messages, bool initial)
+    {
+        if (initial || messages.Length == 0 || (currentView == chatTab && WindowState != FormWindowState.Minimized && ContainsFocus)) return;
+        foreach (var message in messages)
+        {
+            if (message.userId == account.id) continue;
+            unreadChat++;
+            latestChat = message.username + ": " + message.text;
+        }
+        UpdateNotifications();
+    }
+
+    private void ObserveNews(NewsArticle[] articles)
+    {
+        var keys = new HashSet<string>(articles.Select(article => article.publishedOn + "\n" + article.title + "\n" + article.body));
+        if (currentView == newsTab && newsReader.Visible && WindowState != FormWindowState.Minimized && ContainsFocus) unreadNews = 0;
+        else if (knownNews != null)
+        {
+            var added = keys.Except(knownNews).ToArray();
+            unreadNews += added.Length;
+            if (added.Length > 0) latestNews = articles.First(article => added.Contains(article.publishedOn + "\n" + article.title + "\n" + article.body)).title;
+        }
+        knownNews = keys;
+        UpdateNotifications();
+    }
 
     private Control BuildIncomingFriendsNotice()
     {
@@ -81,7 +198,8 @@ internal sealed partial class LauncherForm
     {
         int count = pendingFriendRequests.Count;
         friendsNav.Text = count == 0 ? "Amigos" : "Amigos (" + count + ")";
-        incomingFriendsNotice.Text = count == 1 ? "1 pedido de amizade recebido" : count + " pedidos de amizade recebidos";
+        incomingFriendsNotice.Text = count == 1 ? "1 pedido de amizade" : count + " pedidos de amizade";
         incomingFriendsNotice.Parent.Visible = account != null && count != 0;
+        UpdateNotifications();
     }
 }

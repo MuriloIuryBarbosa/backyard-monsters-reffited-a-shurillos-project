@@ -7,9 +7,9 @@
     <title>Painel do jogador | Quintal dos Monstros</title>
     <link rel="icon" href="/brand/quintal.ico" sizes="any" />
     <link rel="stylesheet" href="/main.css?v=7" />
-    <link rel="stylesheet" href="/painel/panel.css?v=8" />
+    <link rel="stylesheet" href="/painel/panel.css?v=9" />
     <link rel="stylesheet" href="/carousel.css?v=1" />
-    <script src="/account.js?v=27" type="module"></script>
+    <script src="/account.js?v=28" type="module"></script>
   </head>
   <body class="player-portal">
     <a class="button skip-link" id="skip-panel" href="#conteudo">Ir para o conteúdo</a>
@@ -22,6 +22,16 @@
         <a class="text-link" href="/quintal-dos-monstros/#downloads">Downloads</a>
         <a id="nav-carousel-editor" class="button" href="#moderacao/carrossel" hidden>Editar carrossel</a>
         <span id="nav-player-name" hidden></span>
+        <details id="notification-center" hidden>
+          <summary class="button">Notificações<span id="notification-count" aria-live="polite" aria-atomic="true"></span></summary>
+          <section class="panel notification-popover" aria-label="Central de notificações">
+            <h2>Notificações</h2>
+            <a href="#chat"><strong>Chat da comunidade</strong><span id="notification-chat">Nenhuma mensagem nova.</span></a>
+            <a href="#noticias"><strong>Notícias</strong><span id="notification-news">Nenhuma notícia nova.</span></a>
+            <a href="#amigos"><strong>Pedidos de amizade</strong><span id="notification-friends">Nenhum pedido pendente.</span></a>
+            <button id="clear-notifications" class="button" type="button">Marcar chat e notícias como lidos</button>
+          </section>
+        </details>
         <button id="logout" class="button" type="button" hidden>Sair / trocar conta</button>
       </div>
     </header>
@@ -29,15 +39,19 @@
     <main>
       <div id="site-content">
       <nav id="panel-navigation" aria-label="Servidor" hidden>
+        <span class="navigation-group">Jogo</span>
         <a class="button subtle" href="#inicio" data-view="inicio">Início</a>
-        <a class="button subtle" href="#amigos" data-view="amigos">Amigos <span id="nav-friend-count" class="count-badge" aria-live="polite" hidden></span></a>
-        <a class="button subtle" href="#chat" data-view="chat">Chat</a>
         <a class="button subtle" href="#ranking" data-view="ranking">Ranking</a>
         <a class="button subtle" href="#ataques" data-view="ataques">Ataques</a>
-        <a class="button subtle" href="#noticias" data-view="noticias">Notícias</a>
+        <span class="navigation-group">Comunidade</span>
+        <a class="button subtle" href="#amigos" data-view="amigos">Amigos <span id="nav-friend-count" class="count-badge" aria-live="polite" hidden></span></a>
+        <a class="button subtle" href="#chat" data-view="chat">Chat <span id="nav-chat-count" class="count-badge" hidden></span></a>
+        <a class="button subtle" href="#noticias" data-view="noticias">Notícias <span id="nav-news-count" class="count-badge" hidden></span></a>
+        <span class="navigation-group">Conta</span>
         <a class="button subtle" href="#conta" data-view="conta">Minha conta</a>
         <a class="button subtle" href="#loja" data-view="loja">Loja de Shiny</a>
-        <a class="button subtle" href="#moderacao" data-view="moderacao" hidden>Moderação</a>
+        <span id="management-nav-group" class="navigation-group" hidden>Gestão</span>
+        <a class="button subtle" href="#moderacao/vps" data-view="moderacao" hidden><span id="management-label">Moderação</span></a>
       </nav>
       <div class="portal-content" id="conteudo" tabindex="-1">
       <div id="panel-feedback"><p id="feedback" class="feedback" role="status" aria-atomic="true"></p></div>
@@ -122,6 +136,27 @@
             <button id="refresh-friends" class="button" type="button">Atualizar</button>
           </div>
 
+          <div class="friends-grid">
+            <section class="panel friends-card" aria-labelledby="friend-list-title">
+              <h3 id="friend-list-title">Seus amigos <span id="friends-count" class="friend-count"></span></h3>
+              <div class="gift-selection-toolbar">
+                <span id="gift-selection-summary" class="secondary" role="status">0 selecionados · 0 disponíveis</span>
+                <div class="row-actions">
+                  <button id="select-all-gifts" class="button" type="button" disabled>Selecionar todos</button>
+                  <button id="send-selected-gifts" class="button primary" type="button" disabled>Enviar presentes (0)</button>
+                </div>
+              </div>
+              <ul id="friend-list" class="friend-list"></ul>
+            </section>
+            <section class="panel friends-card" aria-labelledby="friend-incoming-title">
+              <h3 id="friend-incoming-title">Pedidos recebidos <span id="incoming-count" class="friend-count"></span></h3>
+              <ul id="friend-incoming" class="friend-list"></ul>
+            </section>
+            <section class="panel friends-card" aria-labelledby="friend-outgoing-title">
+              <h3 id="friend-outgoing-title">Pedidos enviados <span id="outgoing-count" class="friend-count"></span></h3>
+              <ul id="friend-outgoing" class="friend-list"></ul>
+            </section>
+          </div>
           <section class="panel friends-card" aria-labelledby="friend-referral-title">
             <h3 id="friend-referral-title">Convite de indicação</h3>
             <p class="secondary">Compartilhe seu código para convidar amigos. Cada cadastro confirmado rende 5.000 Shiny para sua conta.</p>
@@ -150,34 +185,30 @@
             <ul id="friend-results" class="friend-list" aria-label="Resultados da busca" hidden></ul>
           </section>
 
-          <div class="friends-grid">
-            <section class="panel friends-card" aria-labelledby="friend-list-title">
-              <h3 id="friend-list-title">Seus amigos <span id="friends-count" class="friend-count"></span></h3>
-              <ul id="friend-list" class="friend-list"></ul>
-            </section>
-            <section class="panel friends-card" aria-labelledby="friend-incoming-title">
-              <h3 id="friend-incoming-title">Pedidos recebidos <span id="incoming-count" class="friend-count"></span></h3>
-              <ul id="friend-incoming" class="friend-list"></ul>
-            </section>
-            <section class="panel friends-card" aria-labelledby="friend-outgoing-title">
-              <h3 id="friend-outgoing-title">Pedidos enviados <span id="outgoing-count" class="friend-count"></span></h3>
-              <ul id="friend-outgoing" class="friend-list"></ul>
-            </section>
-          </div>
         </section>
         <section id="moderation" aria-labelledby="moderation-title" hidden>
           <h2 id="moderation-title">Moderação</h2>
           <nav class="panel-tabs" aria-label="Seções de moderação">
-            <a class="button subtle" href="#moderacao" data-mod="jogadores">Jogadores</a>
-            <a class="button subtle" href="#moderacao/vps" data-mod="vps">Dados da VPS</a>
-            <a class="button subtle" href="#moderacao/quintais" data-mod="quintais">Quintais</a>
-            <a class="button subtle" href="#moderacao/presentes" data-mod="presentes">Presentes</a>
-            <a class="button subtle" href="#moderacao/aliancas" data-mod="aliancas">Alianças</a>
-            <a class="button subtle" href="#moderacao/eventos" data-mod="eventos">Eventos</a>
-            <a class="button subtle" href="#moderacao/shiny" data-mod="shiny">Distribuir Shiny</a>
-            <a class="button subtle" href="#moderacao/noticias" data-mod="noticias">Publicações</a>
-            <a class="button subtle" href="#moderacao/carrossel" data-mod="carrossel">Carrossel</a>
-            <a class="button subtle" href="#moderacao/fan-tastico" data-mod="fan-tastico">Fan-Tástico</a>
+            <div class="management-group">
+              <span class="navigation-group">Gestão do servidor</span>
+              <div class="management-links">
+                <a class="button subtle" href="#moderacao/vps" data-mod="vps">Visão geral</a>
+                <a class="button subtle" href="#moderacao" data-mod="jogadores">Jogadores</a>
+                <a class="button subtle" href="#moderacao/shiny" data-mod="shiny">Distribuir Shiny</a>
+                <a class="button subtle" href="#moderacao/eventos" data-mod="eventos">Eventos</a>
+                <a class="button subtle" href="#moderacao/fan-tastico" data-mod="fan-tastico">Fan-Tástico</a>
+              </div>
+            </div>
+            <div class="management-group">
+              <span class="navigation-group">Dados e publicações</span>
+              <div class="management-links">
+                <a class="button subtle" href="#moderacao/quintais" data-mod="quintais">Quintais</a>
+                <a class="button subtle" href="#moderacao/presentes" data-mod="presentes">Presentes</a>
+                <a class="button subtle" href="#moderacao/aliancas" data-mod="aliancas">Alianças</a>
+                <a class="button subtle" href="#moderacao/noticias" data-mod="noticias">Publicações</a>
+                <a class="button subtle" href="#moderacao/carrossel" data-mod="carrossel">Carrossel</a>
+              </div>
+            </div>
           </nav>
           <div id="moderation-panel" hidden></div>
           <section id="mod-players" class="panel moderation" aria-labelledby="players-title">

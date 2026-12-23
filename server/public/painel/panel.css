@@ -1,3 +1,13 @@
+.player-portal {
+  --canvas: #0e141a;
+  --rail: #131c23;
+  --panel: #19242c;
+  --raised: #23313b;
+  --input: #111a21;
+  --border: #374852;
+  --border-strong: #4e6572;
+  background: radial-gradient(ellipse at 90% 0%, #1a2c35 0, var(--canvas) 42%);
+}
 .player-portal .masthead { justify-content: space-between; }
 .portal-header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem 1rem; }
 #nav-player-name { padding: .28rem .7rem; border-radius: 2rem; background: var(--selected); color: var(--accent); overflow-wrap: anywhere; }
@@ -44,6 +54,32 @@
   color: var(--muted);
 }
 #panel-navigation [aria-current="page"] { color: var(--accent); background: var(--selected); border-color: #46766a; }
+.navigation-group { color: var(--muted); font-size: .7rem; font-weight: 700; letter-spacing: .075em; text-transform: uppercase; padding: .65rem .65rem .15rem; }
+#panel-navigation .button { transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease; }
+.management-group { display: grid; gap: .45rem; width: 100%; }
+.management-links { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .4rem; }
+#moderation > .panel-tabs { padding: .6rem; background: var(--rail); border: 1px solid var(--border); border-radius: var(--radius); gap: .45rem; }
+.management-links .button { justify-content: center; min-height: 2.55rem; text-align: center; overflow-wrap: anywhere; }
+.moderation-overview { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .85rem; }
+.moderation-overview .panel-card { align-content: start; }
+.moderation-metric { color: var(--accent); font-size: 2.2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.gift-selection-toolbar { display: grid; gap: .5rem; padding: .75rem; margin-bottom: .6rem; background: var(--input); border-radius: .6rem; }
+.gift-selection-toolbar .row-actions { flex-wrap: wrap; }
+.gift-choice { display: flex; align-items: center; gap: .65rem; cursor: pointer; min-height: 2rem; }
+.gift-choice input { width: 1.15rem; min-height: 1.15rem; accent-color: var(--accent); }
+.gift-choice:has(input:disabled) { cursor: default; }
+.gift-choice:has(input:checked) strong { color: var(--accent); }
+.friends-grid > :first-child { grid-column: 1 / -1; }
+#notification-center { position: relative; }
+#notification-center summary { cursor: pointer; list-style: none; }
+#notification-center summary::-webkit-details-marker { display: none; }
+#notification-center[open] summary { border-color: var(--accent); color: var(--accent); }
+.notification-popover { position: absolute; z-index: 10; inset-inline-end: 0; top: calc(100% + .65rem); width: min(23rem, calc(100vw - 2rem)); display: grid; gap: .6rem; padding: 1rem; box-shadow: 0 12px 36px #0007; }
+.notification-popover h2 { margin: 0 0 .25rem; font-size: 1.15rem; }
+.notification-popover a { display: grid; gap: .25rem; padding: .75rem; border: 1px solid var(--border); border-radius: .6rem; color: var(--paper); text-decoration: none; background: var(--input); overflow-wrap: anywhere; }
+.notification-popover a:is(:hover, :focus-visible) { border-color: var(--accent); }
+.notification-popover a span { color: var(--muted); font-size: .85rem; }
+@media (prefers-reduced-motion: reduce) { #panel-navigation .button { transition: none; } }
 .panel-tabs .button { min-height: 2.25rem; padding: .35rem .6rem; font-size: .875rem; }
 .panel-tabs [aria-current="true"] { color: var(--accent); background: var(--selected); border-color: var(--accent); }
 .panel-tabs [aria-pressed="true"] { color: var(--accent); background: var(--selected); border-color: var(--accent); opacity: 1; }
@@ -128,13 +164,17 @@
 
 @media (max-width: 54rem) {
   #site-content:has(#panel-navigation:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
-  #panel-navigation { grid-template-columns: repeat(auto-fit, minmax(7.8rem, 1fr)); }
+  #panel-navigation { grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); gap: .22rem; }
   #panel-navigation .button { justify-content: center; }
+  #panel-navigation .navigation-group { grid-column: 1 / -1; padding-block: .35rem .05rem; }
+  #panel-navigation .button { min-height: 2.35rem; font-size: .8rem; padding-inline: .25rem; }
+  .management-links { grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); }
   .login-layout { grid-template-columns: minmax(0, 1fr); }
   .login-layout .auth-stack { grid-row: auto; }
   .login-layout .welcome { min-height: 11rem; }
 }
 @media (max-width: 29rem) {
+  .notification-popover { position: fixed; inset: 4.5rem 1rem auto; width: auto; max-height: calc(100vh - 6rem); overflow: auto; }
   .panel-hero { min-height: 11rem; }
   .launcher-card { grid-template-columns: minmax(0, 1fr); }
   #mod-players table { min-width: 0; }

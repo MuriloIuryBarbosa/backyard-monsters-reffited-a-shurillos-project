@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.Globalization;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -9,6 +10,7 @@ internal sealed partial class LauncherForm
     private enum DatabaseView { Overview, Yards, Gifts, Alliances }
 
     private readonly Panel databasePanel = new Panel { Dock = DockStyle.Fill };
+    private readonly Panel moderationContent = new Panel { Dock = DockStyle.Fill };
     private readonly DataGridView databaseRows = LauncherTheme.PlayerList("Indicador", "Total");
     private readonly Label databasePageLabel = Caption("");
     private readonly ComboBox allianceTable = Choices("Alianças", "Membros", "Estatísticas", "Convites", "Relações", "Poderes", "Mensagens e eventos");
@@ -19,14 +21,29 @@ internal sealed partial class LauncherForm
     private Button databasePrevious, databaseNext;
     private DatabaseView databaseView;
     private int databasePage = 1;
-    private enum ModerationSection { Players, Overview, Yards, Gifts, Alliances, Events, Shiny, FanQuest }
+    private enum ModerationSection { Players, Overview, Yards, Gifts, Alliances, Events, Shiny, FanQuest, News, Carousel }
     private readonly Dictionary<ModerationSection, Button> moderationSections = new Dictionary<ModerationSection, Button>();
+    private readonly TableLayoutPanel moderationOverview = new TableLayoutPanel { Dock = DockStyle.Fill,
+        ColumnCount = 3, RowCount = 1, AutoScroll = true, Visible = false };
+    private readonly Label databaseTitle = Caption("Visão geral");
 
     private void BuildModerationDatabase()
     {
-        var sections = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 8, RowCount = 1,
-            Padding = new Padding(10, 7, 2, 7) };
-        foreach (int width in new[] { 12, 16, 10, 15, 10, 12, 11, 14 }) sections.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, width));
+        var sections = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 5, RowCount = 4,
+            Padding = new Padding(8, 0, 0, 5), BackColor = LauncherTheme.Rail };
+        for (int i = 0; i < 5; i++) sections.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20));
+        sections.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
+        sections.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+        sections.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
+        sections.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+        var operations = NavigationGroup("GESTÃO DO SERVIDOR");
+        var contentGroup = NavigationGroup("DADOS E PUBLICAÇÕES");
+        operations.Dock = contentGroup.Dock = DockStyle.Fill;
+        sections.Controls.Add(operations, 0, 0);
+        sections.SetColumnSpan(operations, 5);
+        sections.Controls.Add(contentGroup, 0, 2);
+        sections.SetColumnSpan(contentGroup, 5);
+        AddModerationSection(sections, ModerationSection.Overview, "Visão geral", () => LoadDatabase(DatabaseView.Overview, 1));
         AddModerationSection(sections, ModerationSection.Players, "Jogadores", async () =>
         {
             ShowModerationPlayers();
@@ -38,14 +55,15 @@ internal sealed partial class LauncherForm
             ShowShinySection(0);
         });
         AddModerationSection(sections, ModerationSection.Events, "Eventos", LoadModerationEvents);
-        AddModerationSection(sections, ModerationSection.Overview, "Dados da VPS", () => LoadDatabase(DatabaseView.Overview, 1));
+        AddModerationSection(sections, ModerationSection.FanQuest, "Fan-Tástico", () => LoadFanQuestRequests(1));
         AddModerationSection(sections, ModerationSection.Yards, "Quintais", () => LoadDatabase(DatabaseView.Yards, 1));
         AddModerationSection(sections, ModerationSection.Gifts, "Presentes", () => LoadDatabase(DatabaseView.Gifts, 1));
         AddModerationSection(sections, ModerationSection.Alliances, "Alianças", () => LoadDatabase(DatabaseView.Alliances, 1));
-        AddModerationSection(sections, ModerationSection.FanQuest, "Fan-Tástico", () => LoadFanQuestRequests(1));
+        AddModerationSection(sections, ModerationSection.News, "Publicações", () => OpenNewsManagement(1));
+        AddModerationSection(sections, ModerationSection.Carousel, "Carrossel", EditCarousel);
 
         var tools = Flow(false);
-        tools.Controls.Add(Caption("Dados da VPS"));
+        tools.Controls.Add(databaseTitle);
         tools.Controls.Add(AsyncButton("Atualizar", () => LoadDatabase(databaseView, databasePage)));
         allianceTable.Width = 155;
         allianceTable.AccessibleName = "Tabela de alianças";
@@ -66,21 +84,25 @@ internal sealed partial class LauncherForm
         databasePrevious = AsyncButton("Anterior", () => LoadDatabase(databaseView, databasePage - 1));
         databaseNext = AsyncButton("Próxima", () => LoadDatabase(databaseView, databasePage + 1));
         pages.Controls.AddRange(new Control[] { databasePrevious, databasePageLabel, databaseNext });
-        databasePanel.Controls.Add(Table(tools, databaseRows, pages));
+        for (int i = 0; i < 3; i++) moderationOverview.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 3));
+        moderationOverview.RowStyles.Add(new RowStyle(SizeType.Absolute, 208));
+        var databaseContent = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
+        databaseContent.Controls.Add(databaseRows);
+        databaseContent.Controls.Add(moderationOverview);
+        databasePanel.Controls.Add(Table(tools, databaseContent, pages));
 
-        var content = new Panel { Dock = DockStyle.Fill };
-        content.Controls.Add(modPlayers);
-        content.Controls.Add(databasePanel);
+        moderationContent.Controls.Add(modPlayers);
+        moderationContent.Controls.Add(databasePanel);
         BuildModerationEvents();
-        content.Controls.Add(eventsPanel);
-        content.Controls.Add(shinyPanel);
+        moderationContent.Controls.Add(eventsPanel);
+        moderationContent.Controls.Add(shinyPanel);
         BuildModerationFanQuest();
-        content.Controls.Add(fanQuestPanel);
+        moderationContent.Controls.Add(fanQuestPanel);
         var layout = new TableLayoutPanel { ColumnCount = 1, RowCount = 2, Dock = DockStyle.Fill };
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 54));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 132));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         layout.Controls.Add(sections, 0, 0);
-        layout.Controls.Add(content, 0, 1);
+        layout.Controls.Add(moderationContent, 0, 1);
         modTab.Controls.Add(layout);
         ShowModerationPlayers();
     }
@@ -94,7 +116,8 @@ internal sealed partial class LauncherForm
         button.Padding = Padding.Empty;
         button.Margin = new Padding(0, 0, 8, 0);
         moderationSections.Add(section, button);
-        sections.Controls.Add(button, moderationSections.Count - 1, 0);
+        int index = moderationSections.Count - 1;
+        sections.Controls.Add(button, index % 5, index < 5 ? 1 : 3);
     }
 
     private void ShowModerationSurface(Panel panel, ModerationSection section)
@@ -105,6 +128,8 @@ internal sealed partial class LauncherForm
         eventsPanel.Visible = panel == eventsPanel;
         shinyPanel.Visible = panel == shinyPanel;
         fanQuestPanel.Visible = panel == fanQuestPanel;
+        if (newsManagement.Parent == moderationContent) newsManagement.Visible = panel == newsManagement;
+        if (currentView == modTab) this.section.Text = modNav.Text;
         panel.BringToFront();
     }
 
@@ -165,17 +190,7 @@ internal sealed partial class LauncherForm
                     break;
                 default:
                     var overview = await api.Send<ModerationDatabaseOverview>("GET", url);
-                    SetDatabaseColumns("Grupo", "Indicador", "Total");
-                    AddMetric("Contas", "Cadastradas", overview.accounts.registered);
-                    AddMetric("Contas", "Arquivadas", overview.accounts.archived);
-                    AddMetric("Contas", "Banidas e não arquivadas", overview.accounts.banned);
-                    AddMetric("Contas", "Moderadores ativos", overview.accounts.moderators);
-                    AddMetric("Quintais", "Principais", overview.yards.main);
-                    AddMetric("Quintais", "Postos avançados", overview.yards.outposts);
-                    AddMetric("Quintais", "Inferno", overview.yards.inferno);
-                    AddMetric("Presentes", "Enviados", overview.gifts.sent);
-                    AddMetric("Presentes", "Resgatados", overview.gifts.claimed);
-                    AddMetric("Presentes", "Pendentes", overview.gifts.sent - overview.gifts.claimed);
+                    RenderModerationOverview(overview);
                     break;
             }
         }
@@ -191,6 +206,10 @@ internal sealed partial class LauncherForm
         }
         databaseView = view;
         databasePage = number;
+        moderationOverview.Visible = view == DatabaseView.Overview;
+        databaseRows.Visible = view != DatabaseView.Overview;
+        databaseTitle.Text = view == DatabaseView.Overview ? "Visão geral da VPS" :
+            view == DatabaseView.Yards ? "Quintais" : view == DatabaseView.Gifts ? "Presentes" : "Alianças";
         foreach (var control in allianceFilters) control.Visible = view == DatabaseView.Alliances;
         databaseRows.AutoSizeColumnsMode = view == DatabaseView.Alliances
             ? DataGridViewAutoSizeColumnsMode.DisplayedCells : DataGridViewAutoSizeColumnsMode.Fill;
@@ -203,7 +222,7 @@ internal sealed partial class LauncherForm
             : view == DatabaseView.Gifts ? ModerationSection.Gifts
             : view == DatabaseView.Alliances ? ModerationSection.Alliances : ModerationSection.Overview;
         ShowModerationSurface(databasePanel, section);
-        Note(databaseRows.Rows.Count == 0 ? "Nenhum registro nesta página." : "");
+        Note(view != DatabaseView.Overview && databaseRows.Rows.Count == 0 ? "Nenhum registro nesta página." : "");
     }
 
     private void SetDatabaseColumns(params string[] headings)
@@ -213,9 +232,41 @@ internal sealed partial class LauncherForm
         foreach (string heading in headings) databaseRows.Columns.Add(heading, heading);
     }
 
-    private void AddMetric(string group, string name, int value)
+    private void RenderModerationOverview(ModerationDatabaseOverview data)
     {
-        AddRow(databaseRows, null, group, name, value.ToString("N0"));
+        while (moderationOverview.Controls.Count > 0) moderationOverview.Controls[0].Dispose();
+        AddOverviewCard("Contas cadastradas", data.accounts.registered,
+            "Arquivadas: " + data.accounts.archived, "Banidas: " + data.accounts.banned,
+            "Moderadores ativos: " + data.accounts.moderators);
+        AddOverviewCard("Quintais principais", data.yards.main,
+            "Postos avançados: " + data.yards.outposts, "Inferno: " + data.yards.inferno);
+        AddOverviewCard("Presentes enviados", data.gifts.sent,
+            "Resgatados: " + data.gifts.claimed, "Pendentes: " + (data.gifts.sent - data.gifts.claimed));
+    }
+
+    private void AddOverviewCard(string title, int value, params string[] detail)
+    {
+        var card = Flow(true);
+        card.Dock = DockStyle.Fill;
+        card.BackColor = LauncherTheme.Rail;
+        card.Padding = new Padding(14);
+        card.Margin = new Padding(0, 0, 8, 8);
+        var heading = Caption(title);
+        heading.Font = LauncherTheme.Strong;
+        heading.ForeColor = LauncherTheme.Paper;
+        card.Controls.Add(heading);
+        var number = CardTitle(value.ToString("N0"));
+        number.Font = LauncherTheme.Metric;
+        number.ForeColor = LauncherTheme.Accent;
+        card.Controls.Add(number);
+        foreach (var item in detail)
+        {
+            var label = Caption(item);
+            label.Font = LauncherTheme.Body;
+            label.Margin = new Padding(0, 5, 0, 5);
+            card.Controls.Add(label);
+        }
+        moderationOverview.Controls.Add(card, moderationOverview.Controls.Count, 0);
     }
 
     private static string DatabaseDate(string value, string fallback)

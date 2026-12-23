@@ -23,6 +23,7 @@ internal sealed partial class LauncherForm
     private Button modNav;
     private Button accountNav, shopNav;
     private Button[] navigation;
+    private Label[] navigationGroups;
     private Button playButton;
     private Button registerButton;
     private Panel currentView;
@@ -36,7 +37,7 @@ internal sealed partial class LauncherForm
     private void BuildShell()
     {
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 180));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 190));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         layout.Controls.Add(BuildNavigation(), 0, 0);
         layout.Controls.Add(BuildWorkspace(), 1, 0);
@@ -49,14 +50,15 @@ internal sealed partial class LauncherForm
         var menu = Flow(true);
         menu.Dock = DockStyle.Top;
         menu.AutoSize = true;
-        menu.Padding = new Padding(16, 24, 0, 4);
+        menu.Padding = new Padding(14, 4, 0, 4);
+        var brand = new Panel { Dock = DockStyle.Top, Height = 90, BackColor = LauncherTheme.Rail };
         var name = new Label
         {
             Text = "Quintal dos\r\nMonstros", AutoSize = true, Font = LauncherTheme.Brand,
-            ForeColor = LauncherTheme.Paper, Margin = new Padding(0, 0, 0, 22),
+            ForeColor = LauncherTheme.Paper, Location = new Point(57, 15),
         };
-        menu.Controls.Add(new LauncherMark());
-        menu.Controls.Add(name);
+        brand.Controls.Add(new LauncherMark { Size = new Size(36, 36), Location = new Point(14, 16) });
+        brand.Controls.Add(name);
         homeNav = Button("Início", () => ShowView(home, homeNav));
         friendsNav = AsyncButton("Amigos", async delegate
         {
@@ -74,8 +76,7 @@ internal sealed partial class LauncherForm
         {
             if (!Moderator) return;
             ShowView(modTab, modNav);
-            ShowModerationPlayers();
-            await LoadPlayers();
+            await LoadDatabase(DatabaseView.Overview, 1);
         });
         accountNav = Button("Minha conta", OpenAccountSettings);
         shopNav = Button("Loja de Shiny", () => ShowView(shopTab, shopNav));
@@ -97,37 +98,57 @@ internal sealed partial class LauncherForm
             await LoadNews();
         });
         navigation = new[] { homeNav, friendsNav, chatNav, rankingNav, attackNav, newsNav, accountNav, shopNav, modNav };
-        sidebarIdentity.Width = 146;
+        sidebarIdentity.Width = 156;
         sidebarIdentity.AutoEllipsis = true;
         sidebarIdentity.AutoSize = false;
-        sidebarIdentity.Height = 34;
+        sidebarIdentity.Height = 28;
         sidebarIdentity.Font = LauncherTheme.Strong;
         sidebarIdentity.ForeColor = LauncherTheme.Accent;
-        menu.Controls.Add(sidebarIdentity);
-        foreach (Button button in navigation)
-        {
-            SidebarButton(button);
-            menu.Controls.Add(button);
-        }
+        sidebarIdentity.Location = new Point(19, 61);
+        brand.Controls.Add(sidebarIdentity);
+        navigationGroups = new[] { NavigationGroup("JOGO"), NavigationGroup("COMUNIDADE"),
+            NavigationGroup("CONTA"), NavigationGroup("GESTÃO") };
+        AddNavigationGroup(menu, navigationGroups[0], homeNav, rankingNav, attackNav);
+        AddNavigationGroup(menu, navigationGroups[1], friendsNav, chatNav, newsNav);
+        AddNavigationGroup(menu, navigationGroups[2], accountNav, shopNav);
+        AddNavigationGroup(menu, navigationGroups[3], modNav);
         logoffButton = AsyncButton("Sair da conta", SignOut);
         SidebarButton(logoffButton);
         LauncherTheme.Navigation(logoffButton, false);
-        var footer = new Panel { Dock = DockStyle.Bottom, Height = 66, Padding = new Padding(16, 10, 16, 14) };
+        var footer = new Panel { Dock = DockStyle.Bottom, Height = 51, Padding = new Padding(14, 5, 14, 7) };
         logoffButton.Dock = DockStyle.Fill;
         footer.Controls.Add(logoffButton);
         var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
         scroll.Controls.Add(menu);
         rail.Controls.Add(scroll);
         rail.Controls.Add(footer);
+        rail.Controls.Add(brand);
         rail.Controls.Add(new Panel { Dock = DockStyle.Right, Width = 1, BackColor = LauncherTheme.Line });
         return rail;
+    }
+
+    private static Label NavigationGroup(string text)
+    {
+        return new Label { Text = text, AutoSize = false, Width = 156, Height = 19, Font = LauncherTheme.Small,
+            ForeColor = LauncherTheme.Muted, Margin = new Padding(7, 6, 0, 1) };
+    }
+
+    private static void AddNavigationGroup(FlowLayoutPanel menu, Label label, params Button[] buttons)
+    {
+        menu.Controls.Add(label);
+        foreach (var button in buttons)
+        {
+            SidebarButton(button);
+            menu.Controls.Add(button);
+        }
     }
 
     private static void SidebarButton(Button button)
     {
         button.AutoSize = false;
-        button.Size = new Size(146, 40);
-        button.Margin = new Padding(0, 0, 0, 4);
+        button.MinimumSize = new Size(0, 33);
+        button.Size = new Size(156, 33);
+        button.Margin = new Padding(0, 0, 0, 2);
         button.Padding = new Padding(12, 0, 0, 0);
         button.TextAlign = ContentAlignment.MiddleLeft;
     }
@@ -135,7 +156,12 @@ internal sealed partial class LauncherForm
     private void SetNavigationVisibility(bool signedIn)
     {
         foreach (var item in navigation) item.Visible = signedIn;
+        foreach (var group in navigationGroups) group.Visible = signedIn;
+        navigationGroups[3].Visible = Moderator;
         modNav.Visible = Moderator;
+        modNav.Text = CanManageRoles ? "Administração" : "Moderação";
+        notificationNav.Visible = signedIn;
+        notificationNav.Parent.Visible = signedIn;
         manageNewsButton.Visible = Moderator;
         editCarouselButton.Visible = Moderator;
         logoffButton.Visible = signedIn;
@@ -149,6 +175,8 @@ internal sealed partial class LauncherForm
         logoffButton.Enabled = enabled;
         rankingTab.Enabled = newsTab.Enabled = attackHistoryTab.Enabled = enabled;
         incomingFriendsNotice.Enabled = enabled;
+        notificationNav.Enabled = enabled;
+        notificationsTab.Enabled = enabled;
         serverCounters.Enabled = enabled;
     }
 
@@ -164,17 +192,12 @@ internal sealed partial class LauncherForm
         var header = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty, Padding = new Padding(24, 0, 24, 0) };
         section.Font = LauncherTheme.Heading;
         section.Location = new Point(22, 20);
-        var server = new Label
-        {
-            Dock = DockStyle.Right, Width = 217, TextAlign = ContentAlignment.MiddleRight, Text = AccountApi.Server.Host,
-            AutoEllipsis = true,
-            ForeColor = LauncherTheme.Muted, Font = LauncherTheme.Small,
-        };
+        var notice = BuildNotifications();
         header.Controls.Add(section);
         header.Controls.Add(serverCounters);
-        header.Controls.Add(server);
+        header.Controls.Add(notice);
         workspace.Margin = new Padding(24, 0, 24, 0);
-        workspace.Controls.AddRange(new Control[] { home, accountTab, friendsTab, chatTab, rankingTab, attackHistoryTab, newsTab, shopTab, modTab });
+        workspace.Controls.AddRange(new Control[] { home, accountTab, friendsTab, chatTab, rankingTab, attackHistoryTab, newsTab, shopTab, modTab, notificationsTab });
         workspace.Controls.Add(BuildStartupUpdate());
         BuildHome();
         frame.Controls.Add(header, 0, 0);
@@ -313,15 +336,24 @@ internal sealed partial class LauncherForm
 
     private void ShowView(Panel view, Button selected)
     {
-        if (view != chatTab) StopChat();
         currentView = view;
-        section.Text = selected.Text;
+        section.Text = view == friendsTab ? "Amigos" : view == chatTab ? "Chat" : view == newsTab ? "Notícias" :
+            view == notificationsTab ? "Notificações" : selected.Text;
         if (account != null) AcceptButton = view == home ? playButton : null;
         foreach (Button button in navigation)
             LauncherTheme.Navigation(button, button == selected);
         foreach (Control panel in workspace.Controls) panel.Visible = panel == view;
         Note("");
-        if (view == chatTab) StartChat();
+        LauncherTheme.Navigation(notificationNav, view == notificationsTab);
+        UpdateNotifications();
+        if (view == chatTab)
+        {
+            ClearChatNotification();
+            StartChat();
+            chatLog.SelectionStart = chatLog.TextLength;
+            chatLog.ScrollToCaret();
+            chatInput.Focus();
+        }
     }
 
     private static Label CardTitle(string text)

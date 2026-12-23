@@ -1,6 +1,7 @@
-import { createFriendsView } from "./friends.js?v=3";
-import { communityViews } from "./panel-community.js?v=9";
-import { moderationViews } from "./panel-moderation.js?v=7";
+import { createFriendsView } from "./friends.js?v=4";
+import { communityViews } from "./panel-community.js?v=10";
+import { createChatFeed } from "./panel-chat.js?v=2";
+import { moderationViews } from "./panel-moderation.js?v=8";
 import { mountCarousel, mountPublicCounters } from "./panel-carousel.js?v=1";
 
 const find = (selector) => document.querySelector(selector);
@@ -29,6 +30,12 @@ let panelController;
 let inboxTimer;
 let inboxRequest;
 let pendingFriends = "";
+let notificationSession;
+let pendingFriendCount = 0;
+let unreadChat = 0;
+let unreadNews = 0;
+let latestChat = "";
+let latestNews = "";
 let browserAccountsLoaded = false;
 let browserAccountsRequest = 0;
 const openProfile = (id) => { location.hash = "perfil/" + id; };
@@ -77,6 +84,87 @@ async function api(path, method = "GET", body, signal) {
   }
   return data;
 }
+
+function renderNotifications() {
+  const total = unreadChat + unreadNews + pendingFriendCount;
+  find("#notification-count").textContent = total ? ` (${total})` : "";
+  find("#notification-chat").textContent = unreadChat ? `${unreadChat} ${unreadChat === 1 ? "mensagem nova" : "mensagens novas"} · ${latestChat}` : "Nenhuma mensagem nova.";
+  find("#notification-news").textContent = unreadNews ? `${unreadNews} ${unreadNews === 1 ? "publicação nova" : "publicações novas"} · ${latestNews}` : "Nenhuma notícia nova.";
+  find("#notification-friends").textContent = pendingFriendCount ? `${pendingFriendCount} ${pendingFriendCount === 1 ? "pedido" : "pedidos"} aguardando resposta.` : "Nenhum pedido pendente.";
+  for (const [selector, count] of [["#nav-chat-count", unreadChat], ["#nav-news-count", unreadNews]]) {
+    const badge = find(selector);
+    badge.hidden = !count;
+    badge.textContent = count || "";
+  }
+}
+
+function readVisibleNotifications() {
+  if (document.hidden) return;
+  if (location.hash === "#chat") unreadChat = 0;
+  if (location.hash === "#noticias") unreadNews = 0;
+  renderNotifications();
+}
+
+function resetNotifications(user) {
+  notificationSession?.controller.abort();
+  notificationSession = undefined;
+  unreadChat = unreadNews = 0;
+  latestChat = latestNews = "";
+  find("#notification-center").open = false;
+  renderNotifications();
+  if (!user) return;
+  const controller = new AbortController();
+  const state = notificationSession = { controller };
+  const { signal } = controller;
+  state.chatFeed = createChatFeed({
+    api: (path) => api(path, "GET", undefined, signal), signal,
+    onMessages(messages, initial) {
+      if (initial || (!document.hidden && location.hash === "#chat")) return;
+      const incoming = messages.filter((message) => message.userId !== user.id);
+      if (!incoming.length) return;
+      unreadChat += incoming.length;
+      const last = incoming.at(-1);
+      latestChat = `${last.username}: ${last.text}`;
+      renderNotifications();
+    },
+    onError: showError,
+  });
+  const refresh = () => void loadNewsFeed().catch((error) => {
+    if (!signal.aborted && error.status === 401) showError(error);
+  });
+  const timer = setInterval(refresh, 30_000);
+  signal.addEventListener("abort", () => clearInterval(timer), { once: true });
+  refresh();
+}
+
+function loadNewsFeed() {
+  const state = notificationSession;
+  if (!state) return api("news");
+  if (state.newsRequest) return state.newsRequest;
+  state.newsRequest = api("news", "GET", undefined, state.controller.signal).then((feed) => {
+    if (state !== notificationSession) return feed;
+    const keys = new Set(feed.articles.map((article) => JSON.stringify([article.publishedOn, article.title, article.body])));
+    if (!document.hidden && location.hash === "#noticias") unreadNews = 0;
+    else if (state.knownNews) {
+      const added = [...keys].filter((key) => !state.knownNews.has(key));
+      unreadNews += added.length;
+      if (added.length) latestNews = JSON.parse(added[0])[1];
+    }
+    state.knownNews = keys;
+    renderNotifications();
+    return feed;
+  }).finally(() => { state.newsRequest = undefined; });
+  return state.newsRequest;
+}
+
+find("#clear-notifications").addEventListener("click", () => {
+  unreadChat = unreadNews = 0;
+  renderNotifications();
+});
+for (const link of find("#notification-center").querySelectorAll("a")) {
+  link.addEventListener("click", () => { find("#notification-center").open = false; });
+}
+document.addEventListener("visibilitychange", readVisibleNotifications);
 
 function feedback(message = "", error = false) {
   const note = find("#feedback");
@@ -148,12 +236,17 @@ async function renderSession(user) {
     browserAccountsLoaded = false;
   }
   accountUser = user;
+  if (accountChanged) resetNotifications(user);
   find("#guest").hidden = Boolean(user);
   find("#account").hidden = !user;
   find("#panel-navigation").hidden = !user;
   find("#logout").hidden = !user;
+  find("#notification-center").hidden = !user;
   find("#nav-carousel-editor").hidden = user?.role !== "moderator";
-  find("#account-role").textContent = user?.role === "moderator" ? "Moderação" : "Jogador";
+  find("#account-role").textContent = user?.canManageRoles ? "Administração" : user?.role === "moderator" ? "Moderação" : "Jogador";
+  find("#management-label").textContent = user?.canManageRoles ? "Administração" : "Moderação";
+  find("#moderation-title").textContent = user?.canManageRoles ? "Administração" : "Moderação";
+  find("#management-nav-group").hidden = user?.role !== "moderator";
   find("#account-title").textContent = user?.username ?? "";
   find("#account-email").textContent = user?.email ?? "";
   const playerName = find("#nav-player-name");
@@ -182,6 +275,7 @@ async function showAccountView() {
   const current = accountUser && (standard.includes(view) || Object.hasOwn(communityViews, view) ||
     (moderator && view === "moderacao")) ? view : "inicio";
   const modView = Object.hasOwn(moderationViews, argument) ? argument : "jogadores";
+  readVisibleNotifications();
   find("#player-home").hidden = current !== "conta";
   find("#moderation").hidden = current !== "moderacao";
   find("#friends-panel").hidden = current !== "amigos";
@@ -244,8 +338,8 @@ async function showAccountView() {
   await run(async () => {
     try {
       await mount({
-        root, run, user, argument, signal,
-        api: (path, method, body) => api(path, method, body, !method || method === "GET" ? signal : undefined),
+        root, run, user, argument, signal, chatFeed: notificationSession?.chatFeed,
+        api: (path, method, body) => path === "news" && (!method || method === "GET") ? loadNewsFeed() : api(path, method, body, !method || method === "GET" ? signal : undefined),
         feedback: (message) => { if (!signal.aborted) feedback(message); },
         endCredentialSession: (kind, email) => { if (accountUser?.id === user.id) return endCredentialSession(kind, email); },
       });
@@ -258,6 +352,8 @@ async function showAccountView() {
 
 function updateInbox(requests) {
   pendingFriends = requests.map((item) => item.request_id).sort().join(",");
+  pendingFriendCount = requests.length;
+  renderNotifications();
   const badge = find("#nav-friend-count");
   badge.hidden = !requests.length;
   badge.textContent = requests.length ? String(requests.length) : "";
