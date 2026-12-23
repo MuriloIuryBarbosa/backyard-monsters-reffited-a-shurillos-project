@@ -47,15 +47,32 @@
   background: var(--rail);
 }
 #panel-navigation .button {
+  position: relative;
   justify-content: flex-start;
   min-height: 2.65rem;
   border-color: transparent;
   padding-inline: .75rem;
   color: var(--muted);
+  transition: background-color 170ms ease-out, border-color 170ms ease-out, color 170ms ease-out;
 }
+#panel-navigation .button::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: .3rem;
+  top: 50%;
+  width: .125rem;
+  height: 1rem;
+  border-radius: 1rem;
+  background: var(--accent);
+  opacity: 0;
+  transform: translateY(-50%) scaleY(.35);
+  transition: opacity 170ms ease-out, transform 170ms ease-out;
+  pointer-events: none;
+}
+#panel-navigation .button:hover:not([aria-current="page"]) { background: var(--raised); border-color: var(--border); }
 #panel-navigation [aria-current="page"] { color: var(--accent); background: var(--selected); border-color: #46766a; }
+#panel-navigation [aria-current="page"]::before { opacity: 1; transform: translateY(-50%) scaleY(1); }
 .navigation-group { color: var(--muted); font-size: .7rem; font-weight: 700; letter-spacing: .075em; text-transform: uppercase; padding: .65rem .65rem .15rem; }
-#panel-navigation .button { transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease; }
 .management-group { display: grid; gap: .45rem; width: 100%; }
 .management-links { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .4rem; }
 #moderation > .panel-tabs { padding: .6rem; background: var(--rail); border: 1px solid var(--border); border-radius: var(--radius); gap: .45rem; }
@@ -79,7 +96,7 @@
 .notification-popover a { display: grid; gap: .25rem; padding: .75rem; border: 1px solid var(--border); border-radius: .6rem; color: var(--paper); text-decoration: none; background: var(--input); overflow-wrap: anywhere; }
 .notification-popover a:is(:hover, :focus-visible) { border-color: var(--accent); }
 .notification-popover a span { color: var(--muted); font-size: .85rem; }
-@media (prefers-reduced-motion: reduce) { #panel-navigation .button { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #panel-navigation .button, #panel-navigation .button::before { transition: none; } }
 .panel-tabs .button { min-height: 2.25rem; padding: .35rem .6rem; font-size: .875rem; }
 .panel-tabs [aria-current="true"] { color: var(--accent); background: var(--selected); border-color: var(--accent); }
 .panel-tabs [aria-pressed="true"] { color: var(--accent); background: var(--selected); border-color: var(--accent); opacity: 1; }

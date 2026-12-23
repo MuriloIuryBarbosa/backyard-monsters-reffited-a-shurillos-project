@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
@@ -74,6 +75,8 @@ internal static class LauncherTheme
         button.ForeColor = active ? Accent : Muted;
         button.FlatAppearance.BorderColor = active ? AccentBorder : Rail;
         button.FlatAppearance.MouseOverBackColor = active ? Selected : Raised;
+        var rounded = button as RoundedLauncherButton;
+        if (rounded != null) rounded.SetSidebarSelection(active);
         button.Invalidate();
     }
 
@@ -169,17 +172,138 @@ internal static class LauncherTheme
 
 internal sealed class RoundedLauncherButton : Button
 {
+    private const int SidebarTransitionMs = 170;
     private bool hovered, pressed;
+    private bool sidebarMotion, sidebarSelected;
+    private Timer sidebarTimer;
+    private readonly Stopwatch sidebarClock = new Stopwatch();
+    private float hoverProgress, selectionProgress;
+    private float startHover, startSelection, targetHover, targetSelection;
 
     internal RoundedLauncherButton()
     {
         SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
     }
 
-    protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hovered = true; Invalidate(); }
-    protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hovered = pressed = false; Invalidate(); }
+    internal void EnableSidebarMotion()
+    {
+        sidebarMotion = true;
+        UpdateSidebarMotion();
+    }
+
+    internal void SetSidebarSelection(bool selected)
+    {
+        if (!sidebarMotion || sidebarSelected == selected) return;
+        sidebarSelected = selected;
+        UpdateSidebarMotion();
+    }
+
+    private void UpdateSidebarMotion()
+    {
+        if (!sidebarMotion) { Invalidate(); return; }
+        if (Disposing || IsDisposed) return;
+
+        if (sidebarTimer != null && sidebarTimer.Enabled) AdvanceSidebarMotion();
+        targetHover = Enabled && hovered && !sidebarSelected ? 1f : 0f;
+        targetSelection = sidebarSelected ? 1f : 0f;
+        if (!Visible || !IsHandleCreated || !SystemInformation.IsMenuAnimationEnabled || SystemInformation.HighContrast)
+        {
+            SnapSidebarMotion();
+            return;
+        }
+        if (hoverProgress == targetHover && selectionProgress == targetSelection)
+        {
+            SnapSidebarMotion();
+            return;
+        }
+        startHover = hoverProgress;
+        startSelection = selectionProgress;
+        if (sidebarTimer == null)
+        {
+            sidebarTimer = new Timer { Interval = 16 };
+            sidebarTimer.Tick += delegate { AdvanceSidebarMotion(); };
+        }
+        sidebarClock.Restart();
+        sidebarTimer.Start();
+        Invalidate();
+    }
+
+    private void AdvanceSidebarMotion()
+    {
+        if (!Visible || !IsHandleCreated || !SystemInformation.IsMenuAnimationEnabled || SystemInformation.HighContrast)
+        {
+            SnapSidebarMotion();
+            return;
+        }
+        float elapsed = Math.Min(1f, (float)sidebarClock.Elapsed.TotalMilliseconds / SidebarTransitionMs);
+        if (elapsed >= 1f) { SnapSidebarMotion(); return; }
+        float remaining = 1f - elapsed;
+        float eased = 1f - remaining * remaining * remaining;
+        hoverProgress = startHover + (targetHover - startHover) * eased;
+        selectionProgress = startSelection + (targetSelection - startSelection) * eased;
+        Invalidate();
+    }
+
+    private void SnapSidebarMotion()
+    {
+        if (sidebarTimer != null) sidebarTimer.Stop();
+        sidebarClock.Stop();
+        hoverProgress = targetHover;
+        selectionProgress = targetSelection;
+        Invalidate();
+    }
+
+    private static Color Blend(Color from, Color to, float progress)
+    {
+        return Color.FromArgb(
+            (int)Math.Round(from.R + (to.R - from.R) * progress),
+            (int)Math.Round(from.G + (to.G - from.G) * progress),
+            (int)Math.Round(from.B + (to.B - from.B) * progress));
+    }
+
+    protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hovered = true; UpdateSidebarMotion(); }
+    protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hovered = pressed = false; UpdateSidebarMotion(); }
     protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); pressed = e.Button == MouseButtons.Left; Invalidate(); }
     protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); pressed = false; Invalidate(); }
+    protected override void OnEnabledChanged(EventArgs e)
+    {
+        base.OnEnabledChanged(e);
+        if (!sidebarMotion) return;
+        if (!Enabled) pressed = false;
+        hovered = Enabled && Visible && IsHandleCreated && ClientRectangle.Contains(PointToClient(Cursor.Position));
+        UpdateSidebarMotion();
+    }
+
+    protected override void OnVisibleChanged(EventArgs e)
+    {
+        base.OnVisibleChanged(e);
+        if (!sidebarMotion) return;
+        if (!Visible) hovered = pressed = false;
+        UpdateSidebarMotion();
+    }
+
+    protected override void OnHandleDestroyed(EventArgs e)
+    {
+        if (sidebarTimer != null) sidebarTimer.Stop();
+        base.OnHandleDestroyed(e);
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        if (sidebarMotion) UpdateSidebarMotion();
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing && sidebarTimer != null)
+        {
+            sidebarTimer.Dispose();
+            sidebarTimer = null;
+        }
+        base.Dispose(disposing);
+    }
+
     protected override void OnPaint(PaintEventArgs e)
     {
         if (SystemInformation.HighContrast) { base.OnPaint(e); return; }
@@ -189,6 +313,16 @@ internal sealed class RoundedLauncherButton : Button
         Color fill = !Enabled ? LauncherTheme.FieldFill : pressed ? FlatAppearance.MouseDownBackColor :
             hovered ? FlatAppearance.MouseOverBackColor : BackColor;
         Color border = Focused && ShowFocusCues ? LauncherTheme.Accent : FlatAppearance.BorderColor;
+        Color text = Enabled ? ForeColor : LauncherTheme.Muted;
+        if (sidebarMotion)
+        {
+            fill = Blend(Blend(LauncherTheme.Rail, LauncherTheme.Raised, hoverProgress), LauncherTheme.Selected, selectionProgress);
+            if (pressed && Enabled) fill = LauncherTheme.Selected;
+            if (!Focused || !ShowFocusCues)
+                border = Blend(Blend(LauncherTheme.Rail, LauncherTheme.Line, hoverProgress), LauncherTheme.AccentBorder, selectionProgress);
+            text = Blend(LauncherTheme.Muted, LauncherTheme.Accent, selectionProgress);
+            if (!Enabled) text = Blend(text, LauncherTheme.Rail, .22f);
+        }
         e.Graphics.Clear(Parent == null ? LauncherTheme.Canvas : Parent.BackColor);
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
         using (var path = new GraphicsPath())
@@ -203,10 +337,21 @@ internal sealed class RoundedLauncherButton : Button
             e.Graphics.FillPath(brush, path);
             e.Graphics.DrawPath(pen, path);
         }
+        if (sidebarMotion && selectionProgress > 0f)
+        {
+            float center = Height / 2f;
+            float halfLength = LogicalToDeviceUnits(8) * (.35f + .65f * selectionProgress);
+            int x = LogicalToDeviceUnits(5);
+            using (var pen = new Pen(Color.FromArgb((int)(255 * selectionProgress), LauncherTheme.Accent), LogicalToDeviceUnits(2)))
+            {
+                pen.StartCap = pen.EndCap = LineCap.Round;
+                e.Graphics.DrawLine(pen, x, center - halfLength, x, center + halfLength);
+            }
+        }
         var area = new Rectangle(Padding.Left + 3, Padding.Top, Math.Max(1, Width - Padding.Horizontal - 6), Math.Max(1, Height - Padding.Vertical));
         var align = TextAlign == ContentAlignment.MiddleLeft ? TextFormatFlags.Left : TextAlign == ContentAlignment.MiddleRight ?
             TextFormatFlags.Right : TextFormatFlags.HorizontalCenter;
-        TextRenderer.DrawText(e.Graphics, Text, Font, area, Enabled ? ForeColor : LauncherTheme.Muted,
+        TextRenderer.DrawText(e.Graphics, Text, Font, area, text,
             align | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
     }
 }

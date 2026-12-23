@@ -151,6 +151,8 @@ internal sealed partial class LauncherForm
         button.Margin = new Padding(0, 0, 0, 2);
         button.Padding = new Padding(12, 0, 0, 0);
         button.TextAlign = ContentAlignment.MiddleLeft;
+        var rounded = button as RoundedLauncherButton;
+        if (rounded != null) rounded.EnableSidebarMotion();
     }
 
     private void SetNavigationVisibility(bool signedIn)
