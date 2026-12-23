@@ -1,6 +1,6 @@
 # Quintal dos Monstros
 
-[**Baixar o instalador para Windows (v1.23.1)**](https://github.com/MuriloIuryBarbosa/backyard-monsters-reffited-a-shurillos-project/releases/download/launcher-v1.23.1/Quintal-dos-Monstros-Setup.exe)
+[**Baixar o instalador para Windows (v1.23.2)**](https://github.com/MuriloIuryBarbosa/backyard-monsters-reffited-a-shurillos-project/releases/download/launcher-v1.23.2/Quintal-dos-Monstros-Setup.exe)
 
 Quintal dos Monstros é o servidor comunitário administrado por Shurillo. Cada jogador tem uma conta no servidor e pode construir seu quintal, completar missões, explorar os mapas e disputar eventos. O launcher Windows reúne o acesso ao jogo e os recursos da comunidade. O progresso é salvo na VPS e acompanha a conta.
 
