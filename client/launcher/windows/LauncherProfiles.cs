@@ -41,6 +41,7 @@ internal sealed partial class LauncherForm
             Note("Selecione um jogador para abrir o perfil.", true);
             return;
         }
+        rankingProfiles.Remove(id);
         var profile = await api.Send<LauncherPlayerProfile>("GET", "profiles/" + id);
         if (IsDisposed) return;
         string relation = profile.relation;

@@ -1145,6 +1145,8 @@ internal sealed partial class LauncherForm : Form
         publicHomeApi.Dispose();
         incomingFriendsTimer.Dispose();
         navigationTips.Dispose();
+        CancelRankingPreview();
+        rankingProfileTip.Dispose();
         api.Dispose();
         if (flash != null) flash.Dispose();
         base.OnFormClosed(e);

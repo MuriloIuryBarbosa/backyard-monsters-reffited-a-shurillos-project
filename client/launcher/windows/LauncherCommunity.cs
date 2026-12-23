@@ -1,16 +1,18 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using CancellationTokenSource = System.Threading.CancellationTokenSource;
 
 internal sealed partial class LauncherForm
 {
     private readonly Panel rankingTab = new Panel { Dock = DockStyle.Fill };
     private readonly Panel newsTab = new Panel { Dock = DockStyle.Fill };
     private enum RankingCategory { Level, Stolen, Lost }
-    private readonly DataGridView rankedPlayers = LauncherTheme.PlayerList("Posição", "Jogador", "Nível", "Ataques");
+    private readonly DataGridView rankedPlayers = LauncherTheme.PlayerList("Posição", "Jogador", "Mapa", "Nível", "Ataques");
     private readonly Label rankPageLabel = Caption("");
     private readonly Label rankRule = Caption("");
     private readonly LinkLabel serverCounters = new LinkLabel
@@ -37,6 +39,12 @@ internal sealed partial class LauncherForm
     private AccountApi refreshingNews;
     private long newsRequest;
     private NewsArticle[] renderedNews;
+    private readonly ToolTip rankingProfileTip = new ToolTip { OwnerDraw = true, AutoPopDelay = 15000 };
+    private readonly Dictionary<int, LauncherPlayerProfile> rankingProfiles = new Dictionary<int, LauncherPlayerProfile>();
+    private CancellationTokenSource rankingPreviewRequest;
+    private int rankingPreviewRow = -1;
+    private string rankingPreviewText = "";
+    private const TextFormatFlags RankingTipTextFlags = TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix;
 
     private void BuildCommunity()
     {
@@ -54,10 +62,15 @@ internal sealed partial class LauncherForm
         rankNext = AsyncButton("Próxima", () => LoadRanking(rankingPage + 1));
         rankedPlayers.Columns[0].FillWeight = 55;
         rankedPlayers.Columns[1].FillWeight = 185;
-        rankedPlayers.Columns[2].FillWeight = 140;
-        rankedPlayers.Columns[3].FillWeight = 107;
-        rankedPlayers.Columns[2].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+        rankedPlayers.Columns[2].FillWeight = 95;
+        rankedPlayers.Columns[3].FillWeight = 140;
+        rankedPlayers.Columns[4].FillWeight = 107;
+        rankedPlayers.Columns[1].DefaultCellStyle.ForeColor = LauncherTheme.Accent;
+        rankedPlayers.Columns[1].DefaultCellStyle.SelectionForeColor = LauncherTheme.Accent;
+        rankedPlayers.Columns[2].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
         rankedPlayers.Columns[3].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+        rankedPlayers.Columns[4].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+        BuildRankingProfilePreview();
         ResetCommunity();
         pagination.Controls.Add(rankPrevious);
         pagination.Controls.Add(rankPageLabel);
@@ -88,8 +101,12 @@ internal sealed partial class LauncherForm
 
     private async Task LoadRankingCategory(RankingCategory category, int pageNumber)
     {
+        CancelRankingPreview();
+        rankingProfiles.Clear();
+        var requestApi = api;
         string filter = category == RankingCategory.Stolen ? "stolen" : category == RankingCategory.Lost ? "lost" : "level";
-        var page = await api.Send<RankingPage>("GET", "ranking?type=" + filter + "&page=" + pageNumber.ToString(CultureInfo.InvariantCulture));
+        var page = await requestApi.Send<RankingPage>("GET", "ranking?type=" + filter + "&page=" + pageNumber.ToString(CultureInfo.InvariantCulture));
+        if (!UiActive || account == null || requestApi != api) return;
         rankingPage = page.page;
         rankingCategory = category;
         UpdateRankingColumns();
@@ -101,7 +118,8 @@ internal sealed partial class LauncherForm
         {
             string score = category == RankingCategory.Level ? player.level.ToString("N0")
                 : decimal.Parse(player.resources, CultureInfo.InvariantCulture).ToString("N0");
-            AddRow(rankedPlayers, player, player.position.ToString("N0"), player.username, score, player.attacks.ToString("N0"));
+            AddRow(rankedPlayers, player, player.position.ToString("N0"), player.username, RankingMapLabel(player.mapVersion),
+                score, player.attacks.ToString("N0"));
         }
         rankedPlayers.ClearSelection();
         Note(rankedPlayers.Rows.Count == 0 ? "Nenhum jogador neste ranking." : "");
@@ -112,10 +130,156 @@ internal sealed partial class LauncherForm
         bool byLevel = rankingCategory == RankingCategory.Level;
         bool stolen = rankingCategory == RankingCategory.Stolen;
         for (int i = 0; i < rankCategories.Length; i++) LauncherTheme.Navigation(rankCategories[i], i == (int)rankingCategory);
-        rankedPlayers.Columns[2].HeaderText = byLevel ? "Nível" : stolen ? "Recursos roubados" : "Recursos perdidos";
-        rankedPlayers.Columns[3].Visible = !byLevel;
-        rankedPlayers.Columns[3].HeaderText = stolen ? "Ataques feitos" : "Ataques sofridos";
+        rankedPlayers.Columns[3].HeaderText = byLevel ? "Nível" : stolen ? "Recursos roubados" : "Recursos perdidos";
+        rankedPlayers.Columns[4].Visible = !byLevel;
+        rankedPlayers.Columns[4].HeaderText = stolen ? "Ataques feitos" : "Ataques sofridos";
         rankRule.Text = byLevel ? "Nível do quintal principal" : "Soma dos saques registrados entre jogadores";
+    }
+
+    private static string RankingMapLabel(int? version)
+    {
+        return version >= 1 && version <= 3 ? "Mapa " + version : "Sem mapa";
+    }
+
+    private void BuildRankingProfilePreview()
+    {
+        rankedPlayers.ShowCellToolTips = false;
+        rankedPlayers.CellMouseEnter += delegate(object sender, DataGridViewCellEventArgs args)
+        {
+            if (args.ColumnIndex == 1) PreviewRankingPlayer(args.RowIndex);
+        };
+        rankedPlayers.CellMouseLeave += delegate(object sender, DataGridViewCellEventArgs args)
+        {
+            if (args.ColumnIndex == 1 && args.RowIndex == rankingPreviewRow) CancelRankingPreview();
+        };
+        rankedPlayers.CellEnter += delegate(object sender, DataGridViewCellEventArgs args)
+        {
+            if (rankedPlayers.Focused && args.ColumnIndex == 1) PreviewRankingPlayer(args.RowIndex);
+        };
+        rankedPlayers.CellLeave += delegate(object sender, DataGridViewCellEventArgs args)
+        {
+            if (args.ColumnIndex == 1 && args.RowIndex == rankingPreviewRow) CancelRankingPreview();
+        };
+        rankedPlayers.CellDoubleClick += async delegate(object sender, DataGridViewCellEventArgs args)
+        {
+            if (args.ColumnIndex != 1 || args.RowIndex < 0) return;
+            var player = rankedPlayers.Rows[args.RowIndex].Tag as RankedPlayer;
+            if (player == null) return;
+            CancelRankingPreview();
+            await Perform(() => ViewPlayerProfile(player.id));
+        };
+        rankedPlayers.KeyDown += delegate(object sender, KeyEventArgs args)
+        {
+            if (args.KeyCode == Keys.Escape) CancelRankingPreview();
+        };
+        rankedPlayers.Scroll += delegate { CancelRankingPreview(); };
+        rankedPlayers.MouseLeave += delegate { CancelRankingPreview(); };
+        rankedPlayers.VisibleChanged += delegate { if (!rankedPlayers.Visible) CancelRankingPreview(); };
+        rankedPlayers.EnabledChanged += delegate { if (!rankedPlayers.Enabled) CancelRankingPreview(); };
+        Deactivate += delegate { CancelRankingPreview(); };
+        rankingProfileTip.Popup += delegate(object sender, PopupEventArgs args)
+        {
+            string[] pieces = rankingPreviewText.Split(new[] { '\n' }, 2);
+            var title = TextRenderer.MeasureText(pieces[0], LauncherTheme.Strong);
+            var body = TextRenderer.MeasureText(pieces.Length > 1 ? pieces[1] : "", LauncherTheme.Body, new Size(320, 1000), RankingTipTextFlags);
+            args.ToolTipSize = new Size(Math.Max(230, Math.Max(title.Width, body.Width) + 28), title.Height + body.Height + 30);
+        };
+        rankingProfileTip.Draw += delegate(object sender, DrawToolTipEventArgs args)
+        {
+            using (var fill = new SolidBrush(LauncherTheme.Raised))
+            using (var border = new Pen(LauncherTheme.AccentBorder))
+            {
+                args.Graphics.FillRectangle(fill, args.Bounds);
+                args.Graphics.DrawRectangle(border, 0, 0, args.Bounds.Width - 1, args.Bounds.Height - 1);
+            }
+            string[] pieces = args.ToolTipText.Split(new[] { '\n' }, 2);
+            var title = new Rectangle(14, 12, args.Bounds.Width - 28, LauncherTheme.Strong.Height + 5);
+            TextRenderer.DrawText(args.Graphics, pieces[0], LauncherTheme.Strong, title, LauncherTheme.Accent, TextFormatFlags.NoPrefix);
+            if (pieces.Length > 1)
+            {
+                int top = title.Bottom + 6;
+                var body = new Rectangle(14, top, args.Bounds.Width - 28, Math.Max(1, args.Bounds.Height - top - 8));
+                TextRenderer.DrawText(args.Graphics, pieces[1], LauncherTheme.Body, body, LauncherTheme.Paper, RankingTipTextFlags);
+            }
+        };
+    }
+
+    private async void PreviewRankingPlayer(int row)
+    {
+        if (!UiActive || account == null || currentView != rankingTab || row < 0 || row >= rankedPlayers.Rows.Count) return;
+        var player = rankedPlayers.Rows[row].Tag as RankedPlayer;
+        if (player == null || rankingPreviewRow == row) return;
+        CancelRankingPreview();
+        rankingPreviewRow = row;
+        var request = rankingPreviewRequest = CancellationTokenSource.CreateLinkedTokenSource(closing.Token);
+        var requestApi = api;
+        try
+        {
+            await Task.Delay(350, request.Token);
+            if (!CanShowRankingPreview(request, requestApi, row, player)) return;
+            LauncherPlayerProfile profile;
+            if (!rankingProfiles.TryGetValue(player.id, out profile))
+            {
+                ShowRankingPreview(row, player.username + "\n" + RankingMapLabel(player.mapVersion) + "\nCarregando perfil…");
+                profile = await requestApi.Send<LauncherPlayerProfile>("GET", "profiles/" + player.id, cancellation: request.Token);
+                if (!CanShowRankingPreview(request, requestApi, row, player)) return;
+                if (profile == null || profile.id != player.id) throw new InvalidOperationException("Perfil não confirmado.");
+                rankingProfiles[player.id] = profile;
+            }
+            ShowRankingPreview(row, RankingProfileDescription(player, profile));
+        }
+        catch (Exception)
+        {
+            if (CanShowRankingPreview(request, requestApi, row, player))
+                ShowRankingPreview(row, player.username + "\n" + RankingMapLabel(player.mapVersion) + "\nPerfil indisponível no momento. Duplo clique para abrir.");
+        }
+        finally
+        {
+            if (rankingPreviewRequest == request) rankingPreviewRequest = null;
+            request.Dispose();
+        }
+    }
+
+    private bool CanShowRankingPreview(CancellationTokenSource request, AccountApi requestApi, int row, RankedPlayer player)
+    {
+        return UiActive && rankingPreviewRequest == request && !request.IsCancellationRequested && requestApi == api &&
+            account != null && currentView == rankingTab && rankedPlayers.Visible && rankedPlayers.Enabled &&
+            row >= 0 && row < rankedPlayers.Rows.Count && ReferenceEquals(rankedPlayers.Rows[row].Tag, player);
+    }
+
+    private void ShowRankingPreview(int row, string text)
+    {
+        rankingPreviewText = text;
+        var cell = rankedPlayers.GetCellDisplayRectangle(1, row, true);
+        rankingProfileTip.Show(text, rankedPlayers, new Point(cell.Left + 8, cell.Bottom + 4), 15000);
+    }
+
+    private void CancelRankingPreview()
+    {
+        var request = rankingPreviewRequest;
+        rankingPreviewRequest = null;
+        rankingPreviewRow = -1;
+        rankingPreviewText = "";
+        if (request != null) request.Cancel();
+        if (UiActive && rankedPlayers.IsHandleCreated && !rankedPlayers.IsDisposed) rankingProfileTip.Hide(rankedPlayers);
+    }
+
+    private static string RankingProfileDescription(RankedPlayer player, LauncherPlayerProfile profile)
+    {
+        var missions = profile.missions ?? new PlayerMission[0];
+        var location = profile.location;
+        var lines = new List<string> { profile.username,
+            (profile.moderator ? "Moderação" : "Jogador") + " · " + (profile.level.HasValue ? "Nível " + profile.level : "Sem quintal"),
+            RankingMapLabel(location != null ? location.mapVersion : player.mapVersion) +
+                (location != null && !string.IsNullOrWhiteSpace(location.world) ? " · " + location.world : "") };
+        if (location != null) lines.Add("Coordenadas: X " + location.x + " · Y " + location.y);
+        if (profile.relation == "friends") lines.Add("Amigos");
+        if (profile.relation == "pending_incoming") lines.Add("Pedido de amizade recebido");
+        if (profile.relation == "pending_outgoing") lines.Add("Pedido de amizade enviado");
+        int rewards = missions.Count(mission => mission.claimed);
+        lines.Add("Missões concluídas: " + missions.Length + " · " + rewards + (rewards == 1 ? " recompensa coletada" : " recompensas coletadas"));
+        lines.Add("Duplo clique para abrir o perfil completo.");
+        return string.Join("\n", lines);
     }
 
     private async Task LoadNews()
@@ -165,6 +329,8 @@ internal sealed partial class LauncherForm
 
     private void ResetCommunity()
     {
+        CancelRankingPreview();
+        rankingProfiles.Clear();
         rankingCategory = RankingCategory.Level;
         rankingPage = 1;
         rankPageLabel.Text = "Página 1";

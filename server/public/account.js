@@ -1,5 +1,5 @@
 import { createFriendsView } from "./friends.js?v=4";
-import { communityViews } from "./panel-community.js?v=10";
+import { communityViews } from "./panel-community.js?v=11";
 import { createChatFeed } from "./panel-chat.js?v=2";
 import { moderationViews } from "./panel-moderation.js?v=8";
 import { mountCarousel, mountPublicCounters } from "./panel-carousel.js?v=1";

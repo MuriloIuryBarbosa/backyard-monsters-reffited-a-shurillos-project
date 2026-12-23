@@ -157,6 +157,19 @@
 .chat-compose input { min-width: 0; }
 .chat-compose .button { margin: 0; }
 .article-body { white-space: pre-wrap; }
+.ranking-table { min-width: 0; }
+.ranking-table table { min-width: 0; }
+.ranking-table :is(th, td) { padding: .8rem 1rem; }
+.ranking-table td { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.ranking-table td:first-child { color: var(--muted); }
+.ranking-table td:last-child { width: auto; }
+.ranking-player-link { color: var(--accent); font-weight: 650; text-decoration: none; text-underline-offset: .2em; }
+.ranking-player-link:is(:hover, :focus-visible) { text-decoration: underline; }
+.ranking-map { display: inline-block; padding: .2rem .55rem; border-radius: .45rem; background: var(--input); border: 1px solid var(--border); white-space: nowrap; }
+.ranking-profile-tooltip { position: fixed; z-index: 30; width: min(21rem, calc(100vw - 16px)); padding: .85rem 1rem; background: var(--raised); border-color: #4c766b; box-shadow: 0 8px 24px #0006; pointer-events: none; overflow-wrap: anywhere; }
+.ranking-profile-name { display: block; color: var(--accent); font-size: 1.05rem; margin-bottom: .5rem; }
+.ranking-profile-tooltip p { margin: .35rem 0 0; color: var(--paper); }
+.ranking-profile-tooltip p:last-child { margin-top: .65rem; color: var(--muted); font-size: .78rem; }
 .panel-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; }
 .panel-stat { display: grid; gap: .3rem; padding: clamp(.8rem, 2vw, 1.2rem); border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); }
 .panel-stat strong { display: block; color: var(--accent); font-size: clamp(1.35rem, 4vw, 2.2rem); font-variant-numeric: tabular-nums; line-height: 1.05; }
@@ -209,4 +222,10 @@
   #mod-players table { min-width: 0; }
   #mod-players td:nth-child(3), #mod-players td:nth-child(5) { grid-column: 1 / -1; }
   #mod-players td:last-child { min-width: 0; }
+  .ranking-table tbody tr { padding: .8rem 1rem; }
+  .ranking-table td { padding: 0; }
+  .ranking-table td:first-child::before { content: "#"; }
+  .ranking-table td:nth-child(n+3) { display: grid; gap: .2rem; align-content: start; justify-items: start; }
+  .ranking-table td:nth-child(n+3)::before { content: attr(data-label); color: var(--muted); font-size: .75rem; }
+  .ranking-table td:last-child { grid-column: auto; }
 }

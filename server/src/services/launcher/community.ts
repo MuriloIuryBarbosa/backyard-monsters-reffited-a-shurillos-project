@@ -44,14 +44,14 @@ export const launcherOverview = async () => {
   return { registered, online: players.length };
 };
 
-type RankingRow = { id: number; username: string; points: string; basevalue: string };
+type RankingRow = { id: number; username: string; points: string; basevalue: string; mapVersion: number };
 
 export const launcherRanking = async (page: number) => {
   const offset = (page - 1) * rankingPageSize;
   // Level thresholds increase with empire points. Sort by those points before
   // paginating, then use the same level calculation as the game for display.
   const rows = await postgres.em.getConnection().execute<RankingRow[]>(`
-    SELECT u.userid AS id, u.username, s.points, s.basevalue
+    SELECT u.userid AS id, u.username, s.points, s.basevalue, s.mapversion AS "mapVersion"
     FROM bym."user" u
     JOIN bym.save s ON s.basesaveid = u.save_basesaveid AND s.type = ?
     WHERE u.archived_at IS NULL AND NOT u.banned
@@ -70,24 +70,27 @@ export const launcherRanking = async (page: number) => {
       id: row.id,
       username: row.username,
       level: calculateBaseLevel(row.points, row.basevalue),
+      mapVersion: row.mapVersion,
     })),
   };
 };
 
-type RaidRankingRow = { id: number; username: string; resources: string; attacks: number };
+type RaidRankingRow = { id: number; username: string; resources: string; attacks: number; mapVersion: number | null };
 
 export const launcherAttackRanking = async (page: number, category: "stolen" | "lost") => {
   const offset = (page - 1) * rankingPageSize;
   const playerColumn = category === "stolen" ? "attacker_userid" : "defender_userid";
   const rows = await postgres.em.getConnection().execute<RaidRankingRow[]>(`
-    SELECT u.userid AS id, u.username, SUM(l.pvp_loot_total)::text AS resources, COUNT(*)::int AS attacks
+    SELECT u.userid AS id, u.username, SUM(l.pvp_loot_total)::text AS resources, COUNT(*)::int AS attacks,
+      s.mapversion AS "mapVersion"
     FROM bym.attack_logs l JOIN bym."user" u ON u.userid = l.${playerColumn}
+    LEFT JOIN bym.save s ON s.basesaveid = u.save_basesaveid AND s.type = ?
     WHERE l.pvp_loot_total > 0 AND l.type IN (?, ?, ?) AND l.attacker_userid <> l.defender_userid
       AND u.archived_at IS NULL AND NOT u.banned
-    GROUP BY u.userid, u.username
+    GROUP BY u.userid, u.username, s.mapversion
     ORDER BY SUM(l.pvp_loot_total) DESC, u.userid ASC
     LIMIT ? OFFSET ?
-  `, [BaseType.MAIN, BaseType.OUTPOST, BaseType.INFERNO, rankingPageSize + 1, offset]);
+  `, [BaseType.MAIN, BaseType.MAIN, BaseType.OUTPOST, BaseType.INFERNO, rankingPageSize + 1, offset]);
   return { page, hasMore: rows.length > rankingPageSize,
     players: rows.slice(0, rankingPageSize).map((row, index) => ({ ...row, position: offset + index + 1 })) };
 };

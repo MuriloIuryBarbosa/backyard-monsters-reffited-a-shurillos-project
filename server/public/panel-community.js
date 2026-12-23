@@ -82,18 +82,124 @@ async function news({ api, root, run, user, signal }) {
   refreshWhileOpen(signal, load);
 }
 
-async function ranking({ api, run, root }) {
+const rankingMapLabel = (version) => [1, 2, 3].includes(version) ? "Mapa " + version : "Sem mapa";
+
+function rankingProfileTooltip(api, signal) {
+  const tip = element("div", { id: "ranking-profile-tooltip", className: "panel ranking-profile-tooltip", hidden: true });
+  tip.setAttribute("role", "tooltip");
+  document.body.append(tip);
+  const profiles = new Map();
+  let active;
+  let timer;
+  function hide() {
+    clearTimeout(timer);
+    active?.anchor.removeAttribute("aria-describedby");
+    active = undefined;
+    tip.hidden = true;
+  }
+  function reset() {
+    hide();
+    profiles.clear();
+  }
+  signal.addEventListener("abort", () => { reset(); tip.remove(); }, { once: true });
+  window.addEventListener("scroll", hide, { capture: true, signal });
+  window.addEventListener("resize", hide, { signal });
+
+  function display(context, body) {
+    if (active !== context || signal.aborted) return;
+    tip.replaceChildren(element("strong", { className: "ranking-profile-name" }, context.player.username), ...body);
+    tip.hidden = false;
+    context.anchor.setAttribute("aria-describedby", tip.id);
+    const anchor = context.anchor.getBoundingClientRect();
+    const bounds = tip.getBoundingClientRect();
+    const left = Math.max(8, Math.min(anchor.left, innerWidth - bounds.width - 8));
+    const top = anchor.bottom + bounds.height + 8 <= innerHeight ? anchor.bottom + 6 : Math.max(8, anchor.top - bounds.height - 6);
+    tip.style.left = left + "px";
+    tip.style.top = top + "px";
+  }
+
+  function openProfilePreview(anchor, player) {
+    if (active?.anchor === anchor) return;
+    hide();
+    const context = active = { anchor, player };
+    timer = setTimeout(async () => {
+      if (signal.aborted || active !== context) return;
+      const map = rankingMapLabel(player.mapVersion);
+      let request = profiles.get(player.id);
+      if (!request) {
+        display(context, [note(map), note("Carregando perfil…")]);
+        request = api("profiles/" + player.id);
+        profiles.set(player.id, request);
+      }
+      try {
+        const profile = await request;
+        if (!profile || profile.id !== player.id) throw new Error("Perfil não confirmado.");
+        const location = profile.location;
+        const missions = profile.missions ?? [];
+        const rewards = missions.filter(mission => mission.claimed).length;
+        const relation = friendshipLabels[profile.relation];
+        display(context, [
+          note([profile.moderator ? "Moderação" : "Jogador", profile.level == null ? "Sem quintal" : "Nível " + number(profile.level)].join(" · ")),
+          note([rankingMapLabel(location?.mapVersion ?? player.mapVersion), location?.world].filter(Boolean).join(" · ")),
+          ...(location ? [note(`Coordenadas: X ${location.x} · Y ${location.y}`)] : []),
+          ...(relation ? [note(relation)] : []),
+          note(`Missões concluídas: ${number(missions.length)} · ${number(rewards)} ${rewards === 1 ? "recompensa coletada" : "recompensas coletadas"}`),
+          note("Clique no nome para abrir o perfil completo."),
+        ]);
+      } catch {
+        if (profiles.get(player.id) === request) profiles.delete(player.id);
+        display(context, [note(map), note("Perfil indisponível no momento. Clique no nome para abrir.")]);
+      }
+    }, 350);
+  }
+
+  return {
+    reset,
+    bind(anchor, player) {
+      anchor.addEventListener("mouseenter", () => openProfilePreview(anchor, player));
+      anchor.addEventListener("focus", () => openProfilePreview(anchor, player));
+      anchor.addEventListener("mouseleave", () => { if (active?.anchor === anchor && document.activeElement !== anchor) hide(); });
+      anchor.addEventListener("blur", () => { if (active?.anchor === anchor && !anchor.matches(":hover")) hide(); });
+      anchor.addEventListener("keydown", (event) => { if (event.key === "Escape") hide(); });
+    },
+  };
+}
+
+async function ranking({ api, run, root, signal }) {
   const categories = { level: "Nível", stolen: "Maior ladrão", lost: "Maior vítima" };
+  const preview = rankingProfileTooltip(api, signal);
+  let latest = 0;
   async function load(category, page = 1) {
+    const request = ++latest;
+    preview.reset();
     const { players, hasMore } = await api(`ranking?type=${category}&page=${page}`);
+    if (signal.aborted || request !== latest) return;
+    preview.reset();
+    const byLevel = category === "level";
+    const scoreLabel = byLevel ? "Nível" : category === "stolen" ? "Recursos roubados" : "Recursos perdidos";
+    const attacksLabel = category === "stolen" ? "Ataques feitos" : "Ataques sofridos";
+    const headers = ["Posição", "Jogador", "Mapa", scoreLabel, ...(!byLevel ? [attacksLabel] : [])];
+    const cell = (label, value) => {
+      const td = element("td", {}, value);
+      td.dataset.label = label;
+      return td;
+    };
+    const table = element("div", { className: "panel table-scroll ranking-table", tabIndex: 0, ariaLabel: "Ranking dos jogadores" },
+      element("table", {},
+        element("thead", {}, element("tr", {}, ...headers.map(label => element("th", { scope: "col" }, label)))),
+        element("tbody", {}, ...players.map(player => {
+          const name = element("a", { className: "ranking-player-link", href: "#perfil/" + player.id, ariaLabel: "Ver perfil de " + player.username }, player.username);
+          preview.bind(name, player);
+          return element("tr", {},
+            cell("Posição", number(player.position)),
+            cell("Jogador", name),
+            cell("Mapa", element("span", { className: "ranking-map" }, rankingMapLabel(player.mapVersion))),
+            cell(scoreLabel, byLevel ? number(player.level) : number(BigInt(player.resources))),
+            ...(!byLevel ? [cell(attacksLabel, number(player.attacks))] : []));
+        }))));
     root.replaceChildren(heading("Ranking"), actions(choices(categories, category, run(load)), action("Atualizar", run(() => load(category, page)))),
       ...(category === "level" ? [] : [note("Saques registrados em quintais de outros jogadores.")]),
-      ...(players.length ? players.map((player) => card(
-        element("strong", {}, `${player.position}. ${player.username}`),
-        note(category === "level" ? "Nível " + number(player.level) :
-          `${number(BigInt(player.resources))} recursos · ${number(player.attacks)} ataques`),
-        link("Ver perfil", "#perfil/" + player.id),
-      )) : [note("Nenhum resultado registrado.")]),
+      ...(players.length ? [table] : [note("Nenhum resultado registrado.")]),
       pageControls(page, hasMore, run((next) => load(category, next))));
   }
   await load("level");
