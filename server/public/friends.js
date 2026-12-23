@@ -17,6 +17,7 @@ export function createFriendsView({ api, button, feedback, showError, openProfil
   const copyLink = document.querySelector("#copy-friend-link");
   const selectAll = document.querySelector("#select-all-gifts");
   const sendSelected = document.querySelector("#send-selected-gifts");
+  const sendAll = document.querySelector("#send-all-gifts");
   const selectionSummary = document.querySelector("#gift-selection-summary");
   const selectedGifts = new Set();
   let eligibleGifts = new Map();
@@ -35,6 +36,7 @@ export function createFriendsView({ api, button, feedback, showError, openProfil
     selectAll.disabled = sendingGifts || !eligibleGifts.size;
     selectAll.textContent = count && count === eligibleGifts.size ? "Limpar seleção" : "Selecionar todos";
     sendSelected.disabled = sendingGifts || !count;
+    sendAll.disabled = sendingGifts || !eligibleGifts.size;
     sendSelected.textContent = `Enviar presentes (${count})`;
     selectionSummary.textContent = `${count} ${count === 1 ? "selecionado" : "selecionados"} · ${eligibleGifts.size} ${eligibleGifts.size === 1 ? "disponível" : "disponíveis"}`;
     for (const input of document.querySelectorAll("[data-gift-select]")) {
@@ -91,6 +93,7 @@ export function createFriendsView({ api, button, feedback, showError, openProfil
     updateGiftControls();
   });
   sendSelected.addEventListener("click", () => void sendGifts([...selectedGifts].map((id) => eligibleGifts.get(id)).filter(Boolean)));
+  sendAll.addEventListener("click", () => void sendGifts([...eligibleGifts.values()]));
 
   function updateReferral(data = null) {
     referralCode.value = data?.code ?? "";

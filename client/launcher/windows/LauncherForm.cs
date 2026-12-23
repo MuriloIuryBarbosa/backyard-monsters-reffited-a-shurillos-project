@@ -59,9 +59,10 @@ internal sealed partial class LauncherForm : Form
     private Button copyInviteCodeButton;
     private Button copyInviteLinkButton;
     private Button friendProfileButton, friendAddButton, friendAcceptButton, friendDeclineButton, friendRemoveButton;
-    private Button selectGiftsButton, sendGiftsButton;
+    private Button selectGiftsButton, sendGiftsButton, sendAllGiftsButton;
     private readonly Label giftSelection = Caption("");
     private const int GiftSelectionColumn = 5;
+    private const int GiftSendColumn = 6;
 
     internal LauncherForm()
     {
@@ -322,12 +323,13 @@ internal sealed partial class LauncherForm : Form
         selectGiftsButton = Button("Selecionar todos", ToggleGiftSelection);
         sendGiftsButton = AsyncButton("Enviar presentes", SendGift);
         LauncherTheme.Primary(sendGiftsButton);
+        sendAllGiftsButton = AsyncButton("Enviar para todos", SendAllGifts);
         copyInviteCodeButton = AsyncButton("Copiar código", CopyInviteCode);
         copyInviteLinkButton = AsyncButton("Copiar link", CopyInviteLink);
         actions.Controls.AddRange(new Control[] { friendProfileButton, friendAddButton, friendAcceptButton,
             friendDeclineButton, friendRemoveButton, copyInviteCodeButton, copyInviteLinkButton });
         var gifts = Flow(false);
-        gifts.Controls.AddRange(new Control[] { selectGiftsButton, sendGiftsButton, giftSelection });
+        gifts.Controls.AddRange(new Control[] { selectGiftsButton, sendGiftsButton, sendAllGiftsButton, giftSelection });
         var footer = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Margin = Padding.Empty };
         footer.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
         footer.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
@@ -338,6 +340,16 @@ internal sealed partial class LauncherForm : Form
         friendRows.Columns.Add(new DataGridViewCheckBoxColumn { HeaderText = "Enviar", Name = "GiftSelection",
             FillWeight = 48, MinimumWidth = 65, SortMode = DataGridViewColumnSortMode.NotSortable,
             DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleCenter, Padding = Padding.Empty } });
+        friendRows.Columns.Add(new DataGridViewButtonColumn { HeaderText = "Presente", Name = "GiftSend",
+            Text = "Enviar", UseColumnTextForButtonValue = true, FillWeight = 70, MinimumWidth = 75,
+            SortMode = DataGridViewColumnSortMode.NotSortable });
+        friendRows.CellContentClick += async delegate(object sender, DataGridViewCellEventArgs args)
+        {
+            if (args.RowIndex < 0 || args.ColumnIndex != GiftSendColumn || busy) return;
+            var player = friendRows.Rows[args.RowIndex].Tag as FriendPlayer;
+            if ((FriendView)friendGroup.SelectedIndex == FriendView.Friends && GiftAvailable(player))
+                await Perform(() => ConfirmAndSendGifts(new List<FriendPlayer> { player }));
+        };
         friendRows.CurrentCellDirtyStateChanged += delegate
         {
             if (friendRows.IsCurrentCellDirty && friendRows.CurrentCell != null && friendRows.CurrentCell.ColumnIndex == GiftSelectionColumn)
@@ -345,7 +357,8 @@ internal sealed partial class LauncherForm : Form
         };
         friendRows.CellPainting += delegate(object sender, DataGridViewCellPaintingEventArgs args)
         {
-            if (args.RowIndex < 0 || args.ColumnIndex != GiftSelectionColumn || !friendRows.Rows[args.RowIndex].Cells[GiftSelectionColumn].ReadOnly) return;
+            if (args.RowIndex < 0 || (args.ColumnIndex != GiftSelectionColumn && args.ColumnIndex != GiftSendColumn) ||
+                GiftAvailable(friendRows.Rows[args.RowIndex].Tag as FriendPlayer)) return;
             args.PaintBackground(args.ClipBounds, true);
             TextRenderer.DrawText(args.Graphics, "—", LauncherTheme.Body, args.CellBounds, LauncherTheme.Muted,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
@@ -419,6 +432,7 @@ internal sealed partial class LauncherForm : Form
             friendRows.Columns[i].HeaderText = headers[i];
         }
         friendRows.Columns[GiftSelectionColumn].Visible = group == FriendView.Friends;
+        friendRows.Columns[GiftSendColumn].Visible = group == FriendView.Friends;
     }
 
     private void UpdateFriendActionState()
@@ -438,10 +452,11 @@ internal sealed partial class LauncherForm : Form
         bool hasCode = referralInvite != null && !string.IsNullOrWhiteSpace(referralInvite.code);
         copyInviteCodeButton.Enabled = inviteView && hasCode;
         copyInviteLinkButton.Enabled = inviteView && hasCode && !string.IsNullOrWhiteSpace(referralInvite.inviteLink);
-        selectGiftsButton.Visible = sendGiftsButton.Visible = giftSelection.Visible = giftView;
+        selectGiftsButton.Visible = sendGiftsButton.Visible = sendAllGiftsButton.Visible = giftSelection.Visible = giftView;
         var eligible = EligibleGiftRows();
         int chosen = eligible.Count(row => Equals(row.Cells[GiftSelectionColumn].Value, true));
         selectGiftsButton.Enabled = eligible.Count > 0;
+        sendAllGiftsButton.Enabled = eligible.Count > 0;
         selectGiftsButton.Text = chosen > 0 && chosen == eligible.Count ? "Limpar seleção" : "Selecionar todos";
         sendGiftsButton.Enabled = chosen > 0 || (giftView && GiftAvailable(player));
         sendGiftsButton.Text = chosen > 1 ? "Enviar presentes (" + chosen + ")" : "Enviar presente";
@@ -522,6 +537,19 @@ internal sealed partial class LauncherForm : Form
         var selected = Selected<FriendPlayer>(friendRows);
         if (recipients.Count == 0 && GiftAvailable(selected)) recipients.Add(selected);
         if (recipients.Count == 0) { Note("Selecione amigos com presentes disponíveis.", true); return; }
+        await ConfirmAndSendGifts(recipients);
+    }
+
+    private async Task SendAllGifts()
+    {
+        if ((FriendView)friendGroup.SelectedIndex != FriendView.Friends) return;
+        var recipients = EligibleGiftRows().Select(row => (FriendPlayer)row.Tag).ToList();
+        if (recipients.Count == 0) { Note("Nenhum amigo disponível para receber presentes.", true); return; }
+        await ConfirmAndSendGifts(recipients);
+    }
+
+    private async Task ConfirmAndSendGifts(List<FriendPlayer> recipients)
+    {
         if (!Confirm("Enviar um presente misterioso para " + (recipients.Count == 1 ? recipients[0].username : recipients.Count + " amigos") + "?")) return;
         await SendGiftBatch(recipients);
     }

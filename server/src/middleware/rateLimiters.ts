@@ -221,11 +221,11 @@ export const friendRequestLimiter = RateLimit.middleware({
 });
 
 /**
- * Rate limit for sending gifts - 30 per hour per user.
+ * Allow a full friend list and retries while keeping requests bounded per account.
  */
 export const giftLimiter = RateLimit.middleware({
   interval: { min: 60 },
-  max: 30,
+  max: 1000,
   prefixKey: "gift-send",
   keyGenerator: byUser("gift-send"),
   handler: async (ctx: Context) => {
