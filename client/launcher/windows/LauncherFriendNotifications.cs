@@ -22,10 +22,16 @@ internal sealed partial class LauncherForm
     private Control BuildNotifications()
     {
         notificationNav = Button("Notificações", () => ShowView(notificationsTab, notificationNav));
-        notificationNav.Dock = DockStyle.Fill;
-        notificationNav.AutoSize = false;
-        var header = new Panel { Dock = DockStyle.Right, Width = 170, Padding = new Padding(12, 15, 0, 15) };
-        header.Controls.Add(notificationNav);
+        UtilityButton(notificationNav, NavigationIcon.Bell);
+        UtilityButton(accountNav, NavigationIcon.Account);
+        UtilityButton(logoffButton, NavigationIcon.Logout);
+        logoffButton.Margin = Padding.Empty;
+        var header = new TableLayoutPanel { Dock = DockStyle.Right, Width = 170, Padding = new Padding(10, 12, 0, 12),
+            ColumnCount = 3, RowCount = 1, Margin = Padding.Empty };
+        for (int i = 0; i < 3; i++) header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 3));
+        header.Controls.Add(notificationNav, 0, 0);
+        header.Controls.Add(accountNav, 1, 0);
+        header.Controls.Add(logoffButton, 2, 0);
         var scroll = new Panel { Dock = DockStyle.Fill, BackColor = LauncherTheme.Surface, AutoScroll = true, Padding = new Padding(20) };
         var content = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 4, Margin = Padding.Empty };
         content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -86,10 +92,10 @@ internal sealed partial class LauncherForm
     private void UpdateNotifications()
     {
         int total = unreadChat + unreadNews + pendingFriendRequests.Count;
-        notificationNav.Text = total == 0 ? "Notificações" : "Notificações (" + total + ")";
-        notificationNav.ForeColor = total > 0 || currentView == notificationsTab ? LauncherTheme.Accent : LauncherTheme.Paper;
-        chatNav.Text = unreadChat == 0 ? "Chat" : "Chat (" + unreadChat + ")";
-        newsNav.Text = unreadNews == 0 ? "Notícias" : "Notícias (" + unreadNews + ")";
+        UpdateNavigationBadge(notificationNav, total);
+        UpdateNavigationBadge(chatNav, unreadChat);
+        UpdateNavigationBadge(newsNav, unreadNews);
+        UpdateNavigationBadge(friendsNav, pendingFriendRequests.Count);
         chatNotification.Text = unreadChat == 0 ? "Nenhuma mensagem nova." : unreadChat + (unreadChat == 1 ? " mensagem nova\n" : " mensagens novas\n") + latestChat;
         newsNotification.Text = unreadNews == 0 ? "Nenhuma notícia nova." : unreadNews + (unreadNews == 1 ? " publicação nova\n" : " publicações novas\n") + latestNews;
         int requests = pendingFriendRequests.Count;
@@ -130,11 +136,10 @@ internal sealed partial class LauncherForm
 
     private Control BuildIncomingFriendsNotice()
     {
-        incomingFriendsNotice = AsyncButton("", () => OpenFriendsView(FriendView.Incoming));
-        LauncherTheme.Primary(incomingFriendsNotice);
-        incomingFriendsNotice.Dock = DockStyle.Fill;
-        incomingFriendsNotice.AutoSize = false;
-        var container = new Panel { Dock = DockStyle.Right, Width = 246, Padding = new Padding(0, 3, 24, 3), Visible = false };
+        incomingFriendsNotice = AsyncButton("Pedidos de amizade", () => OpenFriendsView(FriendView.Incoming));
+        UtilityButton(incomingFriendsNotice, NavigationIcon.Friends);
+        incomingFriendsNotice.Margin = Padding.Empty;
+        var container = new Panel { Dock = DockStyle.Right, Width = 76, Padding = new Padding(0, 3, 24, 3), Visible = false };
         container.Controls.Add(incomingFriendsNotice);
         incomingFriendsTimer.Tick += PollIncomingRequests;
         return container;
@@ -197,8 +202,7 @@ internal sealed partial class LauncherForm
     private void UpdateIncomingFriendsNotice()
     {
         int count = pendingFriendRequests.Count;
-        friendsNav.Text = count == 0 ? "Amigos" : "Amigos (" + count + ")";
-        incomingFriendsNotice.Text = count == 1 ? "1 pedido de amizade" : count + " pedidos de amizade";
+        UpdateNavigationBadge(incomingFriendsNotice, count);
         incomingFriendsNotice.Parent.Visible = account != null && count != 0;
         UpdateNotifications();
     }

@@ -170,6 +170,87 @@ internal static class LauncherTheme
     }
 }
 
+internal enum NavigationIcon { None, Home, Ranking, Attack, Friends, Chat, News, Shiny, Shield, Account, Bell, Logout }
+
+internal static class LauncherIcons
+{
+    internal static void Draw(Graphics graphics, NavigationIcon icon, Rectangle bounds, Color color)
+    {
+        var state = graphics.Save();
+        graphics.TranslateTransform(bounds.X, bounds.Y);
+        graphics.ScaleTransform(bounds.Width / 24f, bounds.Height / 24f);
+        using (var pen = new Pen(color, 1.8f))
+        {
+            pen.StartCap = pen.EndCap = LineCap.Round;
+            pen.LineJoin = LineJoin.Round;
+            switch (icon)
+            {
+                case NavigationIcon.Home:
+                    graphics.DrawLines(pen, new[] { new Point(3, 10), new Point(12, 3), new Point(21, 10) });
+                    graphics.DrawLines(pen, new[] { new Point(5, 9), new Point(5, 21), new Point(10, 21), new Point(10, 15),
+                        new Point(14, 15), new Point(14, 21), new Point(19, 21), new Point(19, 9) });
+                    break;
+                case NavigationIcon.Ranking:
+                    graphics.DrawRectangle(pen, 4, 14, 4, 7);
+                    graphics.DrawRectangle(pen, 10, 9, 4, 12);
+                    graphics.DrawRectangle(pen, 16, 3, 4, 18);
+                    break;
+                case NavigationIcon.Attack:
+                    graphics.DrawLines(pen, new[] { new Point(8, 13), new Point(18, 3), new Point(21, 3),
+                        new Point(21, 6), new Point(11, 16) });
+                    graphics.DrawLine(pen, 7, 12, 12, 17);
+                    graphics.DrawLine(pen, 9, 15, 4, 20);
+                    break;
+                case NavigationIcon.Friends:
+                    graphics.DrawEllipse(pen, 5, 3, 8, 8);
+                    graphics.DrawArc(pen, 2, 13, 14, 15, 180, 180);
+                    graphics.DrawArc(pen, 14, 4, 6, 7, 270, 180);
+                    graphics.DrawArc(pen, 13, 13, 9, 15, 270, 90);
+                    break;
+                case NavigationIcon.Chat:
+                    graphics.DrawPolygon(pen, new[] { new Point(3, 4), new Point(21, 4), new Point(21, 16),
+                        new Point(10, 16), new Point(5, 21), new Point(5, 16), new Point(3, 16) });
+                    graphics.DrawLine(pen, 7, 8, 17, 8);
+                    graphics.DrawLine(pen, 7, 12, 14, 12);
+                    break;
+                case NavigationIcon.News:
+                    graphics.DrawRectangle(pen, 5, 3, 14, 18);
+                    graphics.DrawLine(pen, 8, 7, 16, 7);
+                    graphics.DrawLine(pen, 8, 11, 16, 11);
+                    graphics.DrawLine(pen, 8, 15, 16, 15);
+                    graphics.DrawLine(pen, 8, 18, 13, 18);
+                    break;
+                case NavigationIcon.Shiny:
+                    graphics.DrawPolygon(pen, new[] { new Point(12, 3), new Point(21, 9), new Point(12, 21), new Point(3, 9) });
+                    graphics.DrawLine(pen, 3, 9, 21, 9);
+                    graphics.DrawLines(pen, new[] { new Point(9, 9), new Point(12, 21), new Point(15, 9) });
+                    break;
+                case NavigationIcon.Shield:
+                    graphics.DrawPolygon(pen, new[] { new Point(12, 3), new Point(20, 6), new Point(20, 13),
+                        new Point(18, 17), new Point(12, 21), new Point(6, 17), new Point(4, 13), new Point(4, 6) });
+                    graphics.DrawLines(pen, new[] { new Point(8, 12), new Point(11, 15), new Point(16, 9) });
+                    break;
+                case NavigationIcon.Account:
+                    graphics.DrawEllipse(pen, 8, 3, 8, 8);
+                    graphics.DrawArc(pen, 4, 13, 16, 16, 180, 180);
+                    break;
+                case NavigationIcon.Bell:
+                    graphics.DrawArc(pen, 6, 3, 12, 12, 180, 180);
+                    graphics.DrawLines(pen, new[] { new Point(6, 9), new Point(6, 13), new Point(3, 17),
+                        new Point(21, 17), new Point(18, 13), new Point(18, 9) });
+                    graphics.DrawArc(pen, 10, 18, 4, 3, 0, 180);
+                    break;
+                case NavigationIcon.Logout:
+                    graphics.DrawLines(pen, new[] { new Point(11, 4), new Point(4, 4), new Point(4, 20), new Point(11, 20) });
+                    graphics.DrawLine(pen, 9, 12, 21, 12);
+                    graphics.DrawLines(pen, new[] { new Point(16, 7), new Point(21, 12), new Point(16, 17) });
+                    break;
+            }
+        }
+        graphics.Restore(state);
+    }
+}
+
 internal sealed class RoundedLauncherButton : Button
 {
     private const int SidebarTransitionMs = 170;
@@ -179,6 +260,9 @@ internal sealed class RoundedLauncherButton : Button
     private readonly Stopwatch sidebarClock = new Stopwatch();
     private float hoverProgress, selectionProgress;
     private float startHover, startSelection, targetHover, targetSelection;
+    private NavigationIcon navigationIcon;
+    private bool iconOnly;
+    private int badgeCount;
 
     internal RoundedLauncherButton()
     {
@@ -189,6 +273,20 @@ internal sealed class RoundedLauncherButton : Button
     {
         sidebarMotion = true;
         UpdateSidebarMotion();
+    }
+
+    internal void SetNavigationIcon(NavigationIcon icon, bool onlyIcon)
+    {
+        navigationIcon = icon;
+        iconOnly = onlyIcon;
+        Invalidate();
+    }
+
+    internal void SetBadgeCount(int count)
+    {
+        if (badgeCount == count) return;
+        badgeCount = count;
+        Invalidate();
     }
 
     internal void SetSidebarSelection(bool selected)
@@ -306,7 +404,8 @@ internal sealed class RoundedLauncherButton : Button
 
     protected override void OnPaint(PaintEventArgs e)
     {
-        if (SystemInformation.HighContrast) { base.OnPaint(e); return; }
+        bool highContrast = SystemInformation.HighContrast;
+        if (highContrast && navigationIcon == NavigationIcon.None) { base.OnPaint(e); return; }
         if (Width < 3 || Height < 3) return;
         var bounds = new Rectangle(0, 0, Width - 1, Height - 1);
         int radius = Math.Min(10, Math.Min(bounds.Width, bounds.Height));
@@ -323,6 +422,13 @@ internal sealed class RoundedLauncherButton : Button
             text = Blend(LauncherTheme.Muted, LauncherTheme.Accent, selectionProgress);
             if (!Enabled) text = Blend(text, LauncherTheme.Rail, .22f);
         }
+        if (highContrast)
+        {
+            bool active = sidebarSelected || BackColor == LauncherTheme.Selected;
+            fill = active ? SystemColors.Highlight : SystemColors.Control;
+            border = SystemColors.WindowText;
+            text = !Enabled ? SystemColors.GrayText : active ? SystemColors.HighlightText : SystemColors.ControlText;
+        }
         e.Graphics.Clear(Parent == null ? LauncherTheme.Canvas : Parent.BackColor);
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
         using (var path = new GraphicsPath())
@@ -337,7 +443,7 @@ internal sealed class RoundedLauncherButton : Button
             e.Graphics.FillPath(brush, path);
             e.Graphics.DrawPath(pen, path);
         }
-        if (sidebarMotion && selectionProgress > 0f)
+        if (sidebarMotion && selectionProgress > 0f && !iconOnly && !highContrast)
         {
             float center = Height / 2f;
             float halfLength = LogicalToDeviceUnits(8) * (.35f + .65f * selectionProgress);
@@ -349,10 +455,43 @@ internal sealed class RoundedLauncherButton : Button
             }
         }
         var area = new Rectangle(Padding.Left + 3, Padding.Top, Math.Max(1, Width - Padding.Horizontal - 6), Math.Max(1, Height - Padding.Vertical));
+        if (navigationIcon != NavigationIcon.None)
+        {
+            int iconSize = LogicalToDeviceUnits(iconOnly ? 23 : 19);
+            int left = iconOnly ? (Width - iconSize) / 2 : LogicalToDeviceUnits(13);
+            LauncherIcons.Draw(e.Graphics, navigationIcon, new Rectangle(left, (Height - iconSize) / 2, iconSize, iconSize), text);
+            int badgeWidth = DrawBadge(e.Graphics, highContrast);
+            if (iconOnly) return;
+            int textLeft = left + iconSize + LogicalToDeviceUnits(7);
+            area = new Rectangle(textLeft, 0, Math.Max(1, Width - textLeft - badgeWidth - LogicalToDeviceUnits(8)), Height);
+        }
         var align = TextAlign == ContentAlignment.MiddleLeft ? TextFormatFlags.Left : TextAlign == ContentAlignment.MiddleRight ?
             TextFormatFlags.Right : TextFormatFlags.HorizontalCenter;
         TextRenderer.DrawText(e.Graphics, Text, Font, area, text,
             align | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+    }
+
+    private int DrawBadge(Graphics graphics, bool highContrast)
+    {
+        if (badgeCount <= 0) return 0;
+        string label = badgeCount > 99 ? "99+" : badgeCount.ToString();
+        int height = LogicalToDeviceUnits(17);
+        int width = Math.Max(height, TextRenderer.MeasureText(graphics, label, LauncherTheme.Small, Size.Empty,
+            TextFormatFlags.NoPadding).Width + LogicalToDeviceUnits(7));
+        int right = Width - LogicalToDeviceUnits(iconOnly ? 2 : 7);
+        int top = iconOnly ? LogicalToDeviceUnits(2) : (Height - height) / 2;
+        var bounds = new Rectangle(right - width, top, width, height);
+        Color fill = highContrast ? SystemColors.Highlight : LauncherTheme.Accent;
+        Color text = highContrast ? SystemColors.HighlightText : LauncherTheme.Ink;
+        using (var brush = new SolidBrush(fill))
+        {
+            graphics.FillEllipse(brush, bounds.X, bounds.Y, height, height);
+            graphics.FillEllipse(brush, bounds.Right - height, bounds.Y, height, height);
+            if (width > height) graphics.FillRectangle(brush, bounds.X + height / 2, bounds.Y, width - height, height);
+        }
+        TextRenderer.DrawText(graphics, label, LauncherTheme.Small, bounds, text,
+            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+        return width + LogicalToDeviceUnits(4);
     }
 }
 

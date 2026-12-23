@@ -13,6 +13,7 @@ internal sealed partial class LauncherForm
     private readonly Label accessFeedback = CardCopy("");
     private readonly ProgressBar startupUpdateProgress = new ProgressBar { Width = 335, Height = 7, Style = ProgressBarStyle.Marquee };
     private readonly Label section = new Label { AutoSize = true };
+    private readonly ToolTip navigationTips = new ToolTip { InitialDelay = 350, ReshowDelay = 150, AutoPopDelay = 6000 };
     private readonly FlowLayoutPanel registrationPanel = Flow(true);
     private readonly TextBox registerName = new TextBox { AccessibleName = "Nome do jogador", MaxLength = 12 };
     private readonly TextBox registerEmail = new TextBox { AccessibleName = "E-mail do cadastro" };
@@ -97,6 +98,15 @@ internal sealed partial class LauncherForm
             ShowNewsReader();
             await LoadNews();
         });
+        logoffButton = AsyncButton("Sair da conta", SignOut);
+        SetNavigationIcon(homeNav, NavigationIcon.Home);
+        SetNavigationIcon(rankingNav, NavigationIcon.Ranking);
+        SetNavigationIcon(attackNav, NavigationIcon.Attack);
+        SetNavigationIcon(friendsNav, NavigationIcon.Friends);
+        SetNavigationIcon(chatNav, NavigationIcon.Chat);
+        SetNavigationIcon(newsNav, NavigationIcon.News);
+        SetNavigationIcon(shopNav, NavigationIcon.Shiny);
+        SetNavigationIcon(modNav, NavigationIcon.Shield);
         navigation = new[] { homeNav, friendsNav, chatNav, rankingNav, attackNav, newsNav, accountNav, shopNav, modNav };
         sidebarIdentity.Width = 156;
         sidebarIdentity.AutoEllipsis = true;
@@ -110,18 +120,11 @@ internal sealed partial class LauncherForm
             NavigationGroup("CONTA"), NavigationGroup("GESTÃO") };
         AddNavigationGroup(menu, navigationGroups[0], homeNav, rankingNav, attackNav);
         AddNavigationGroup(menu, navigationGroups[1], friendsNav, chatNav, newsNav);
-        AddNavigationGroup(menu, navigationGroups[2], accountNav, shopNav);
+        AddNavigationGroup(menu, navigationGroups[2], shopNav);
         AddNavigationGroup(menu, navigationGroups[3], modNav);
-        logoffButton = AsyncButton("Sair da conta", SignOut);
-        SidebarButton(logoffButton);
-        LauncherTheme.Navigation(logoffButton, false);
-        var footer = new Panel { Dock = DockStyle.Bottom, Height = 51, Padding = new Padding(14, 5, 14, 7) };
-        logoffButton.Dock = DockStyle.Fill;
-        footer.Controls.Add(logoffButton);
         var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
         scroll.Controls.Add(menu);
         rail.Controls.Add(scroll);
-        rail.Controls.Add(footer);
         rail.Controls.Add(brand);
         rail.Controls.Add(new Panel { Dock = DockStyle.Right, Width = 1, BackColor = LauncherTheme.Line });
         return rail;
@@ -155,6 +158,37 @@ internal sealed partial class LauncherForm
         if (rounded != null) rounded.EnableSidebarMotion();
     }
 
+    private void SetNavigationIcon(Button button, NavigationIcon icon, bool iconOnly = false)
+    {
+        var rounded = button as RoundedLauncherButton;
+        if (rounded != null) rounded.SetNavigationIcon(icon, iconOnly);
+        UpdateNavigationBadge(button, 0);
+    }
+
+    private void UpdateNavigationBadge(Button button, int count)
+    {
+        var rounded = button as RoundedLauncherButton;
+        if (rounded != null) rounded.SetBadgeCount(count);
+        string description = count > 0 ? button.Text + " (" + count + ")" : button.Text;
+        if (button.AccessibleName == description) return;
+        button.AccessibleName = description;
+        navigationTips.SetToolTip(button, description);
+    }
+
+    private void UtilityButton(Button button, NavigationIcon icon)
+    {
+        button.AutoSize = false;
+        button.Dock = DockStyle.Fill;
+        button.MinimumSize = new Size(0, 0);
+        button.Padding = Padding.Empty;
+        button.Margin = new Padding(0, 0, 6, 0);
+        button.TextAlign = ContentAlignment.MiddleCenter;
+        SetNavigationIcon(button, icon, true);
+        var rounded = button as RoundedLauncherButton;
+        if (rounded != null) rounded.EnableSidebarMotion();
+        LauncherTheme.Navigation(button, false);
+    }
+
     private void SetNavigationVisibility(bool signedIn)
     {
         foreach (var item in navigation) item.Visible = signedIn;
@@ -162,6 +196,7 @@ internal sealed partial class LauncherForm
         navigationGroups[3].Visible = Moderator;
         modNav.Visible = Moderator;
         modNav.Text = CanManageRoles ? "Administração" : "Moderação";
+        UpdateNavigationBadge(modNav, 0);
         notificationNav.Visible = signedIn;
         notificationNav.Parent.Visible = signedIn;
         manageNewsButton.Visible = Moderator;

@@ -87,14 +87,22 @@ async function api(path, method = "GET", body, signal) {
 
 function renderNotifications() {
   const total = unreadChat + unreadNews + pendingFriendCount;
-  find("#notification-count").textContent = total ? ` (${total})` : "";
+  const notificationBadge = find("#notification-count");
+  const notificationControl = find("#notification-center summary");
+  const notificationLabel = total ? `Notificações (${total})` : "Notificações";
+  notificationBadge.hidden = !total;
+  notificationBadge.textContent = total ? (total > 99 ? "99+" : String(total)) : "";
+  notificationBadge.setAttribute("aria-label", notificationLabel);
+  notificationControl.setAttribute("aria-label", notificationLabel);
+  notificationControl.title = notificationLabel;
   find("#notification-chat").textContent = unreadChat ? `${unreadChat} ${unreadChat === 1 ? "mensagem nova" : "mensagens novas"} · ${latestChat}` : "Nenhuma mensagem nova.";
   find("#notification-news").textContent = unreadNews ? `${unreadNews} ${unreadNews === 1 ? "publicação nova" : "publicações novas"} · ${latestNews}` : "Nenhuma notícia nova.";
   find("#notification-friends").textContent = pendingFriendCount ? `${pendingFriendCount} ${pendingFriendCount === 1 ? "pedido" : "pedidos"} aguardando resposta.` : "Nenhum pedido pendente.";
   for (const [selector, count] of [["#nav-chat-count", unreadChat], ["#nav-news-count", unreadNews]]) {
     const badge = find(selector);
     badge.hidden = !count;
-    badge.textContent = count || "";
+    badge.textContent = count ? (count > 99 ? "99+" : String(count)) : "";
+    badge.setAttribute("aria-label", count + (selector === "#nav-chat-count" ? " mensagens novas" : " notícias novas"));
   }
 }
 
@@ -160,6 +168,15 @@ function loadNewsFeed() {
 find("#clear-notifications").addEventListener("click", () => {
   unreadChat = unreadNews = 0;
   renderNotifications();
+});
+function closeNotificationCenter() {
+  const center = find("#notification-center");
+  center.open = false;
+  center.querySelector("summary").focus();
+}
+find("#close-notifications").addEventListener("click", closeNotificationCenter);
+find("#notification-center").addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && event.currentTarget.open) closeNotificationCenter();
 });
 for (const link of find("#notification-center").querySelectorAll("a")) {
   link.addEventListener("click", () => { find("#notification-center").open = false; });
@@ -241,6 +258,7 @@ async function renderSession(user) {
   find("#account").hidden = !user;
   find("#panel-navigation").hidden = !user;
   find("#logout").hidden = !user;
+  find("#nav-account").hidden = !user;
   find("#notification-center").hidden = !user;
   find("#nav-carousel-editor").hidden = user?.role !== "moderator";
   find("#account-role").textContent = user?.canManageRoles ? "Administração" : user?.role === "moderator" ? "Moderação" : "Jogador";
@@ -295,7 +313,7 @@ async function showAccountView() {
   find("#recovery-back").textContent = accountUser ? "Voltar à conta" : "Voltar ao login";
   const navView = ["perfil", "credenciais", "fan-tastico", "senha"].includes(current) ? "conta" : current;
   for (const link of document.querySelectorAll("[data-view]")) {
-    link.hidden = link.dataset.view === "moderacao" && !moderator;
+    link.hidden = !accountUser || (link.dataset.view === "moderacao" && !moderator);
     if (link.dataset.view === navView) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
@@ -356,7 +374,7 @@ function updateInbox(requests) {
   renderNotifications();
   const badge = find("#nav-friend-count");
   badge.hidden = !requests.length;
-  badge.textContent = requests.length ? String(requests.length) : "";
+  badge.textContent = requests.length ? (requests.length > 99 ? "99+" : String(requests.length)) : "";
   badge.setAttribute("aria-label", requests.length + " pedidos de amizade");
 }
 
