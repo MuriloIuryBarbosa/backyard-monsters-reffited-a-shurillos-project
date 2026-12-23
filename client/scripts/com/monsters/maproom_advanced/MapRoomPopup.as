@@ -37,6 +37,8 @@ package com.monsters.maproom_advanced {
 
         private var _cellCountY:int;
 
+        private var _mapViewportWidth:Number = 760;
+
         private var _cellLookup:Object;
 
         private var _bubble:bubblepopup3;
@@ -85,6 +87,7 @@ package com.monsters.maproom_advanced {
             var i:int;
             this._sortArray = [];
             super();
+            GLOBAL.RefreshScreen();
             this._fullScreen = false;
             mcFrame.x = 190;
             mcFrame.y = 20;
@@ -689,6 +692,9 @@ package com.monsters.maproom_advanced {
             this._cellContainer.addEventListener(MouseEvent.MOUSE_DOWN, this.ContainerClick);
             GLOBAL._ROOT.stage.addEventListener(MouseEvent.MOUSE_UP, this.ContainerRelease);
             this.mcMask.mcBG.addChild(this._cellContainer);
+            var viewportWidth:Number = this.GetViewportWidth(GLOBAL._SCREEN);
+            this._cellContainer.x += (viewportWidth - 760) * 0.5;
+            this._mapViewportWidth = viewportWidth;
         }
 
         private function ContainerClick(param1:MouseEvent):void {
@@ -1469,9 +1475,27 @@ package com.monsters.maproom_advanced {
             var screen:Rectangle = GLOBAL._SCREEN;
             if (!screen) return;
             var factor:Number = Math.max(0.1, Math.min(screen.width / 760, screen.height / 520));
+            var viewportWidth:Number = this.GetViewportWidth(screen);
+            var mapFrameWidth:Number = Math.max(550, viewportWidth - mcFrame.x - 20);
+            if (Math.abs(mcFrame.width - mapFrameWidth) >= 0.5 || Math.abs(mcMask.mcMask.width - mapFrameWidth) >= 0.5) {
+                mcFrame.width = mapFrameWidth;
+                mcMask.mcMask.width = mapFrameWidth;
+                mcBuffHolder.x = mcMask.x + mapFrameWidth - 70;
+                mcFrame.Setup(true, true, true, 0, 0);
+            }
+            if (this._cellContainer && Math.abs(viewportWidth - this._mapViewportWidth) >= 0.5) {
+                this._cellContainer.x += (viewportWidth - this._mapViewportWidth) * 0.5;
+                this._mapViewportWidth = viewportWidth;
+            }
             this.scaleX = this.scaleY = factor;
-            this.x = screen.x + (screen.width - 760 * factor) / 2;
+            this.x = screen.x + (screen.width - viewportWidth * factor) / 2;
             this.y = screen.y + (screen.height - 520 * factor) / 2;
+        }
+
+        private function GetViewportWidth(screen:Rectangle):Number {
+            if (!screen) return 760;
+            var factor:Number = Math.max(0.1, Math.min(screen.width / 760, screen.height / 520));
+            return Math.max(760, screen.width / factor);
         }
     }
 }
