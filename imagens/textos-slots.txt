@@ -1,0 +1,52 @@
+﻿PROMOÇÃO 1 — RECOMPENSA MENSAL
+
+Imagem
+500-shiny-mensal.png
+
+Título
+Sua atividade vale Shiny!
+
+Subtexto
+Todos os jogadores ativos recebem 500 Shiny todos os meses. Continue jogando e fortaleça seu quintal!
+
+Link (opcional)
+https://vps75388.publiccloud.com.br/painel/
+
+Texto do botão (opcional)
+Acessar minha conta
+
+
+PROMOÇÃO 2 — BÔNUS DE BOAS-VINDAS
+
+Imagem
+5000-shiny-novas-contas.png
+
+Título
+Uma recompensa para começar!
+
+Subtexto
+As 100 primeiras novas contas do servidor recebem 5.000 Shiny. Crie sua conta e comece sua aventura com uma recompensa especial!
+
+Link (opcional)
+https://vps75388.publiccloud.com.br/painel/#cadastro
+
+Texto do botão (opcional)
+Criar minha conta
+
+
+PROMOÇÃO 3 — INDIQUE AMIGOS
+
+Imagem
+indicacao-amigos.png
+
+Título
+Amigos deixam o quintal ainda melhor!
+
+Subtexto
+Compartilhe seu convite e receba 5.000 Shiny por cada amigo que concluir o cadastro. Confira as regras e o valor vigente no painel antes de publicar este exemplo.
+
+Link (opcional)
+https://vps75388.publiccloud.com.br/painel/#amigos
+
+Texto do botão (opcional)
+Convidar amigos
