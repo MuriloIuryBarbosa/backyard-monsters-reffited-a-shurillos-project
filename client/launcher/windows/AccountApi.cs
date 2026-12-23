@@ -117,6 +117,11 @@ public sealed class ServerOverview
     public int registered { get; set; }
     public int online { get; set; }
 }
+public sealed class ServerStatus
+{
+    public bool map3Enabled { get; set; }
+    public string[] events { get; set; }
+}
 public sealed class ServerPresence
 {
     public int registered { get; set; }
@@ -127,6 +132,15 @@ public sealed class RankingPage
     public int page { get; set; }
     public bool hasMore { get; set; }
     public RankedPlayer[] players { get; set; }
+    public RankedAlliance[] alliances { get; set; }
+}
+public sealed class RankedAlliance
+{
+    public int position { get; set; }
+    public string name { get; set; }
+    public int mapVersion { get; set; }
+    public int members { get; set; }
+    public string points { get; set; }
 }
 public sealed class RankedPlayer
 {
@@ -137,6 +151,7 @@ public sealed class RankedPlayer
     public int? mapVersion { get; set; }
     public string resources { get; set; }
     public int attacks { get; set; }
+    public int outposts { get; set; }
 }
 public sealed class NewsFeed { public NewsArticle[] articles { get; set; } }
 public sealed class NewsArticle
@@ -156,9 +171,30 @@ public sealed class ReferralInvite
 {
     public string code { get; set; }
     public int reward { get; set; }
+    public bool enabled { get; set; }
     public int invites { get; set; }
-    public int shinyEarned { get; set; }
+    public long shinyEarned { get; set; }
     public string inviteLink { get; set; }
+}
+public sealed class ReferralSettings
+{
+    public int revision { get; set; }
+    public bool enabled { get; set; }
+    public int amount { get; set; }
+}
+public sealed class ReferralManagement
+{
+    public ReferralSettings settings { get; set; }
+    public int page { get; set; }
+    public bool hasMore { get; set; }
+    public ReferralManagementRow[] rows { get; set; }
+}
+public sealed class ReferralManagementRow
+{
+    public string username { get; set; }
+    public string code { get; set; }
+    public int conversions { get; set; }
+    public string shiny { get; set; }
 }
 public sealed class ModeratedPlayer
 {

@@ -82,51 +82,22 @@ package com.monsters.maproom_advanced {
         public static var s_Instance:MapRoomPopup = null;
 
         public function MapRoomPopup() {
-            var w:int;
-            var h:int;
-            var r:Rectangle;
             var i:int;
             this._sortArray = [];
             super();
-            w = GLOBAL.StageWidth;
-            h = GLOBAL.GetGameHeight();
-            if (w > 1024) {
-                w = 1024;
-            }
-            if (h > 768) {
-                h = 768;
-            }
-            r = new Rectangle(0 - (w - 760) / 2, 0 - (h - 720) / 2, w, h);
-            if (GLOBAL.isFullScreen) {
-                this._fullScreen = true;
-                mcFrame.x = r.x + 175;
-                mcFrame.y = r.y + 20;
-                mcFrame.width = w - 195;
-                mcFrame.height = h - 40;
-                mcMask.x = r.x + 175;
-                mcMask.y = r.y + 20;
-                mcMask.mcMask.width = w - 195;
-                mcMask.mcMask.height = h - 40;
-                mcFrame2.x = r.x;
-                mcFrame2.y = r.y + 20;
-                mcBuffHolder.x = mcMask.width + mcMask.x - 70;
-                mcBuffHolder.y = mcMask.y + 28;
-            }
-            else {
-                this._fullScreen = false;
-                mcFrame.x = 190;
-                mcFrame.y = 20;
-                mcFrame.width = 760 - 20 - 190;
-                mcFrame.height = 520 - 40;
-                mcMask.x = mcFrame.x;
-                mcMask.y = mcFrame.y;
-                mcMask.mcMask.width = mcFrame.width;
-                mcMask.mcMask.height = mcFrame.height;
-                mcFrame2.x = 20;
-                mcFrame2.y = 20;
-                mcBuffHolder.x = mcMask.width + mcMask.x - 70;
-                mcBuffHolder.y = mcMask.y + 30;
-            }
+            this._fullScreen = false;
+            mcFrame.x = 190;
+            mcFrame.y = 20;
+            mcFrame.width = 760 - 20 - 190;
+            mcFrame.height = 520 - 40;
+            mcMask.x = mcFrame.x;
+            mcMask.y = mcFrame.y;
+            mcMask.mcMask.width = mcFrame.width;
+            mcMask.mcMask.height = mcFrame.height;
+            mcFrame2.x = 20;
+            mcFrame2.y = 20;
+            mcBuffHolder.x = mcMask.width + mcMask.x - 70;
+            mcBuffHolder.y = mcMask.y + 30;
             mcInfo.x = mcFrame2.x + 20;
             mcInfo.y = mcFrame2.y + 270;
             mcInfo.visible = false;
@@ -209,6 +180,7 @@ package com.monsters.maproom_advanced {
             this._cellContainer.addEventListener(MouseEvent.MOUSE_DOWN, this.ContainerClick);
             GLOBAL._ROOT.stage.addEventListener(MouseEvent.MOUSE_UP, this.ContainerRelease);
             this.mcMask.mcBG.addChild(this._cellContainer);
+            this.Resize();
         }
 
         public static function get instance():MapRoomPopup {
@@ -650,7 +622,7 @@ package com.monsters.maproom_advanced {
             this._cellContainer = new MovieClip();
             this._sortArray = [];
             this._cellLookup = {};
-            if (GLOBAL.isFullScreen) {
+            if (this._fullScreen) {
                 this._cellCountX = 18;
                 this._cellCountY = 15;
             }
@@ -676,7 +648,7 @@ package com.monsters.maproom_advanced {
                     mapRoomCell.depth = mapRoomCell.y * 1000 + mapRoomCell.x;
                     this._sortArray.push(mapRoomCell);
                     this._cellContainer.addChild(mapRoomCell);
-                    if (GLOBAL.isFullScreen) {
+                    if (this._fullScreen) {
                         mapRoomCell.Y += param1.y - 8;
                         if (param1.x % 2) {
                             mapRoomCell.X += param1.x - 8;
@@ -1490,28 +1462,16 @@ package com.monsters.maproom_advanced {
         }
 
         public function FullScreen():void {
-            if (GLOBAL.isFullScreen) {
-                this._fullScreen = true;
-            }
-            else {
-                this._fullScreen = false;
-            }
-            MapRoomManager.instance.ResizeHandler();
+            this.Resize();
         }
 
         public function Resize():void {
-            var _loc1_:Boolean = false;
-            if (GLOBAL.isFullScreen) {
-                if (this._fullScreen != true) {
-                    _loc1_ = true;
-                }
-            }
-            else if (this._fullScreen != false) {
-                _loc1_ = true;
-            }
-            if (_loc1_) {
-                MapRoomManager.instance.ResizeHandler();
-            }
+            var screen:Rectangle = GLOBAL._SCREEN;
+            if (!screen) return;
+            var factor:Number = Math.max(0.1, Math.min(screen.width / 760, screen.height / 520));
+            this.scaleX = this.scaleY = factor;
+            this.x = screen.x + (screen.width - 760 * factor) / 2;
+            this.y = screen.y + (screen.height - 520 * factor) / 2;
         }
     }
 }

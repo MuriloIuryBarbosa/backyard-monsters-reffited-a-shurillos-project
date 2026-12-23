@@ -13,6 +13,7 @@ function articles(items) {
 async function home({ api, root, run, user, signal }) {
   const registeredCount = element("strong", {}, "—");
   const onlineCount = element("strong", {}, "—");
+  const serverStatus = note("Status do servidor: atualizando…");
   const onlineTitle = element("h2", { id: "online-players-title" }, "Jogadores online");
   const onlineList = element("div", { className: "online-players-list" });
   const onlineDialog = element("dialog", { className: "panel online-players-dialog" }, onlineTitle, onlineList,
@@ -36,9 +37,17 @@ async function home({ api, root, run, user, signal }) {
   const counters = element("div", { className: "panel-stats", ariaLive: "off" },
     element("div", { className: "panel-stat" }, note("Cadastrados"), registeredCount), onlineButton);
   async function update() {
-    const { registered, online } = await api("overview");
-    registeredCount.textContent = number(registered);
-    onlineCount.textContent = number(online);
+    const [overview, status] = await Promise.allSettled([api("overview"), api("overview/status")]);
+    if (signal.aborted) return;
+    if (overview.status === "fulfilled") {
+      registeredCount.textContent = number(overview.value.registered);
+      onlineCount.textContent = number(overview.value.online);
+    } else {
+      registeredCount.textContent = onlineCount.textContent = "Indisponível";
+    }
+    serverStatus.textContent = status.status === "fulfilled"
+      ? `Mapa 3: ${status.value.map3Enabled ? "ativado" : "desativado"} · Eventos: ${status.value.events.join(", ") || "nenhum em andamento"}`
+      : "Status do servidor indisponível";
   }
   const carousel = element("div");
   root.replaceChildren(
@@ -46,6 +55,7 @@ async function home({ api, root, run, user, signal }) {
       actions(link("Ver meu perfil", "#perfil/" + user.id), link("Notícias do servidor", "#noticias"),
         ...(user.role === "moderator" ? [link("Editar carrossel de notícias", "#moderacao/carrossel")] : []))),
     counters,
+    serverStatus,
     carousel,
     element("div", { className: "panel panel-card launcher-card" },
       element("div", {}, heading("Jogar no Windows", "h3"), note("Use esta mesma conta no launcher.")),
@@ -166,19 +176,39 @@ function rankingProfileTooltip(api, signal) {
 }
 
 async function ranking({ api, run, root, signal }) {
-  const categories = { level: "Nível", stolen: "Maior ladrão", lost: "Maior vítima" };
+  const categories = { level: "Nível", stolen: "Maior ladrão", lost: "Maior vítima", alliances: "Alianças", outposts: "Postos mapa 2" };
   const preview = rankingProfileTooltip(api, signal);
   let latest = 0;
   async function load(category, page = 1) {
     const request = ++latest;
     preview.reset();
-    const { players, hasMore } = await api(`ranking?type=${category}&page=${page}`);
+    const data = await api(`ranking?type=${category}&page=${page}`);
+    const { hasMore } = data;
     if (signal.aborted || request !== latest) return;
     preview.reset();
+    if (category === "alliances") {
+      const rows = data.alliances;
+      const headers = ["Posição", "Aliança", "Mapa", "Pontos de império", "Membros"];
+      const table = element("div", { className: "panel table-scroll ranking-table", tabIndex: 0, ariaLabel: "Ranking de alianças" },
+        element("table", {}, element("thead", {}, element("tr", {}, ...headers.map(label => element("th", { scope: "col" }, label)))),
+          element("tbody", {}, ...rows.map(row => element("tr", {},
+            ...[number(row.position), row.name, rankingMapLabel(row.mapVersion), number(BigInt(row.points)), number(row.members)]
+              .map((value, index) => {
+                const td = element("td", {}, value);
+                td.dataset.label = headers[index];
+                return td;
+              }))))));
+      root.replaceChildren(heading("Ranking"), actions(choices(categories, category, run(load)), action("Atualizar", run(() => load(category, page)))),
+        note("Pontos de império dos membros."), ...(rows.length ? [table] : [note("Nenhuma aliança encontrada.")]),
+        pageControls(page, hasMore, run(next => load(category, next))));
+      return;
+    }
+    const { players } = data;
     const byLevel = category === "level";
-    const scoreLabel = byLevel ? "Nível" : category === "stolen" ? "Recursos roubados" : "Recursos perdidos";
+    const byOutposts = category === "outposts";
+    const scoreLabel = byLevel ? "Nível" : byOutposts ? "Postos avançados" : category === "stolen" ? "Recursos roubados" : "Recursos perdidos";
     const attacksLabel = category === "stolen" ? "Ataques feitos" : "Ataques sofridos";
-    const headers = ["Posição", "Jogador", "Mapa", scoreLabel, ...(!byLevel ? [attacksLabel] : [])];
+    const headers = ["Posição", "Jogador", "Mapa", scoreLabel, ...(!byLevel && !byOutposts ? [attacksLabel] : [])];
     const cell = (label, value) => {
       const td = element("td", {}, value);
       td.dataset.label = label;
@@ -194,11 +224,11 @@ async function ranking({ api, run, root, signal }) {
             cell("Posição", number(player.position)),
             cell("Jogador", name),
             cell("Mapa", element("span", { className: "ranking-map" }, rankingMapLabel(player.mapVersion))),
-            cell(scoreLabel, byLevel ? number(player.level) : number(BigInt(player.resources))),
-            ...(!byLevel ? [cell(attacksLabel, number(player.attacks))] : []));
+            cell(scoreLabel, byLevel ? number(player.level) : byOutposts ? number(player.outposts) : number(BigInt(player.resources))),
+            ...(!byLevel && !byOutposts ? [cell(attacksLabel, number(player.attacks))] : []));
         }))));
     root.replaceChildren(heading("Ranking"), actions(choices(categories, category, run(load)), action("Atualizar", run(() => load(category, page)))),
-      ...(category === "level" ? [] : [note("Saques registrados em quintais de outros jogadores.")]),
+      ...(byOutposts ? [note("Postos ativos no mapa 2.")] : category === "level" ? [] : [note("Saques registrados em quintais de outros jogadores.")]),
       ...(players.length ? [table] : [note("Nenhum resultado registrado.")]),
       pageControls(page, hasMore, run((next) => load(category, next))));
   }

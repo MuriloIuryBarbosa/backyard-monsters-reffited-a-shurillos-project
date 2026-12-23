@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="/main.css?v=7" />
     <link rel="stylesheet" href="/painel/panel.css?v=12" />
     <link rel="stylesheet" href="/carousel.css?v=1" />
-    <script src="/account.js?v=31" type="module"></script>
+    <script src="/account.js?v=33" type="module"></script>
   </head>
   <body class="player-portal">
     <svg class="navigation-icon-definitions" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" width="0" height="0">
@@ -119,7 +119,7 @@
             <small id="password-help">Use pelo menos 8 caracteres, incluindo um caractere especial.</small>
             <label for="register-referral">Código de convite (opcional)</label>
             <input id="register-referral" name="referralCode" type="text" inputmode="latin" autocomplete="off" maxlength="8" pattern="[A-Za-z0-9]{8}" aria-describedby="referral-help" />
-            <small id="referral-help">Quem convidou recebe 5.000 Shiny quando o cadastro é concluído com um código válido.</small>
+            <small id="referral-help">O convite registra o cadastro e pode render Shiny ao jogador que convidou, conforme a campanha vigente.</small>
             <label for="register-language">Idioma do jogo</label>
             <select id="register-language" name="language" data-game-language required></select>
             <label class="remember-browser"><input id="remember-registration" type="checkbox" /> Lembrar conta neste navegador</label>
@@ -181,7 +181,7 @@
           </div>
           <section class="panel friends-card" aria-labelledby="friend-referral-title">
             <h3 id="friend-referral-title">Convite de indicação</h3>
-            <p class="secondary">Compartilhe seu código para convidar amigos. Cada cadastro confirmado rende 5.000 Shiny para sua conta.</p>
+            <p id="friend-referral-promotion" class="secondary"></p>
             <label for="friend-invite-code">Seu código</label>
             <div class="friend-search-fields">
               <input id="friend-invite-code" type="text" readonly />

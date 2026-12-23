@@ -11,7 +11,8 @@ internal sealed partial class LauncherForm
 {
     private readonly Panel rankingTab = new Panel { Dock = DockStyle.Fill };
     private readonly Panel newsTab = new Panel { Dock = DockStyle.Fill };
-    private enum RankingCategory { Level, Stolen, Lost }
+    private enum RankingCategory { Level, Stolen, Lost, Alliances, Outposts }
+    private readonly Label serverStatus = Caption("Status do servidor: atualizando…");
     private readonly DataGridView rankedPlayers = LauncherTheme.PlayerList("Posição", "Jogador", "Mapa", "Nível", "Ataques");
     private readonly Label rankPageLabel = Caption("");
     private readonly Label rankRule = Caption("");
@@ -49,10 +50,14 @@ internal sealed partial class LauncherForm
     private void BuildCommunity()
     {
         var toolbar = Flow(false);
+        toolbar.WrapContents = true;
+        toolbar.AutoScroll = true;
         rankCategories = new[] {
             AsyncButton("Por nível", () => LoadRankingCategory(RankingCategory.Level, 1)),
             AsyncButton("Maior ladrão", () => LoadRankingCategory(RankingCategory.Stolen, 1)),
             AsyncButton("Maior vítima", () => LoadRankingCategory(RankingCategory.Lost, 1)),
+            AsyncButton("Alianças", () => LoadRankingCategory(RankingCategory.Alliances, 1)),
+            AsyncButton("Postos mapa 2", () => LoadRankingCategory(RankingCategory.Outposts, 1)),
         };
         toolbar.Controls.AddRange(rankCategories);
         toolbar.Controls.Add(AsyncButton("Atualizar", () => LoadRanking(rankingPage)));
@@ -76,7 +81,9 @@ internal sealed partial class LauncherForm
         pagination.Controls.Add(rankPageLabel);
         pagination.Controls.Add(rankNext);
         pagination.Controls.Add(rankRule);
-        rankingTab.Controls.Add(Table(toolbar, rankedPlayers, pagination));
+        var rankingLayout = Table(toolbar, rankedPlayers, pagination);
+        rankingLayout.RowStyles[0].Height = 100;
+        rankingTab.Controls.Add(rankingLayout);
 
         var newsToolbar = Flow(false);
         newsToolbar.Dock = DockStyle.Top;
@@ -104,7 +111,8 @@ internal sealed partial class LauncherForm
         CancelRankingPreview();
         rankingProfiles.Clear();
         var requestApi = api;
-        string filter = category == RankingCategory.Stolen ? "stolen" : category == RankingCategory.Lost ? "lost" : "level";
+        string filter = category == RankingCategory.Stolen ? "stolen" : category == RankingCategory.Lost ? "lost" :
+            category == RankingCategory.Alliances ? "alliances" : category == RankingCategory.Outposts ? "outposts" : "level";
         var page = await requestApi.Send<RankingPage>("GET", "ranking?type=" + filter + "&page=" + pageNumber.ToString(CultureInfo.InvariantCulture));
         if (!UiActive || account == null || requestApi != api) return;
         rankingPage = page.page;
@@ -114,26 +122,33 @@ internal sealed partial class LauncherForm
         rankPrevious.Enabled = rankingPage > 1;
         rankNext.Enabled = page.hasMore;
         rankedPlayers.Rows.Clear();
+        foreach (var alliance in page.alliances ?? new RankedAlliance[0])
+            AddRow(rankedPlayers, alliance, alliance.position.ToString("N0"), alliance.name, RankingMapLabel(alliance.mapVersion),
+                decimal.Parse(alliance.points, CultureInfo.InvariantCulture).ToString("N0"), alliance.members.ToString("N0"));
         foreach (var player in page.players ?? new RankedPlayer[0])
         {
             string score = category == RankingCategory.Level ? player.level.ToString("N0")
+                : category == RankingCategory.Outposts ? player.outposts.ToString("N0")
                 : decimal.Parse(player.resources, CultureInfo.InvariantCulture).ToString("N0");
             AddRow(rankedPlayers, player, player.position.ToString("N0"), player.username, RankingMapLabel(player.mapVersion),
                 score, player.attacks.ToString("N0"));
         }
         rankedPlayers.ClearSelection();
-        Note(rankedPlayers.Rows.Count == 0 ? "Nenhum jogador neste ranking." : "");
+        Note(rankedPlayers.Rows.Count == 0 ? "Nenhum resultado neste ranking." : "");
     }
 
     private void UpdateRankingColumns()
     {
         bool byLevel = rankingCategory == RankingCategory.Level;
         bool stolen = rankingCategory == RankingCategory.Stolen;
+        bool alliances = rankingCategory == RankingCategory.Alliances;
+        bool outposts = rankingCategory == RankingCategory.Outposts;
         for (int i = 0; i < rankCategories.Length; i++) LauncherTheme.Navigation(rankCategories[i], i == (int)rankingCategory);
-        rankedPlayers.Columns[3].HeaderText = byLevel ? "Nível" : stolen ? "Recursos roubados" : "Recursos perdidos";
-        rankedPlayers.Columns[4].Visible = !byLevel;
-        rankedPlayers.Columns[4].HeaderText = stolen ? "Ataques feitos" : "Ataques sofridos";
-        rankRule.Text = byLevel ? "Nível do quintal principal" : "Soma dos saques registrados entre jogadores";
+        rankedPlayers.Columns[1].HeaderText = alliances ? "Aliança" : "Jogador";
+        rankedPlayers.Columns[3].HeaderText = alliances ? "Pontos de império" : byLevel ? "Nível" : outposts ? "Postos avançados" : stolen ? "Recursos roubados" : "Recursos perdidos";
+        rankedPlayers.Columns[4].Visible = !byLevel && !outposts;
+        rankedPlayers.Columns[4].HeaderText = alliances ? "Membros" : stolen ? "Ataques feitos" : "Ataques sofridos";
+        rankRule.Text = alliances ? "Pontos de império dos membros" : byLevel ? "Nível do quintal principal" : outposts ? "Postos ativos no mapa 2" : "Soma dos saques registrados entre jogadores";
     }
 
     private static string RankingMapLabel(int? version)
@@ -360,6 +375,16 @@ internal sealed partial class LauncherForm
                 serverCounters.LinkArea = new LinkArea(0, 0);
                 serverCounters.Text = "Contadores indisponíveis";
             }
+        }
+        try
+        {
+            var status = await publicHomeApi.Send<ServerStatus>("GET", "overview/status", cancellation: closing.Token);
+            if (UiActive) serverStatus.Text = "Mapa 3: " + (status.map3Enabled ? "ativado" : "desativado")
+                + "   •   Eventos: " + (status.events.Length == 0 ? "nenhum em andamento" : string.Join(", ", status.events));
+        }
+        catch (Exception)
+        {
+            if (UiActive) serverStatus.Text = "Status do servidor indisponível";
         }
         finally { fetchingOverview = false; }
     }

@@ -11,6 +11,15 @@ internal sealed partial class LauncherForm
     private readonly Label distributionSummary = Caption("");
     private readonly Label monthlySummary = Caption("");
     private readonly DataGridView distributionHistory = LauncherTheme.PlayerList("Evento", "Shiny por jogador", "Receberam", "Total creditado", "Enviado em");
+    private readonly DataGridView referralRows = LauncherTheme.PlayerList("Jogador", "Código", "Cadastros", "Shiny reservado");
+    private readonly CheckBox referralEnabled = new CheckBox { Text = "Recompensa habilitada", AutoSize = true, ForeColor = LauncherTheme.Paper };
+    private NumericUpDown referralAmount;
+    private Button referralPrevious, referralNext;
+    private readonly Label referralPageLabel = Caption("");
+    private readonly Label referralHistoryTitle = Caption("Convites gerados");
+    private Label shinyHistoryTitle;
+    private ReferralManagement referralManagement;
+    private int referralPage = 1;
     private Button editSignupPromotion, stopSignupPromotion, applyDistribution, saveMonthlyShiny;
     private NumericUpDown monthlyDay, monthlyAmount, monthlyActivity;
     private Control[] shinySections;
@@ -39,6 +48,7 @@ internal sealed partial class LauncherForm
             Button("Programação mensal", () => ShowShinySection(0)),
             Button("Promoção de cadastro", () => ShowShinySection(1)),
             Button("Envio em massa", () => ShowShinySection(2)),
+            Button("Indicações", () => ShowShinySection(3)),
         };
         navigation.Controls.AddRange(shinySectionButtons);
         layout.Controls.Add(navigation, 0, 0);
@@ -47,18 +57,26 @@ internal sealed partial class LauncherForm
             BuildMonthlyShinySection(),
             ShinySection("Promoção de cadastro", signupSummary, editSignupPromotion, stopSignupPromotion),
             ShinySection("Envio em massa", distributionSummary, preview, applyDistribution),
+            BuildReferralSection(),
         };
         sections.Controls.AddRange(shinySections);
         layout.Controls.Add(sections, 0, 1);
         var historyHeader = Flow(false);
-        var historyTitle = Caption("Histórico de envios · últimos 20");
-        historyTitle.Font = LauncherTheme.Strong;
-        historyTitle.ForeColor = LauncherTheme.Paper;
+        shinyHistoryTitle = Caption("Histórico de envios · últimos 20");
+        shinyHistoryTitle.Font = referralHistoryTitle.Font = LauncherTheme.Strong;
+        shinyHistoryTitle.ForeColor = referralHistoryTitle.ForeColor = LauncherTheme.Paper;
         historyHeader.Padding = Padding.Empty;
-        historyHeader.Controls.Add(historyTitle);
+        historyHeader.Controls.Add(shinyHistoryTitle);
+        historyHeader.Controls.Add(referralHistoryTitle);
         historyHeader.Controls.Add(AsyncButton("Atualizar", LoadModerationShiny));
+        referralPrevious = AsyncButton("Anterior", () => LoadReferrals(referralPage - 1));
+        referralNext = AsyncButton("Próxima", () => LoadReferrals(referralPage + 1));
+        historyHeader.Controls.AddRange(new Control[] { referralPrevious, referralPageLabel, referralNext });
         layout.Controls.Add(historyHeader, 0, 2);
-        layout.Controls.Add(distributionHistory, 0, 3);
+        var historyBody = new Panel { Dock = DockStyle.Fill };
+        historyBody.Controls.Add(distributionHistory);
+        historyBody.Controls.Add(referralRows);
+        layout.Controls.Add(historyBody, 0, 3);
         distributionHistory.Columns[0].FillWeight = 145;
         layout.RowStyles[0].Height = Math.Max(48, navigation.GetPreferredSize(Size.Empty).Height + 4);
         layout.RowStyles[1].Height = Math.Max(200, 2 * saveMonthlyShiny.GetPreferredSize(Size.Empty).Height + 6 * monthlySummary.Font.Height + 18);
@@ -69,6 +87,49 @@ internal sealed partial class LauncherForm
         shinyPanel.AutoScrollMinSize = new Size(0, minimumHeight);
         shinyPanel.Controls.Add(layout);
         ShowShinySection(0);
+    }
+
+    private Control BuildReferralSection()
+    {
+        referralAmount = EventNumber("Shiny por cadastro", 1, int.MaxValue, 5000);
+        var content = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, Padding = new Padding(12) };
+        content.Controls.Add(Caption("Campanha de indicação · alterações valem para novos cadastros"));
+        content.Controls.Add(referralEnabled);
+        var fields = Flow(false);
+        fields.AutoSize = true;
+        fields.Dock = DockStyle.None;
+        fields.Controls.Add(Caption("Shiny por cadastro"));
+        fields.Controls.Add(referralAmount);
+        fields.Controls.Add(AsyncButton("Salvar campanha", SaveReferralSettings));
+        content.Controls.Add(fields);
+        return content;
+    }
+
+    private async Task LoadReferrals(int page)
+    {
+        var data = await api.Send<ReferralManagement>("GET", "moderation/referrals?page=" + page);
+        referralManagement = data;
+        referralPage = data.page;
+        referralEnabled.Checked = data.settings.enabled;
+        referralAmount.Value = data.settings.amount;
+        referralPageLabel.Text = "Página " + page;
+        referralPrevious.Enabled = page > 1;
+        referralNext.Enabled = data.hasMore;
+        referralRows.Rows.Clear();
+        foreach (var row in data.rows)
+            AddRow(referralRows, row, row.username, row.code, row.conversions.ToString("N0"),
+                decimal.Parse(row.shiny, System.Globalization.CultureInfo.InvariantCulture).ToString("N0"));
+        referralRows.ClearSelection();
+    }
+
+    private async Task SaveReferralSettings()
+    {
+        if (referralManagement == null) return;
+        await api.Send<object>("PATCH", "moderation/referrals", new {
+            revision = referralManagement.settings.revision, enabled = referralEnabled.Checked, amount = (int)referralAmount.Value,
+        });
+        await LoadReferrals(referralPage);
+        Note("Campanha de indicação atualizada.");
     }
 
     private Control BuildMonthlyShinySection()
@@ -128,6 +189,14 @@ internal sealed partial class LauncherForm
             LauncherTheme.Navigation(shinySectionButtons[i], i == index);
         }
         shinySections[index].BringToFront();
+        bool referrals = index == 3;
+        referralHistoryTitle.Visible = referrals;
+        shinyHistoryTitle.Visible = !referrals;
+        referralRows.Visible = referrals;
+        distributionHistory.Visible = !referrals;
+        referralPrevious.Visible = referralNext.Visible = referralPageLabel.Visible = referrals;
+        if (referrals) referralRows.BringToFront();
+        else distributionHistory.BringToFront();
         UpdateShinySummary();
     }
 
@@ -158,6 +227,7 @@ internal sealed partial class LauncherForm
         var data = await api.Send<ModerationShinyData>("GET", ShinyApi);
         ShowModerationSurface(shinyPanel, ModerationSection.Shiny);
         if (shinySections == null) BuildModerationShiny();
+        await LoadReferrals(referralPage);
         signupPromotion = data.promotion;
         pendingDistribution = data.pending;
         monthlyShiny = data.monthly;
@@ -178,6 +248,8 @@ internal sealed partial class LauncherForm
         signupPromotion = null;
         pendingDistribution = null;
         monthlyShiny = null;
+        referralManagement = null;
+        referralRows.Rows.Clear();
         distributionHistory.Rows.Clear();
         if (shinySections != null)
         {

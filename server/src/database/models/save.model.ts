@@ -552,6 +552,16 @@ export class Save {
         if (award) save.credits = award.starting_balance;
         tx.persist(save);
       }
+      const [pending] = await tx.execute<{ total: string }[]>(`
+        SELECT coalesce(sum(rewarded_shiny), 0)::text AS total FROM bym.launcher_referral_reward
+        WHERE inviter_user_id = ? AND credited_at IS NULL`, [owner.userid]);
+      const pendingShiny = Number(pending.total);
+      if (pendingShiny > 2147483647 - save.credits) throw new Error("Pending referral rewards exceed the Shiny balance limit");
+      if (pendingShiny > 0) {
+        save.credits += pendingShiny;
+        await tx.execute(`UPDATE bym.launcher_referral_reward SET credited_at = clock_timestamp()
+          WHERE inviter_user_id = ? AND credited_at IS NULL`, [owner.userid], "run");
+      }
       owner.save = save;
       return save;
     });

@@ -13,6 +13,7 @@ export function createFriendsView({ api, button, feedback, showError, openProfil
   const referralLink = document.querySelector("#friend-invite-link");
   const referralCount = document.querySelector("#friend-referral-count");
   const referralShiny = document.querySelector("#friend-referral-shiny");
+  const referralPromotion = document.querySelector("#friend-referral-promotion");
   const copyCode = document.querySelector("#copy-friend-code");
   const copyLink = document.querySelector("#copy-friend-link");
   const selectAll = document.querySelector("#select-all-gifts");
@@ -100,6 +101,9 @@ export function createFriendsView({ api, button, feedback, showError, openProfil
     referralLink.value = data?.inviteLink ?? "";
     referralCount.textContent = String(data?.invites ?? 0);
     referralShiny.textContent = shinyFormatter.format(data?.shinyEarned ?? 0);
+    referralPromotion.textContent = !data ? "Carregando campanha de indicação." : data.enabled
+      ? `Cada cadastro confirmado rende ${shinyFormatter.format(data.reward)} Shiny para sua conta.`
+      : "A campanha de Shiny por indicação está pausada.";
   }
 
   async function copyField(input, copiedMessage) {

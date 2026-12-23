@@ -228,8 +228,11 @@ async function map3({ api, root, run, feedback }) {
 
 async function shiny({ api, root, run, feedback }) {
   const route = "moderation/shiny";
+  let referralPage = 1;
   async function load() {
-    const { promotion, pending, history, monthly } = await api(route);
+    const [{ promotion, pending, history, monthly }, referrals] = await Promise.all([
+      api(route), api("moderation/referrals?page=" + referralPage),
+    ]);
     const editable = promotion && !["ended", "stopped"].includes(promotion.state);
     const revision = { id: promotion?.id ?? null, revision: promotion?.revision ?? 0 };
     const now = Math.floor(Date.now() / 1000);
@@ -254,7 +257,22 @@ async function shiny({ api, root, run, feedback }) {
       feedback("Programação mensal de Shiny salva.");
     })) : card(heading("Crédito mensal automático", "h3"), note("A programação mensal não pôde ser carregada."), action("Atualizar", run(load)));
     monthlyEditor.classList.add("monthly-shiny-editor");
-    root.replaceChildren(heading("Distribuir Shiny"), monthlyEditor,
+    root.replaceChildren(heading("Distribuir Shiny"),
+      heading("Indicação de amigos", "h3"),
+      note("Os cadastros são registrados mesmo quando a recompensa está pausada. Alterações valem apenas para novos cadastros."),
+      form([
+        field("Recompensa habilitada", "checkbox", "enabled", { checked: referrals.settings.enabled, required: false }),
+        field("Shiny por cadastro", "number", "amount", { min: 1, max: 2147483647, value: referrals.settings.amount }),
+      ], "Salvar campanha", run(async data => {
+        await api("moderation/referrals", "PATCH", { revision: referrals.settings.revision, enabled: Boolean(data.enabled), amount: Number(data.amount) });
+        await load();
+        feedback("Campanha de indicação atualizada.");
+      })),
+      heading("Convites gerados", "h3"),
+      ...(referrals.rows.length ? referrals.rows.map(row => card(element("strong", {}, `${row.username} · ${row.code}`),
+        note(`${number(row.conversions)} cadastros · ${number(BigInt(row.shiny))} Shiny em recompensas`))) : [note("Nenhum convite gerado.")]),
+      pageControls(referralPage, referrals.hasMore, run(async page => { referralPage = page; await load(); })),
+      monthlyEditor,
       heading("Promoção para novas contas", "h3"),
       ...(promotion ? [note(`${states[promotion.state]} · ${number(promotion.awardedCount)} contas contempladas`)] : []),
       form([

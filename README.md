@@ -22,9 +22,9 @@ A atualização automática está disponível a partir da versão **1.3.0**. Que
 
 - **Tela inicial.** Confira o mesmo carrossel de até cinco notícias e os totais de contas cadastradas e jogadores online no launcher e no site. Entre na sua conta para consultar a lista de jogadores online. A moderação pode editar os slots em **Início → Editar carrossel de notícias** nas duas interfaces.
 - **Contas lembradas.** Escolha uma conta salva no launcher ou lembre uma conta no próprio navegador para entrar novamente pelo painel web. No navegador, a autorização é vinculada ao dispositivo e revogada quando as credenciais da conta mudam.
-- **Amigos, convites e presentes.** Gere um código de indicação no launcher ou no painel, compartilhe com novos jogadores e receba 5.000 Shiny por cadastro confirmado. Envie presentes individualmente, aos amigos selecionados ou a todos os disponíveis, a cada 24 horas. Os botões de amizade e presentes do jogo abrem a área correspondente no launcher.
+- **Amigos, convites e presentes.** Gere um código de indicação no launcher ou no painel e compartilhe com novos jogadores. A campanha começa com 5.000 Shiny por cadastro confirmado; a moderação pode ajustar ou pausar a recompensa. Se ainda não houver quintal, o crédito fica reservado para o primeiro quintal principal. Envie presentes individualmente, aos amigos selecionados ou a todos os disponíveis, a cada 24 horas. Os botões de amizade e presentes do jogo abrem a área correspondente no launcher.
 - **Chat.** Abra **Chat** no launcher ou no painel do jogador para participar da mesma conversa. As mensagens da equipe exibem os selos **Moderação** ou **Administração**. O chat do jogo tem sua própria conversa.
-- **Perfis e ranking.** Veja as missões concluídas, o ranking por nível e a quantidade de jogadores cadastrados e online. As coordenadas do quintal no mapa aparecem para o dono, amigos confirmados e moderadores.
+- **Perfis e ranking.** Veja as missões concluídas, o ranking por nível, o ranking de alianças por pontos de império dos membros e a quantidade de jogadores cadastrados e online. As coordenadas do quintal no mapa aparecem para o dono, amigos confirmados e moderadores.
 - **Ranking de ataques.** Em **Ranking**, veja quem mais roubou recursos em **Maior ladrão** e quem mais perdeu em **Maior vítima**. As listas somam os quatro recursos de saques registrados contra quintais, postos avançados e bases do Inferno de jogadores. A contagem começa com a versão 1.7.0, que passou a guardar o total de cada saque.
 - **Histórico de ataques.** Em **Ataques → Recebidos**, veja quem atacou seus quintais, quando e quanto saqueou. Use **Ver saque** para conferir cada recurso e **Realizados** para consultar os ataques que você fez.
 - **Fan-Tástico.** Em **Minha conta → Missão Fan-Tástico**, gere um código e envie-o por mensagem direta ao perfil **@shurillo** no TikTok. A moderação confere o seguidor e, ao confirmar, o servidor conclui a missão e credita 50 Shiny.
@@ -42,13 +42,17 @@ Em **Moderação → Jogadores** do launcher 1.11.1, a lista exibe o e-mail cada
 
 Use os filtros de contas e a busca por nome, e-mail ou ID para localizar jogadores. **Banir conta** bloqueia o acesso até o desbanimento e registra o motivo e a data. **Desbanir conta** libera o acesso após uma nova sessão, respeitando a situação de arquivamento da conta. O progresso do jogador é preservado.
 
-Em **Moderação → Distribuir Shiny**, a promoção de cadastro define o saldo inicial, o período e um limite opcional para as primeiras contas. O padrão do formulário é 5.000 Shiny. O servidor reserva o saldo no cadastro elegível e o coloca no primeiro quintal principal do jogador. Para eventos, o envio em massa seleciona quintais principais salvos no intervalo informado. O painel exibe a prévia, pede confirmação e registra quantas contas receberam o crédito.
+Em **Moderação → Distribuir Shiny**, a campanha de indicação permite alterar ou pausar a recompensa e consultar os códigos, cadastros convertidos e totais por jogador. O cadastro com código válido continua contabilizado enquanto a recompensa estiver pausada; alterações valem apenas para novos cadastros. A promoção de cadastro define o saldo inicial, o período e um limite opcional para as primeiras contas. O padrão do formulário é 5.000 Shiny. O servidor reserva o saldo no cadastro elegível e o coloca no primeiro quintal principal do jogador. Para eventos, o envio em massa seleciona quintais principais salvos no intervalo informado. O painel exibe a prévia, pede confirmação e registra quantas contas receberam o crédito.
+
+As imagens e textos em `imagens/` são exemplos para os slots do carrossel; confirme as condições vigentes antes de publicá-los.
 
 Na seção **Programação mensal**, o crédito automático começa configurado para 500 Shiny no dia 20 de cada mês às 10h de Brasília (13h UTC), para contas com atividade nos últimos 30 dias. Edite diretamente os campos de dia de envio, Shiny por jogador e dias ativos (0 para todas as contas habilitadas) e selecione **Salvar programação mensal**. Em meses mais curtos, o pagamento ocorre no último dia. O histórico registra os envios e o servidor impede créditos mensais duplicados.
 
 Em **Notícias → Gerenciar publicações**, a moderação pode escrever e revisar rascunhos, publicá-los ou retirá-los do feed. Uma notícia publicada aparece para os jogadores conectados quando abrem **Notícias**. Quem já está lendo o feed na versão 1.6.0 ou superior recebe a atualização em até 30 segundos durante o uso normal.
 
 Em **Moderação → Eventos**, a equipe pode acompanhar o calendário, habilitar, desativar e iniciar eventos, agendar uma edição manual e restaurar a programação automática. A seção Caçada ao Krallen permite definir a abertura do evento, os mapas elegíveis, o nível mínimo do Centro da Cidade e as metas de saque. Alterações nessas regras entram em vigor na rodada seguinte.
+
+O início do launcher e do painel mostra o estado do Mapa 3 e os eventos em andamento. Em **Ranking → Postos mapa 2**, a classificação conta os postos ativos de cada jogador no Mapa 2; empates compartilham a posição.
 
 ## Operação do servidor
 
@@ -64,7 +68,7 @@ O launcher Windows usa o Flash Player e inclui o cliente do jogo. A API usa Bun,
    docker compose up -d --build
    ```
 
-2. Abra `http://localhost:3001/` para ver o site ou `http://localhost:3001/painel/` para acessar sua conta. Para verificar o servidor, use `docker compose ps` e `docker compose logs --tail=100 web db-init`. Para rodar as verificações do código, use `bun run typecheck` e `bun test` em `server`.
+2. Abra `http://localhost:3001/` para ver o site ou `http://localhost:3001/painel/` para acessar sua conta. Para verificar o servidor, use `docker compose ps` e `docker compose logs --tail=100 web db-init`. Para rodar as verificações do código, use `bun run typecheck` e `bun test` em `server`. O teste de integração de indicações e ranking usa um banco temporário e requer permissão para criá-lo: `bun test ./tests/referrals.integration.ts`.
 
 ### VPS
 

@@ -415,7 +415,7 @@ internal sealed partial class LauncherForm : Form
             return;
         }
         AddRow(friendRows, referralInvite, "Seu convite", referralInvite.code,
-            referralInvite.invites.ToString("N0"), "+" + referralInvite.reward.ToString("N0") + " por cadastro",
+            referralInvite.invites.ToString("N0"), referralInvite.enabled ? "+" + referralInvite.reward.ToString("N0") + " por cadastro" : "Promoção pausada",
             referralInvite.shinyEarned.ToString("N0"));
         friendRows.ClearSelection();
         Note("Convite pronto. Compartilhe o codigo ou use o botao de copiar link.");

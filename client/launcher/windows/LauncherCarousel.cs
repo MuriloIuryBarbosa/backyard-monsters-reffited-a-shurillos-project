@@ -30,12 +30,16 @@ internal sealed partial class LauncherForm
 
     private Control BuildCarousel()
     {
-        carouselPanel = new TableLayoutPanel { Dock = DockStyle.Fill, Margin = Padding.Empty, ColumnCount = 1, RowCount = 2 };
+        carouselPanel = new TableLayoutPanel { Dock = DockStyle.Fill, Margin = Padding.Empty, ColumnCount = 1, RowCount = 3 };
+        carouselPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
         carouselPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         carouselPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 56));
+        serverStatus.Dock = DockStyle.Fill;
+        serverStatus.AutoEllipsis = true;
+        carouselPanel.Controls.Add(serverStatus, 0, 0);
         carouselCover = new LauncherCover { Dock = DockStyle.Fill, Margin = Padding.Empty };
         carouselCover.LinkRequested += OpenCarouselLink;
-        carouselPanel.Controls.Add(carouselCover, 0, 0);
+        carouselPanel.Controls.Add(carouselCover, 0, 1);
 
         var controls = new FlowLayoutPanel
         {
@@ -56,7 +60,7 @@ internal sealed partial class LauncherForm
         carouselPaused = !SystemInformation.IsMenuAnimationEnabled;
         carouselPause = CarouselButton(carouselPaused ? "Reproduzir" : "Pausar", "Pausar ou retomar carrossel", ToggleCarouselPause, 90);
         controls.Controls.Add(carouselPause);
-        carouselPanel.Controls.Add(controls, 0, 1);
+        carouselPanel.Controls.Add(controls, 0, 2);
         carouselTimer.Tick += delegate
         {
             if (UiActive && currentView == home && !startupUpdate.Visible && !busy && !carouselPaused &&

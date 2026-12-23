@@ -32,7 +32,7 @@ import { postgres, redis } from "./server.js";
 import { getFriendList, searchPlayers } from "./services/friends/friendList.js";
 import { launcherAttackHistory } from "./services/launcher/attackHistory.js";
 import { approveFanQuest, fanQuestApprovalSchema, fanQuestRequestSchema, fanQuestStatus, pendingFanQuests, requestFanQuest } from "./services/launcher/fanQuestVerification.js";
-import { launcherAttackRanking, launcherOverview, launcherPresence, launcherRanking } from "./services/launcher/community.js";
+import { launcherAllianceRanking, launcherAttackRanking, launcherOutpostRanking, launcherOverview, launcherPresence, launcherRanking, launcherServerStatus } from "./services/launcher/community.js";
 import { moderationAlliances, moderationAllianceTable } from "./services/launcher/moderationAlliances.js";
 import { moderationDatabaseOverview, moderationGifts, moderationYards } from "./services/launcher/moderationData.js";
 import { changePlayerBan, playerBanSchema } from "./services/launcher/moderationPlayers.js";
@@ -48,7 +48,7 @@ import { monthlyShinySchema } from "./services/launcher/monthlyShiny.js";
 import { logger } from "./utils/logger.js";
 import { changeNewsArticle, createNewsDraft, launcherNews, moderationNews, newsChangeSchema, newsDraftSchema } from "./services/launcher/news.js";
 import { carouselRevisionSchema, carouselSlotSchema, carouselUpdateSchema, launcherCarousel, launcherCarouselImage, updateCarouselSlot } from "./services/launcher/carousel.js";
-import { getReferralInvite } from "./services/launcher/referrals.js";
+import { getReferralInvite, getReferralManagement, referralSettingsSchema, updateReferralSettings } from "./services/launcher/referrals.js";
 import { browserAccountLifetimeMs, browserDeviceHash, forgetBrowserAccount, listBrowserAccounts, newBrowserDevice, rememberBrowserAccount, rememberedBrowserUser } from "./services/launcher/browserAccounts.js";
 
 const website = new Router({ prefix: "/account" });
@@ -75,7 +75,7 @@ const playersQuery = z.object({
   status: z.enum(["active", "available", "banned", "archived"]).default("active"),
 });
 const rankingPage = z.coerce.number().int().min(1).max(100000).default(1);
-const rankingCategory = z.enum(["level", "stolen", "lost"]).default("level");
+const rankingCategory = z.enum(["level", "stolen", "lost", "alliances", "outposts"]).default("level");
 const attackHistoryQuery = z.object({ page: rankingPage, direction: z.enum(["received", "sent"]).default("received") });
 
 function fail(status: Status, message: string): never {
@@ -341,6 +341,9 @@ website.get("/overview", publicReadLimiter, async (ctx) => {
   const { registered, online } = await launcherOverview();
   ctx.body = { registered, online };
 });
+website.get("/overview/status", publicReadLimiter, async (ctx) => {
+  ctx.body = await launcherServerStatus();
+});
 website.get("/overview/online", websiteAuth, publicReadLimiter, async (ctx) => {
   ctx.body = await launcherPresence();
 });
@@ -353,7 +356,10 @@ website.get("/launcher-carousel/:slot/image", publicReadLimiter, async (ctx) => 
 website.get("/ranking", websiteAuth, publicReadLimiter, async (ctx) => {
   const page = rankingPage.parse(ctx.query.page);
   const category = rankingCategory.parse(ctx.query.type);
-  ctx.body = category === "level" ? await launcherRanking(page) : await launcherAttackRanking(page, category);
+  ctx.body = category === "level" ? await launcherRanking(page)
+    : category === "alliances" ? await launcherAllianceRanking(page)
+      : category === "outposts" ? await launcherOutpostRanking(page)
+      : await launcherAttackRanking(page, category);
 });
 website.get("/attack-logs", websiteAuth, publicReadLimiter, async (ctx) => {
   const { page, direction } = attackHistoryQuery.parse(ctx.query);
@@ -448,6 +454,15 @@ website.patch("/moderation/shiny/signup", sameOrigin, websiteAuth, moderatorOnly
 
 website.patch("/moderation/shiny/monthly", sameOrigin, websiteAuth, moderatorOnly, async (ctx) => {
   await updateMonthlyShiny(ctx.authUser.userid, monthlyShinySchema.parse(ctx.request.body));
+  ctx.status = Status.NO_CONTENT;
+});
+
+website.get("/moderation/referrals", websiteAuth, moderatorOnly, publicReadLimiter, async (ctx) => {
+  ctx.body = await getReferralManagement(rankingPage.parse(ctx.query.page));
+});
+
+website.patch("/moderation/referrals", sameOrigin, websiteAuth, moderatorOnly, async (ctx) => {
+  await updateReferralSettings(ctx.authUser.userid, referralSettingsSchema.parse(ctx.request.body));
   ctx.status = Status.NO_CONTENT;
 });
 
