@@ -11,9 +11,12 @@ package com.monsters.maproom_advanced {
     import flash.display.MovieClip;
     import flash.events.MouseEvent;
     import flash.geom.Point;
+    import flash.geom.Rectangle;
     import flash.utils.getTimer;
 
     public class MapRoomCell extends MapRoomCell_CLIP implements IMapRoomCell {
+
+        private static const MAP_MARKER_SCALE:Number = 0.82;
 
         internal var X:int;
 
@@ -528,6 +531,7 @@ package com.monsters.maproom_advanced {
                 }
                 mc.y = -int((this._height - 100) * 0.6) + 18;
             }
+            this.ScaleMapMarker();
             if (this._base > 0) {
                 mc.mcPlayer.visible = true;
                 mc.mcPlayer.mcFlag2.visible = false;
@@ -655,6 +659,23 @@ package com.monsters.maproom_advanced {
                     });
                 mc.mcPrompt.bNo.addEventListener(MouseEvent.MOUSE_UP, MapRoom.RejectInvitation);
             }
+        }
+
+        private function ScaleMapMarker():void {
+            var bounds:Rectangle;
+            var centerX:Number;
+            var centerY:Number;
+            if (mc.mcPlayer.scaleX == MAP_MARKER_SCALE && mc.mcPlayer.scaleY == MAP_MARKER_SCALE) {
+                return;
+            }
+            bounds = mc.mcPlayer.getBounds(mc);
+            centerX = bounds.x + bounds.width * 0.5;
+            centerY = bounds.y + bounds.height * 0.5;
+            mc.mcPlayer.scaleX = MAP_MARKER_SCALE;
+            mc.mcPlayer.scaleY = MAP_MARKER_SCALE;
+            bounds = mc.mcPlayer.getBounds(mc);
+            mc.mcPlayer.x += centerX - (bounds.x + bounds.width * 0.5);
+            mc.mcPlayer.y += centerY - (bounds.y + bounds.height * 0.5);
         }
 
         internal function Tick(param1:int = 0):Boolean {
