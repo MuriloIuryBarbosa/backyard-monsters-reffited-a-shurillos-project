@@ -18,7 +18,9 @@ export const findOrCreateThread = async (threadId: number, targetId: number, use
       $or: [{ userid: userId }, { targetid: userId }],
     });
 
-    if (!thread) throw mailboxErr();
+    // Empty threads are retained when mailbox history is reset so their numeric IDs
+    // are never reused. Reject stale clients that still try to write to one.
+    if (!thread || thread.messagecount === 0) throw mailboxErr();
     
     return thread;
   }

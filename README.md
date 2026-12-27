@@ -87,6 +87,26 @@ Faça um backup do PostgreSQL antes de aplicar uma atualização do servidor. O 
 
 Sincronize a cópia de código na VPS com `git pull --ff-only`. Depois de validar uma publicação, marque o commit com uma tag anotada `production-AAAA-MM-DD` e registre nela os identificadores da imagem e do SWF em execução. Use a tag para identificar a base da próxima publicação. [Política de segurança](SECURITY.md)
 
+### Reiniciar o histórico de mensagens
+
+O script `server/src/scripts/reset-message-history.ts` limpa as mensagens privadas, os históricos do chat global e da comunidade, o feed das alianças e os contadores de não lidas. Ele mantém as linhas vazias das conversas para que IDs antigos não sejam reutilizados; mensagens com ID de conversa já limpo são recusadas. Pedidos de trégua ainda pendentes são marcados como rejeitados, enquanto tréguas aceitas permanecem ativas.
+
+Na VPS, atualize e construa a imagem primeiro. Pare o serviço web para evitar gravações durante o reset. A primeira execução só informa as quantidades; confira-as antes de aplicar:
+
+```sh
+docker compose --env-file .env.production -f docker-compose.production.yml stop web
+docker compose --env-file .env.production -f docker-compose.production.yml run --rm --no-deps --entrypoint bun web src/scripts/reset-message-history.ts
+```
+
+Confira as quantidades. Se não for aplicar o reset, inicie o serviço web novamente. Para efetivar a limpeza:
+
+```sh
+docker compose --env-file .env.production -f docker-compose.production.yml run --rm --no-deps --entrypoint bun web src/scripts/reset-message-history.ts --apply --confirm=RESET_ALL_MESSAGES
+docker compose --env-file .env.production -f docker-compose.production.yml up -d --no-build --wait web
+```
+
+Depois, valide `/connection` e confira que os chats, a caixa de mensagens e os contadores de não lidas começam vazios.
+
 ## Publicar uma versão do launcher
 
 1. Atualize `client/launcher/windows/version.txt` e valide as alterações no launcher e nas funções correspondentes do painel web. A versão usa o formato `MAJOR.MINOR.PATCH`.

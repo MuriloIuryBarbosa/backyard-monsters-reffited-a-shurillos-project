@@ -30,6 +30,11 @@ internal sealed partial class LauncherForm : Form
     private enum FriendView { Friends, Incoming, Outgoing, Search, Invites }
     private readonly ComboBox friendGroup = Choices("Amigos", "Recebidos", "Enviados", "Busca", "Convites");
     private readonly TextBox friendSearch = new TextBox { Width = 205, MaxLength = 30 };
+    private readonly Panel referralPanel = new Panel { Dock = DockStyle.Fill, Visible = false, BackColor = LauncherTheme.Surface };
+    private readonly TextBox referralCodeField = new TextBox { ReadOnly = true, AccessibleName = "Código de convite" };
+    private readonly TextBox referralLinkField = new TextBox { ReadOnly = true, AccessibleName = "Link de convite" };
+    private readonly Label referralPromotion = Caption("");
+    private readonly Label referralSummary = Caption("");
     private readonly DataGridView friendRows = LauncherTheme.PlayerList("Jogador", "Nível", "Presença", "Vínculo", "Presente");
     private static readonly string[] PlayerStatuses = { "available", "banned", "archived", "active" };
     private readonly TextBox modSearch = new TextBox { Width = 205, MaxLength = 254 };
@@ -310,6 +315,7 @@ internal sealed partial class LauncherForm : Form
             friendGroup.SelectedIndex = (int)FriendView.Search;
             await LoadFriends();
         }));
+        toolbar.Controls.Add(AsyncButton("Gerenciar convites", () => OpenFriendsView(FriendView.Invites)));
         toolbar.Controls.Add(AsyncButton("Atualizar", LoadFriends));
         friendGroup.SelectedIndexChanged += async delegate { if (account != null && !busy) await Perform(LoadFriends); };
 
@@ -327,7 +333,7 @@ internal sealed partial class LauncherForm : Form
         copyInviteCodeButton = AsyncButton("Copiar código", CopyInviteCode);
         copyInviteLinkButton = AsyncButton("Copiar link", CopyInviteLink);
         actions.Controls.AddRange(new Control[] { friendProfileButton, friendAddButton, friendAcceptButton,
-            friendDeclineButton, friendRemoveButton, copyInviteCodeButton, copyInviteLinkButton });
+            friendDeclineButton, friendRemoveButton });
         var gifts = Flow(false);
         gifts.Controls.AddRange(new Control[] { selectGiftsButton, sendGiftsButton, sendAllGiftsButton, giftSelection });
         var footer = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Margin = Padding.Empty };
@@ -335,6 +341,34 @@ internal sealed partial class LauncherForm : Form
         footer.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
         footer.Controls.Add(gifts, 0, 0);
         footer.Controls.Add(actions, 0, 1);
+
+        var referralContent = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
+            WrapContents = false, AutoScroll = true, Padding = new Padding(18) };
+        var referralTitle = new Label { Text = "Convites para amigos", AutoSize = true, Font = LauncherTheme.Heading,
+            ForeColor = LauncherTheme.Paper, Margin = new Padding(0, 0, 0, 8) };
+        referralPromotion.Font = LauncherTheme.Body;
+        referralPromotion.MaximumSize = new Size(900, 0);
+        referralSummary.Font = LauncherTheme.Body;
+        var codeRow = Flow(false);
+        codeRow.Dock = DockStyle.None;
+        codeRow.AutoSize = true;
+        codeRow.WrapContents = true;
+        codeRow.Controls.Add(LauncherTheme.Field(referralCodeField, 285));
+        codeRow.Controls.Add(copyInviteCodeButton);
+        var linkRow = Flow(false);
+        linkRow.Dock = DockStyle.None;
+        linkRow.AutoSize = true;
+        linkRow.WrapContents = true;
+        linkRow.Controls.Add(LauncherTheme.Field(referralLinkField, 660));
+        linkRow.Controls.Add(copyInviteLinkButton);
+        referralContent.Controls.AddRange(new Control[] {
+            referralTitle, referralPromotion, Caption("Código de convite"), codeRow,
+            Caption("Link para convite"), linkRow, referralSummary,
+        });
+        referralPanel.Controls.Add(referralContent);
+        var friendContent = new Panel { Dock = DockStyle.Fill };
+        friendContent.Controls.Add(friendRows);
+        friendContent.Controls.Add(referralPanel);
         friendRows.ReadOnly = false;
         foreach (DataGridViewColumn column in friendRows.Columns) column.ReadOnly = true;
         friendRows.Columns.Add(new DataGridViewCheckBoxColumn { HeaderText = "Enviar", Name = "GiftSelection",
@@ -366,7 +400,7 @@ internal sealed partial class LauncherForm : Form
         };
         friendRows.CellValueChanged += delegate { UpdateFriendActionState(); };
         friendRows.SelectionChanged += delegate { UpdateFriendActionState(); };
-        var layout = Table(toolbar, friendRows, footer);
+        var layout = Table(toolbar, friendContent, footer);
         layout.RowStyles[2].Height = 108;
         friendsTab.Controls.Add(layout);
         UpdateFriendActionState();
@@ -410,15 +444,22 @@ internal sealed partial class LauncherForm : Form
         friendRows.Rows.Clear();
         if (referralInvite == null || string.IsNullOrWhiteSpace(referralInvite.code))
         {
+            referralCodeField.Clear();
+            referralLinkField.Clear();
+            referralPromotion.Text = "Seu convite não está disponível agora. Use Atualizar para tentar novamente.";
+            referralSummary.Text = "";
             Note("Nao foi possivel gerar o convite agora. Tente novamente.", true);
             UpdateFriendActionState();
             return;
         }
-        AddRow(friendRows, referralInvite, "Seu convite", referralInvite.code,
-            referralInvite.invites.ToString("N0"), referralInvite.enabled ? "+" + referralInvite.reward.ToString("N0") + " por cadastro" : "Promoção pausada",
-            referralInvite.shinyEarned.ToString("N0"));
-        friendRows.ClearSelection();
-        Note("Convite pronto. Compartilhe o codigo ou use o botao de copiar link.");
+        referralCodeField.Text = referralInvite.code;
+        referralLinkField.Text = referralInvite.inviteLink ?? "";
+        referralPromotion.Text = referralInvite.enabled
+            ? "Cada cadastro confirmado rende " + referralInvite.reward.ToString("N0") + " Shiny para sua conta."
+            : "A campanha de indicação de Shiny está pausada.";
+        referralSummary.Text = "Convites confirmados: " + referralInvite.invites.ToString("N0") +
+            "  ·  Shiny recebido: " + referralInvite.shinyEarned.ToString("N0");
+        Note("Convite carregado. Compartilhe o link ou copie o código.");
         UpdateFriendActionState();
     }
 
@@ -448,7 +489,8 @@ internal sealed partial class LauncherForm : Form
         friendAcceptButton.Visible = friendDeclineButton.Visible = !inviteView && !giftView && relation == "pending_incoming";
         friendRemoveButton.Visible = !inviteView && (giftView || relation == "friends" || relation == "pending_outgoing");
         friendRemoveButton.Enabled = player != null && (relation == "friends" || relation == "pending_outgoing");
-        copyInviteCodeButton.Visible = copyInviteLinkButton.Visible = inviteView;
+        friendRows.Visible = !inviteView;
+        referralPanel.Visible = inviteView;
         bool hasCode = referralInvite != null && !string.IsNullOrWhiteSpace(referralInvite.code);
         copyInviteCodeButton.Enabled = inviteView && hasCode;
         copyInviteLinkButton.Enabled = inviteView && hasCode && !string.IsNullOrWhiteSpace(referralInvite.inviteLink);
@@ -467,6 +509,10 @@ internal sealed partial class LauncherForm : Form
     private void RenderFriends(FriendPlayer[] entries, FriendView group)
     {
         referralInvite = null;
+        referralCodeField.Clear();
+        referralLinkField.Clear();
+        referralPromotion.Text = "";
+        referralSummary.Text = "";
         string type = group == FriendView.Incoming ? "pending_incoming" :
             group == FriendView.Outgoing ? "pending_outgoing" : "friends";
         friendRows.Rows.Clear();

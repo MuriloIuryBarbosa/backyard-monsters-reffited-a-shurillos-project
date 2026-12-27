@@ -22,6 +22,7 @@
     "consumer:list": "bun src/scripts/api-consumers.ts list",
     "consumer:revoke": "bun src/scripts/api-consumers.ts revoke",
     "role:set": "bun src/scripts/set-server-role.ts",
+    "messages:reset": "bun src/scripts/reset-message-history.ts",
     "typecheck": "bunx tsc --noEmit"
   },
   "engines": {

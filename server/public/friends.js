@@ -108,7 +108,7 @@ export function createFriendsView({ api, button, feedback, showError, openProfil
 
   async function copyField(input, copiedMessage) {
     if (!input.value) {
-      feedback("Gere seu convite antes de copiar.", true);
+      feedback("Seu convite ainda não carregou. Use Atualizar para tentar novamente.", true);
       return;
     }
     if (!navigator.clipboard?.writeText) {
