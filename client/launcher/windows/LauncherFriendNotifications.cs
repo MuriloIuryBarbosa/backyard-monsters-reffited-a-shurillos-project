@@ -23,15 +23,15 @@ internal sealed partial class LauncherForm
     {
         notificationNav = Button("Notificações", () => ShowView(notificationsTab, notificationNav));
         UtilityButton(notificationNav, NavigationIcon.Bell);
-        UtilityButton(accountNav, NavigationIcon.Account);
         UtilityButton(logoffButton, NavigationIcon.Logout);
+        var roundedLogoff = logoffButton as RoundedLauncherButton;
+        if (roundedLogoff != null) roundedLogoff.SetDangerStyle(true);
         logoffButton.Margin = Padding.Empty;
-        var header = new TableLayoutPanel { Dock = DockStyle.Right, Width = 170, Padding = new Padding(10, 12, 0, 12),
-            ColumnCount = 3, RowCount = 1, Margin = Padding.Empty };
-        for (int i = 0; i < 3; i++) header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 3));
+        var header = new TableLayoutPanel { Dock = DockStyle.Right, Width = 126, Padding = new Padding(10, 12, 0, 12),
+            ColumnCount = 2, RowCount = 1, Margin = Padding.Empty };
+        for (int i = 0; i < 2; i++) header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         header.Controls.Add(notificationNav, 0, 0);
-        header.Controls.Add(accountNav, 1, 0);
-        header.Controls.Add(logoffButton, 2, 0);
+        header.Controls.Add(logoffButton, 1, 0);
         var scroll = new Panel { Dock = DockStyle.Fill, BackColor = LauncherTheme.Surface, AutoScroll = true, Padding = new Padding(20) };
         var content = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 4, Margin = Padding.Empty };
         content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));

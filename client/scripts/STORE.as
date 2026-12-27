@@ -1,4 +1,5 @@
 package {
+    import com.hurlant.util.Base64;
     import com.cc.utils.SecNum;
     import com.monsters.configs.BYMConfig;
     import com.monsters.display.ImageCache;
@@ -10,10 +11,15 @@ package {
     import com.monsters.utils.MovieClipUtils;
     import flash.display.Bitmap;
     import flash.display.BitmapData;
+    import flash.display.DisplayObject;
+    import flash.display.Loader;
     import flash.display.MovieClip;
     import flash.display.Sprite;
     import flash.events.*;
     import flash.geom.Rectangle;
+    import flash.net.*;
+    import flash.utils.ByteArray;
+    import flash.utils.Timer;
 
     public class STORE {
 
@@ -2574,39 +2580,250 @@ package {
 
         public static function ZazzleAdd():void {
             var img:String;
+            var container:MovieClip;
+            var pictureLayer:Sprite;
+            var previous:Sprite;
+            var next:Sprite;
             var ZazzleImageLoaded:Function = null;
-            ZazzleImageLoaded = function(param1:String, param2:BitmapData):void {
-                var _loc4_:int = 0;
-                if (_zazzleMC.numChildren) {
-                    _loc4_ = _zazzleMC.numChildren;
-                    while (_loc4_--) {
-                        _zazzleMC.removeChildAt(_loc4_);
-                    }
-                }
-                var _loc3_:Bitmap = new Bitmap(param2);
-                _loc3_.x = (670 - _loc3_.width) / 2;
-                _loc3_.y = (390 - _loc3_.height) / 2;
-                _zazzleMC.addChild(_loc3_);
-                _zazzleMC.buttonMode = true;
-                _zazzleMC.useHandCursor = true;
-                _zazzleMC.addEventListener(MouseEvent.CLICK, ZazzleClick);
-            };
             ZazzleClear();
-            _zazzleMC = new MovieClip();
-            _mc.window.addChild(_zazzleMC);
+            container = new MovieClip();
+            container.merchandiseRequests = [];
+            container.merchandiseSlides = [];
+            container.merchandiseIndex = 0;
+            container.currentSlide = null;
+            pictureLayer = new Sprite();
+            pictureLayer.x = 10;
+            pictureLayer.y = 10;
+            pictureLayer.graphics.beginFill(0x07111B);
+            pictureLayer.graphics.drawRect(0, 0, 650, 370);
+            pictureLayer.graphics.endFill();
+            container.pictureLayer = pictureLayer;
+            container.addChild(pictureLayer);
+            previous = MerchandiseArrow(true);
+            previous.x = 20;
+            previous.y = 164;
+            previous.visible = false;
+            previous.addEventListener(MouseEvent.CLICK, function(event:MouseEvent):void {
+                    event.stopPropagation();
+                    ShowMerchandiseSlide(container, int(container.merchandiseIndex) - 1);
+                });
+            container.previousArrow = previous;
+            container.addChild(previous);
+            next = MerchandiseArrow(false);
+            next.x = 618;
+            next.y = 164;
+            next.visible = false;
+            next.addEventListener(MouseEvent.CLICK, function(event:MouseEvent):void {
+                    event.stopPropagation();
+                    ShowMerchandiseSlide(container, int(container.merchandiseIndex) + 1);
+                });
+            container.nextArrow = next;
+            container.addChild(next);
+            container.buttonMode = true;
+            container.useHandCursor = true;
+            container.addEventListener(MouseEvent.CLICK, ZazzleClick);
+            _zazzleMC = container;
+            _mc.window.addChild(container);
+            ZazzleImageLoaded = function(param1:String, param2:BitmapData):void {
+                if (_zazzleMC != container || container.currentSlide) return;
+                FitMerchandiseImage(container, new Bitmap(param2));
+            };
             img = "popups/" + "ZAZZLE_AD.v2" + ".jpg";
             ImageCache.GetImageWithCallBack(img, ZazzleImageLoaded);
+            LoadMerchandiseCarousel(container);
+        }
+
+        private static function MerchandiseArrow(param1:Boolean):Sprite {
+            var arrow:Sprite = new Sprite();
+            arrow.graphics.beginFill(0x07111B, 0.72);
+            arrow.graphics.drawRoundRect(0, 0, 42, 62, 10, 10);
+            arrow.graphics.endFill();
+            arrow.graphics.lineStyle(4, 0xFFFFFF, 0.95);
+            if (param1) {
+                arrow.graphics.moveTo(25, 14);
+                arrow.graphics.lineTo(14, 31);
+                arrow.graphics.lineTo(25, 48);
+            }
+            else {
+                arrow.graphics.moveTo(17, 14);
+                arrow.graphics.lineTo(28, 31);
+                arrow.graphics.lineTo(17, 48);
+            }
+            arrow.buttonMode = true;
+            arrow.useHandCursor = true;
+            return arrow;
+        }
+
+        private static function LoadMerchandiseCarousel(param1:MovieClip):void {
+            var request:URLRequest = new URLRequest(GLOBAL._gameURL + "launcher-carousel");
+            var loader:URLLoader = new URLLoader();
+            loader.dataFormat = URLLoaderDataFormat.TEXT;
+            param1.merchandiseRequests.push(loader);
+            loader.addEventListener(Event.COMPLETE, function(event:Event):void {
+                    var feed:Object;
+                    var slides:Array = [];
+                    var slide:Object;
+                    if (_zazzleMC != param1) return;
+                    try {
+                        feed = JSON.parse(String(loader.data));
+                        if (feed.slides is Array) {
+                            for each (slide in feed.slides) {
+                                if (slide && slide.hasImage && int(slide.slot) > 0 && int(slide.revision) > 0) {
+                                    slides.push(slide);
+                                }
+                            }
+                        }
+                    }
+                    catch (error:Error) {
+                        LOGGER.Log("err", "STORE merchandise carousel: " + error.message);
+                        return;
+                    }
+                    if (!slides.length) return;
+                    param1.merchandiseSlides = slides;
+                    param1.previousArrow.visible = slides.length > 1;
+                    param1.nextArrow.visible = slides.length > 1;
+                    param1.merchandiseTimer = new Timer(8000);
+                    param1.merchandiseTimer.addEventListener(TimerEvent.TIMER, function(timerEvent:TimerEvent):void {
+                            var available:Array = param1.merchandiseSlides as Array;
+                            if (_zazzleMC == param1 && available && available.length > 1) {
+                                ShowMerchandiseSlide(param1, (int(param1.merchandiseIndex) + 1) % available.length);
+                            }
+                        });
+                    param1.merchandiseTimer.start();
+                    ShowMerchandiseSlide(param1, 0);
+                });
+            loader.addEventListener(IOErrorEvent.IO_ERROR, function(event:IOErrorEvent):void {
+                    if (_zazzleMC == param1) LOGGER.Log("err", "STORE merchandise carousel feed unavailable");
+                });
+            try {
+                loader.load(request);
+            }
+            catch (error:Error) {
+                LOGGER.Log("err", "STORE merchandise carousel request: " + error.message);
+            }
+        }
+
+        private static function ShowMerchandiseSlide(param1:MovieClip, param2:int):void {
+            var slides:Array = param1.merchandiseSlides as Array;
+            var slide:Object;
+            var loader:Loader;
+            if (_zazzleMC != param1 || !slides || !slides.length) return;
+            param2 = (param2 + slides.length) % slides.length;
+            param1.merchandiseIndex = param2;
+            slide = slides[param2];
+            loader = slide.imageLoader as Loader;
+            if (loader && loader.content) {
+                DisplayMerchandiseSlide(param1, slide, loader);
+                return;
+            }
+            if (slide.imageLoading) return;
+            slide.imageLoading = true;
+            LoadMerchandiseImage(param1, slide);
+        }
+
+        private static function LoadMerchandiseImage(param1:MovieClip, param2:Object):void {
+            var url:String = GLOBAL._gameURL + "launcher-carousel/" + param2.slot + "/image?revision=" + param2.revision;
+            var loader:URLLoader = new URLLoader();
+            loader.dataFormat = URLLoaderDataFormat.TEXT;
+            param1.merchandiseRequests.push(loader);
+            loader.addEventListener(Event.COMPLETE, function(event:Event):void {
+                    var imageData:Object;
+                    var bytes:ByteArray;
+                    var imageLoader:Loader;
+                    if (_zazzleMC != param1) return;
+                    param2.imageLoading = false;
+                    try {
+                        imageData = JSON.parse(String(loader.data));
+                        if (!imageData.imageBase64) return;
+                        bytes = Base64.decodeToByteArray(String(imageData.imageBase64));
+                        bytes.position = 0;
+                        imageLoader = new Loader();
+                        param1.merchandiseRequests.push(imageLoader);
+                        imageLoader.contentLoaderInfo.addEventListener(Event.COMPLETE, function(loadEvent:Event):void {
+                                if (_zazzleMC != param1) return;
+                                param2.imageLoader = imageLoader;
+                                param2.imageLoading = false;
+                                if ((param1.merchandiseSlides as Array)[int(param1.merchandiseIndex)] == param2) {
+                                    DisplayMerchandiseSlide(param1, param2, imageLoader);
+                                }
+                            });
+                        imageLoader.contentLoaderInfo.addEventListener(IOErrorEvent.IO_ERROR, function(loadError:IOErrorEvent):void {
+                                param2.imageLoading = false;
+                                if (_zazzleMC == param1) LOGGER.Log("err", "STORE merchandise image decode failed");
+                            });
+                        imageLoader.loadBytes(bytes);
+                    }
+                    catch (error:Error) {
+                        param2.imageLoading = false;
+                        LOGGER.Log("err", "STORE merchandise image response: " + error.message);
+                    }
+                });
+            loader.addEventListener(IOErrorEvent.IO_ERROR, function(event:IOErrorEvent):void {
+                    param2.imageLoading = false;
+                    if (_zazzleMC == param1) LOGGER.Log("err", "STORE merchandise image unavailable");
+                });
+            try {
+                loader.load(new URLRequest(url));
+            }
+            catch (error:Error) {
+                param2.imageLoading = false;
+                LOGGER.Log("err", "STORE merchandise image request: " + error.message);
+            }
+        }
+
+        private static function DisplayMerchandiseSlide(param1:MovieClip, param2:Object, param3:Loader):void {
+            if (_zazzleMC != param1 || !param3 || !param3.content) return;
+            FitMerchandiseImage(param1, param3);
+            param1.currentSlide = param2;
+            param1.buttonMode = Boolean(param2.linkUrl);
+            param1.useHandCursor = Boolean(param2.linkUrl);
+        }
+
+        private static function FitMerchandiseImage(param1:MovieClip, param2:DisplayObject):void {
+            var layer:Sprite = param1.pictureLayer as Sprite;
+            var scale:Number;
+            if (!layer || !param2 || param2.width <= 0 || param2.height <= 0) return;
+            ClearMerchandisePicture(param1);
+            scale = Math.min(650 / param2.width, 370 / param2.height);
+            param2.scaleX = param2.scaleY = scale;
+            param2.x = (650 - param2.width) / 2;
+            param2.y = (370 - param2.height) / 2;
+            layer.addChild(param2);
+        }
+
+        private static function ClearMerchandisePicture(param1:MovieClip):void {
+            var layer:Sprite = param1.pictureLayer as Sprite;
+            while (layer && layer.numChildren) layer.removeChildAt(layer.numChildren - 1);
         }
 
         public static function ZazzleClear():void {
-            if (Boolean(_zazzleMC) && Boolean(_zazzleMC.parent)) {
-                _zazzleMC.parent.removeChild(_zazzleMC);
+            var loader:Object;
+            var timer:Timer;
+            if (_zazzleMC) {
+                timer = _zazzleMC.merchandiseTimer as Timer;
+                if (timer) timer.stop();
+                if (_zazzleMC.merchandiseRequests is Array) {
+                    for each (loader in _zazzleMC.merchandiseRequests) {
+                        try {
+                            if (loader is URLLoader) URLLoader(loader).close();
+                            else if (loader is Loader) Loader(loader).unloadAndStop(true);
+                        }
+                        catch (error:Error) {
+                        }
+                    }
+                }
+                if (_zazzleMC.parent) _zazzleMC.parent.removeChild(_zazzleMC);
                 _zazzleMC = null;
             }
         }
 
         public static function ZazzleClick(param1:Event = null):void {
-            GLOBAL.gotoURL("http://www.zazzle.com/backyardmonsters/", null, true, [63, 1]);
+            var slide:Object = _zazzleMC ? _zazzleMC.currentSlide : null;
+            if (slide) {
+                if (slide.linkUrl) navigateToURL(new URLRequest(String(slide.linkUrl)), "_blank");
+                return;
+            }
+            navigateToURL(new URLRequest("http://www.zazzle.com/backyardmonsters/"), "_blank");
         }
     }
 }

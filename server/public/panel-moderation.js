@@ -1,6 +1,6 @@
 import { action, actions, card, choices, dateTime, element, epoch, field, form, heading, localInput,
   note, number, pageControls, yardName } from "./panel-ui.js";
-import { carouselManagement } from "./panel-carousel-editor.js?v=1";
+import { carouselManagement } from "./panel-carousel-editor.js?v=2";
 
 async function database({ api, root, run }) {
   const metric = (title, total, details) => card(heading(title, "h3"),

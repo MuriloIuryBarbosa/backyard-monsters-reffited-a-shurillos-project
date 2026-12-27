@@ -52,14 +52,7 @@ internal sealed partial class LauncherForm
         menu.Dock = DockStyle.Top;
         menu.AutoSize = true;
         menu.Padding = new Padding(14, 4, 0, 4);
-        var brand = new Panel { Dock = DockStyle.Top, Height = 90, BackColor = LauncherTheme.Rail };
-        var name = new Label
-        {
-            Text = "Quintal dos\r\nMonstros", AutoSize = true, Font = LauncherTheme.Brand,
-            ForeColor = LauncherTheme.Paper, Location = new Point(57, 15),
-        };
-        brand.Controls.Add(new LauncherMark { Size = new Size(36, 36), Location = new Point(14, 16) });
-        brand.Controls.Add(name);
+        var brand = new Panel { Dock = DockStyle.Top, Height = 62, BackColor = LauncherTheme.Rail };
         homeNav = Button("Início", () => ShowView(home, homeNav));
         friendsNav = AsyncButton("Amigos", async delegate
         {
@@ -108,14 +101,19 @@ internal sealed partial class LauncherForm
         SetNavigationIcon(shopNav, NavigationIcon.Shiny);
         SetNavigationIcon(modNav, NavigationIcon.Shield);
         navigation = new[] { homeNav, friendsNav, chatNav, rankingNav, attackNav, newsNav, accountNav, shopNav, modNav };
-        sidebarIdentity.Width = 156;
+        sidebarIdentity.Width = 124;
         sidebarIdentity.AutoEllipsis = true;
         sidebarIdentity.AutoSize = false;
-        sidebarIdentity.Height = 28;
+        sidebarIdentity.Height = 32;
         sidebarIdentity.Font = LauncherTheme.Strong;
         sidebarIdentity.ForeColor = LauncherTheme.Accent;
-        sidebarIdentity.Location = new Point(19, 61);
+        sidebarIdentity.Location = new Point(14, 14);
+        sidebarIdentity.TextAlign = ContentAlignment.MiddleLeft;
         brand.Controls.Add(sidebarIdentity);
+        UtilityButton(accountNav, NavigationIcon.Account, false);
+        accountNav.Size = new Size(32, 32);
+        accountNav.Location = new Point(144, 14);
+        brand.Controls.Add(accountNav);
         navigationGroups = new[] { NavigationGroup("JOGO"), NavigationGroup("COMUNIDADE"),
             NavigationGroup("CONTA"), NavigationGroup("GESTÃO") };
         AddNavigationGroup(menu, navigationGroups[0], homeNav, rankingNav, attackNav);
@@ -175,10 +173,10 @@ internal sealed partial class LauncherForm
         navigationTips.SetToolTip(button, description);
     }
 
-    private void UtilityButton(Button button, NavigationIcon icon)
+    private void UtilityButton(Button button, NavigationIcon icon, bool fill = true)
     {
         button.AutoSize = false;
-        button.Dock = DockStyle.Fill;
+        button.Dock = fill ? DockStyle.Fill : DockStyle.None;
         button.MinimumSize = new Size(0, 0);
         button.Padding = Padding.Empty;
         button.Margin = new Padding(0, 0, 6, 0);

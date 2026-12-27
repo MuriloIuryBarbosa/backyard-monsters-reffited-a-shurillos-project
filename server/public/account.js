@@ -1,7 +1,7 @@
 import { createFriendsView } from "./friends.js?v=6";
-import { communityViews } from "./panel-community.js?v=13";
+import { communityViews } from "./panel-community.js?v=14";
 import { createChatFeed } from "./panel-chat.js?v=2";
-import { moderationViews } from "./panel-moderation.js?v=9";
+import { moderationViews } from "./panel-moderation.js?v=10";
 import { mountCarousel, mountPublicCounters } from "./panel-carousel.js?v=1";
 
 const find = (selector) => document.querySelector(selector);

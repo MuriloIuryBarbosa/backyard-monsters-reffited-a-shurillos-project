@@ -53,7 +53,7 @@ async function home({ api, root, run, user, signal }) {
   root.replaceChildren(
     element("header", { className: "section-stack panel-home-header" }, heading("Olá, " + user.username, "h1"),
       actions(link("Ver meu perfil", "#perfil/" + user.id), link("Notícias do servidor", "#noticias"),
-        ...(user.role === "moderator" ? [link("Editar carrossel de notícias", "#moderacao/carrossel")] : []))),
+        ...(user.role === "moderator" ? [link("Editar carrossel e loja do jogo", "#moderacao/carrossel")] : []))),
     counters,
     serverStatus,
     carousel,

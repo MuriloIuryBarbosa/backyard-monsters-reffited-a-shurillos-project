@@ -22,6 +22,7 @@ internal static class LauncherTheme
     internal static readonly Color Accent = Color.FromArgb(137, 229, 196);
     internal static readonly Color Ink = Color.FromArgb(16, 41, 33);
     internal static readonly Color Error = Color.FromArgb(255, 171, 158);
+    internal static readonly Color Danger = Color.FromArgb(255, 102, 102);
     internal static readonly Color Selected = Color.FromArgb(32, 62, 55);
     internal static readonly Color AccentBorder = Color.FromArgb(76, 118, 107);
 
@@ -262,6 +263,7 @@ internal sealed class RoundedLauncherButton : Button
     private float startHover, startSelection, targetHover, targetSelection;
     private NavigationIcon navigationIcon;
     private bool iconOnly;
+    private bool dangerStyle;
     private int badgeCount;
 
     internal RoundedLauncherButton()
@@ -279,6 +281,12 @@ internal sealed class RoundedLauncherButton : Button
     {
         navigationIcon = icon;
         iconOnly = onlyIcon;
+        Invalidate();
+    }
+
+    internal void SetDangerStyle(bool enabled)
+    {
+        dangerStyle = enabled;
         Invalidate();
     }
 
@@ -412,14 +420,16 @@ internal sealed class RoundedLauncherButton : Button
         Color fill = !Enabled ? LauncherTheme.FieldFill : pressed ? FlatAppearance.MouseDownBackColor :
             hovered ? FlatAppearance.MouseOverBackColor : BackColor;
         Color border = Focused && ShowFocusCues ? LauncherTheme.Accent : FlatAppearance.BorderColor;
-        Color text = Enabled ? ForeColor : LauncherTheme.Muted;
+        Color text = Enabled ? (dangerStyle ? LauncherTheme.Danger : ForeColor) : LauncherTheme.Muted;
         if (sidebarMotion)
         {
             fill = Blend(Blend(LauncherTheme.Rail, LauncherTheme.Raised, hoverProgress), LauncherTheme.Selected, selectionProgress);
             if (pressed && Enabled) fill = LauncherTheme.Selected;
             if (!Focused || !ShowFocusCues)
                 border = Blend(Blend(LauncherTheme.Rail, LauncherTheme.Line, hoverProgress), LauncherTheme.AccentBorder, selectionProgress);
-            text = Blend(LauncherTheme.Muted, LauncherTheme.Accent, selectionProgress);
+            Color idleText = dangerStyle ? LauncherTheme.Danger : LauncherTheme.Muted;
+            Color activeText = dangerStyle ? Color.FromArgb(255, 143, 143) : LauncherTheme.Accent;
+            text = Blend(idleText, activeText, selectionProgress);
             if (!Enabled) text = Blend(text, LauncherTheme.Rail, .22f);
         }
         if (highContrast)

@@ -245,7 +245,7 @@ internal sealed partial class LauncherForm
 
     private CarouselSlide SelectCarouselSlot(CarouselSlide[] slides)
     {
-        using (var dialog = EventDialog("Gerenciar carrossel de notícias", 720, 362))
+        using (var dialog = EventDialog("Gerenciar carrossel e loja do jogo", 720, 362))
         {
             var rows = LauncherTheme.PlayerList("Slot", "Título", "Situação");
             rows.Columns[0].FillWeight = 45;
@@ -266,7 +266,7 @@ internal sealed partial class LauncherForm
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 47));
-            layout.Controls.Add(Caption("Até cinco notícias na tela inicial, na ordem dos slots."), 0, 0);
+            layout.Controls.Add(Caption("Imagens dos slots ativos também aparecem em Mercadorias."), 0, 0);
             layout.Controls.Add(rows, 0, 1);
             var buttons = EventDialogButtons(dialog, edit);
             buttons.Controls[1].Text = "Fechar";
@@ -302,7 +302,7 @@ internal sealed partial class LauncherForm
                 BorderStyle = BorderStyle.FixedSingle };
             var link = new TextBox { AccessibleName = "Link", MaxLength = 2048, Text = slide.linkUrl ?? "" };
             var linkText = new TextBox { AccessibleName = "Texto do botão", MaxLength = 32, Text = slide.linkText ?? "" };
-            var active = EventCheck("Exibir no carrossel", slide.active);
+            var active = EventCheck("Exibir no carrossel e na loja quando houver imagem", slide.active);
             fields.Controls.Add(active);
             fields.Controls.Add(Caption("Título"));
             fields.Controls.Add(LauncherTheme.Field(title, 452));

@@ -86,7 +86,7 @@ export async function carouselManagement({ root, api, run, signal, feedback }) {
     });
     remove.hidden = !slide.hasImage;
     const fields = [
-      element("label", {}, element("input", { type: "checkbox", name: "active", checked: slide.active }), "Exibir no carrossel"),
+      element("label", {}, element("input", { type: "checkbox", name: "active", checked: slide.active }), "Exibir no carrossel e na loja quando houver imagem"),
       field("Título", "text", "title", { value: slide.title, maxLength: 90, required: false }),
       element("label", {}, "Subtexto", element("textarea", { name: "subtitle", value: slide.subtitle, maxLength: 300, rows: 5 })),
       field("Link (opcional)", "url", "linkUrl", { value: slide.linkUrl, maxLength: 2048, required: false }),
@@ -154,7 +154,7 @@ export async function carouselManagement({ root, api, run, signal, feedback }) {
     }
   }
 
-  root.replaceChildren(heading("Carrossel de notícias"), note("As cinco posições são compartilhadas com o launcher e o site."),
+  root.replaceChildren(heading("Carrossel e loja do jogo"), note("As cinco posições são compartilhadas com o launcher e o site. As imagens personalizadas dos slots ativos também aparecem na aba Mercadorias da loja do jogo; o link opcional abre ao clicar na imagem."),
     actions(action("Atualizar", run(async () => {
       if (dirty && !window.confirm("Descartar as alterações deste slot?")) return;
       await load();

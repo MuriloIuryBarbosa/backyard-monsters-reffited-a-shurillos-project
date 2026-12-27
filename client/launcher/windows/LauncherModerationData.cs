@@ -60,7 +60,7 @@ internal sealed partial class LauncherForm
         AddModerationSection(sections, ModerationSection.Gifts, "Presentes", () => LoadDatabase(DatabaseView.Gifts, 1));
         AddModerationSection(sections, ModerationSection.Alliances, "Alianças", () => LoadDatabase(DatabaseView.Alliances, 1));
         AddModerationSection(sections, ModerationSection.News, "Publicações", () => OpenNewsManagement(1));
-        AddModerationSection(sections, ModerationSection.Carousel, "Carrossel", EditCarousel);
+        AddModerationSection(sections, ModerationSection.Carousel, "Carrossel e loja", EditCarousel);
 
         var tools = Flow(false);
         tools.Controls.Add(databaseTitle);

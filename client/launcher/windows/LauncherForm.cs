@@ -221,7 +221,7 @@ internal sealed partial class LauncherForm : Form
         var manage = Button("Gerenciar conta", OpenAccountSettings);
         CardButton(manage, new Padding(0, 0, 0, 8));
         signedInPanel.Controls.Add(manage);
-        editCarouselButton = AsyncButton("Editar carrossel de notícias", EditCarousel);
+        editCarouselButton = AsyncButton("Editar carrossel e loja do jogo", EditCarousel);
         CardButton(editCarouselButton, new Padding(0, 0, 0, 8));
         signedInPanel.Controls.Add(editCarouselButton);
         var switchAccount = AsyncButton("Trocar de conta", SignOut);
