@@ -2655,7 +2655,7 @@ package {
         }
 
         private static function LoadMerchandiseCarousel(param1:MovieClip):void {
-            var request:URLRequest = new URLRequest(GLOBAL._gameURL + "launcher-carousel");
+            var request:URLRequest = new URLRequest(GLOBAL._gameURL + "account/launcher-carousel");
             var loader:URLLoader = new URLLoader();
             loader.dataFormat = URLLoaderDataFormat.TEXT;
             param1.merchandiseRequests.push(loader);
@@ -2722,7 +2722,7 @@ package {
         }
 
         private static function LoadMerchandiseImage(param1:MovieClip, param2:Object):void {
-            var url:String = GLOBAL._gameURL + "launcher-carousel/" + param2.slot + "/image?revision=" + param2.revision;
+            var url:String = GLOBAL._gameURL + "account/launcher-carousel/" + param2.slot + "/image?revision=" + param2.revision;
             var loader:URLLoader = new URLLoader();
             loader.dataFormat = URLLoaderDataFormat.TEXT;
             param1.merchandiseRequests.push(loader);
