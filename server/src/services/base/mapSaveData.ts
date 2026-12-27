@@ -6,6 +6,7 @@ import { FilterFrontendKeys } from "../../utils/FrontendKey.js";
 import { getOutpostOwnerSave } from "./getOutpostOwnerSave.js";
 import { isShinyLocked, visibleCredits } from "../user/shinyLock.js";
 import { hasCompletedFanQuest, mergeFanQuest } from "./fanQuest.js";
+import { countUnreadMessage } from "../mail/countUnreadMessage.js";
 
 type OwnerSave = Pick<Save, "resources">;
 
@@ -43,8 +44,10 @@ const mapOwnerState = (user: User, userSave: Save) => ({
  */
 export const mapSaveData = async (save: Save, user: User): Promise<Partial<Save>> => {
   const ownerSave = await getOutpostOwnerSave(save, user);
+  const filteredSave = buildSaveData(save, user, ownerSave);
+  filteredSave.unreadmessages = await countUnreadMessage(user.userid);
 
-  return buildSaveData(save, user, ownerSave);
+  return filteredSave;
 };
 
 /**

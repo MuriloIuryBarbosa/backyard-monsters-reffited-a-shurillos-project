@@ -40,6 +40,7 @@ import { RESOURCE_CAPACITIES } from "../../../config/MapRoom3Config.js";
 import { ownedResourceOutposts, overworldResourcesWithCapacity } from "../../../services/base/overworldStorage.js";
 import { flushWithRaidLoot, raidLootForSave } from "../../../services/base/recordRaidLoot.js";
 import { hasCompletedFanQuest, mergeFanQuest } from "../../../services/base/fanQuest.js";
+import { countUnreadMessage } from "../../../services/mail/countUnreadMessage.js";
 
 /**
  * Controller responsible for saving the user's base data.
@@ -299,6 +300,7 @@ export const baseSave: KoaController = async (ctx) => {
   await postgres.em.flush();
 
   const filteredSave = buildSaveData(baseSave, user, outpostOwnerSave);
+  filteredSave.unreadmessages = await countUnreadMessage(user.userid);
   logger.info(`Saving ${user.username}'s base | IP: ${ctx.ip}`);
 
   const responseBody = {
