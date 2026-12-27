@@ -20,8 +20,8 @@ import { FilterFrontendKeys } from "../../utils/FrontendKey.js";
 export const getMessageThread: KoaController = async (ctx) => {
   try {
     const user: User = ctx.authUser;
-    const userSave = user.save!;
     await postgres.em.populate(user, ["save"], { fields: ["save.unreadmessages"] });
+    const userSave = user.save;
 
     const { threadid } = GetMessageSchema.parse(ctx.request.body);
 
@@ -42,10 +42,18 @@ export const getMessageThread: KoaController = async (ctx) => {
       postgres.em.persist(messages);
       await postgres.em.flush();
 
-      const count = await countUnreadMessage(user.userid);
+    }
 
-      userSave.unreadmessages = count;
-      await postgres.em.flush();
+    // Reconcile the save counter even when this thread no longer has unread messages.
+    // A previous request could have marked messages read before failing to update the
+    // counter, leaving the in-game notification badge stuck until the next base load.
+    if (userSave) {
+      const count = await countUnreadMessage(user.userid);
+      if (userSave.unreadmessages !== count) {
+        userSave.unreadmessages = count;
+        postgres.em.persist(userSave);
+        await postgres.em.flush();
+      }
     }
 
     const thread = Object.fromEntries(

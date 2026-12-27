@@ -70,8 +70,8 @@ export const getMessageTargets: KoaController = async (ctx) => {
         {
           friend: friendIds.has(target.userid) ? 1 : 0,
           mapver: target.save?.mapversion ?? MapRoomVersion.V1,
-          first_name: target.username,
-          last_name: target.last_name,
+          first_name: target.username?.trim() || `Jogador ${target.userid}`,
+          last_name: target.last_name ?? "",
           pic_square: target.pic_square,
         },
       ])
