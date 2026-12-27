@@ -418,6 +418,18 @@ function button(label, fn, { disabled = false, danger = false } = {}) {
   return element;
 }
 
+async function disconnectPlayerGame(player) {
+  if (!window.confirm(`Desconectar ${player.username} do jogo? O launcher e o painel continuarão conectados, e a pessoa poderá abrir o jogo novamente.`)) return;
+  try {
+    const { disconnected } = await api(`players/${player.id}/disconnect-game`, "POST", {});
+    feedback(disconnected
+      ? `${player.username} foi desconectado do jogo. O launcher e o painel continuam conectados.`
+      : `${player.username} já não tinha uma sessão de jogo ativa. A presença foi limpa.`);
+  } catch (error) {
+    showError(error);
+  }
+}
+
 function addPlayer(player) {
   const row = rows.insertRow();
   const name = row.insertCell();
@@ -456,6 +468,7 @@ function addPlayer(player) {
     actions.append(button("Alterar papel", () => openChange("role", player)));
   }
   if (!protectedAccount) {
+    actions.append(button("Desconectar do jogo", () => disconnectPlayerGame(player)));
     actions.append(button(player.banned ? "Desbanir" : "Banir", () => openChange(player.banned ? "unban" : "ban", player), { danger: !player.banned }));
     actions.append(button(player.archived ? "Restaurar" : "Arquivar", () => openChange(player.archived ? "restore" : "archive", player), { danger: !player.archived }));
   }

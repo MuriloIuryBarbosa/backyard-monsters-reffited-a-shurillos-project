@@ -211,6 +211,10 @@ public sealed class ModeratedPlayer
     public bool shinyLocked { get; set; }
     public int? credits { get; set; }
 }
+public sealed class GameSessionDisconnectResponse
+{
+    public bool disconnected { get; set; }
+}
 public sealed class PlayersPage
 {
     public ModeratedPlayer[] players { get; set; }

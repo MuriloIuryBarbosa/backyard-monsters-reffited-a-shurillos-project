@@ -35,7 +35,7 @@ import { approveFanQuest, fanQuestApprovalSchema, fanQuestRequestSchema, fanQues
 import { launcherAllianceRanking, launcherAttackRanking, launcherOutpostRanking, launcherOverview, launcherPresence, launcherRanking, launcherServerStatus } from "./services/launcher/community.js";
 import { moderationAlliances, moderationAllianceTable } from "./services/launcher/moderationAlliances.js";
 import { moderationDatabaseOverview, moderationGifts, moderationYards } from "./services/launcher/moderationData.js";
-import { changePlayerBan, playerBanSchema } from "./services/launcher/moderationPlayers.js";
+import { changePlayerBan, disconnectPlayerGameSession, playerBanSchema } from "./services/launcher/moderationPlayers.js";
 import {
   moderationEvents, updateEventSettingsSchema, updateModerationEventSettings,
 } from "./services/launcher/moderationEvents.js";
@@ -518,6 +518,10 @@ website.get("/players", websiteAuth, moderatorOnly, async (ctx) => {
 website.patch("/players/:id/ban", sameOrigin, websiteAuth, moderatorOnly, async (ctx) => {
   await changePlayerBan(ctx.authUser.userid, playerId.parse(ctx.params.id), playerBanSchema.parse(ctx.request.body));
   ctx.status = Status.NO_CONTENT;
+});
+
+website.post("/players/:id/disconnect-game", sameOrigin, websiteAuth, moderatorOnly, async (ctx) => {
+  ctx.body = { disconnected: await disconnectPlayerGameSession(ctx.authUser.userid, playerId.parse(ctx.params.id)) };
 });
 
 website.patch("/players/:id/role", sameOrigin, websiteAuth, async (ctx) => {

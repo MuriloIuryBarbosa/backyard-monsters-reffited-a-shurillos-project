@@ -47,7 +47,7 @@ internal sealed partial class LauncherForm : Form
     private AccountApi api = new AccountApi();
     private Button signInButton;
     private Button roleChangeButton;
-    private Button playerBanButton, playerArchiveButton, playerProfileButton, playerShinyButton;
+    private Button playerBanButton, playerArchiveButton, playerProfileButton, playerShinyButton, playerDisconnectGameButton;
     private Button playerPrevious, playerNext;
     private PlayerAccount account;
     private Process flash;
@@ -742,9 +742,11 @@ internal sealed partial class LauncherForm : Form
         playerArchiveButton = AsyncButton("Arquivar conta", ChangeArchive);
         playerProfileButton = AsyncButton("Ver perfil", ViewSelectedModerationProfile);
         playerShinyButton = AsyncButton("Ajustar Shiny", AdjustShiny);
+        playerDisconnectGameButton = AsyncButton("Desconectar do jogo", DisconnectPlayerGame);
         roleChangeButton = AsyncButton("Alterar papel", ChangePlayerRole);
         playerArchiveButton.ForeColor = LauncherTheme.Error;
-        actions.Controls.AddRange(new Control[] { playerProfileButton, playerShinyButton, roleChangeButton, playerBanButton, playerArchiveButton });
+        actions.Controls.AddRange(new Control[] { playerProfileButton, playerShinyButton, roleChangeButton,
+            playerDisconnectGameButton, playerBanButton, playerArchiveButton });
 
         var pagination = Flow(false);
         pagination.Margin = Padding.Empty;
@@ -852,6 +854,7 @@ internal sealed partial class LauncherForm : Form
         playerArchiveButton.Enabled = selected && !protectedAccount;
         playerProfileButton.Enabled = selected && !archived && !banned;
         playerShinyButton.Enabled = selected && !archived && player.credits.HasValue;
+        playerDisconnectGameButton.Enabled = selected && !protectedAccount;
         roleChangeButton.Enabled = selected && CanManageRoles && !archived && !banned && !player.roleProtected && player.id != account.id;
     }
 
@@ -883,6 +886,24 @@ internal sealed partial class LauncherForm : Form
             await LoadPlayers();
             Note("Conta banida. Consulte o filtro Banidas para gerenciar o banimento.");
         }
+    }
+
+    private async Task DisconnectPlayerGame()
+    {
+        var player = Selected<ModeratedPlayer>(playerRows);
+        if (!Moderator || player == null) { Note("Selecione uma conta.", true); return; }
+        if (player.banProtected || player.role == "moderator" || player.id == account.id)
+        {
+            Note("Contas de moderaÃ§Ã£o e a prÃ³pria conta sÃ£o protegidas.", true);
+            return;
+        }
+        if (!Confirm("Desconectar " + player.username + " (#" + player.id + ") do jogo?\n\n" +
+            "O launcher e o painel continuarÃ£o conectados, e a pessoa poderÃ¡ abrir o jogo novamente.")) return;
+
+        var result = await api.Send<GameSessionDisconnectResponse>("POST", "players/" + player.id + "/disconnect-game");
+        Note(result != null && result.disconnected
+            ? player.username + " foi desconectado do jogo. O launcher e o painel continuam conectados."
+            : player.username + " jÃ¡ nÃ£o tinha uma sessÃ£o de jogo ativa. A presenÃ§a foi limpa.");
     }
 
     private string PromptBanReason(ModeratedPlayer player)
