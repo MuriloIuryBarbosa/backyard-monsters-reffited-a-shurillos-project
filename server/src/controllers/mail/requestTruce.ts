@@ -7,8 +7,8 @@ import { Save } from "../../database/models/save.model.js";
 import { Truce } from "../../database/models/truce.model.js";
 import { User } from "../../database/models/user.model.js";
 import { postgres } from "../../server.js";
-import { countUnreadMessage } from "../../services/mail/countUnreadMessage.js";
 import { findOrCreateThread } from "../../services/mail/findOrCreateThread.js";
+import { syncUnreadMessageCount } from "../../services/mail/syncUnreadMessageCount.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import type { KoaController } from "../../utils/KoaController.js";
 import { mailboxErr, permissionErr } from "../../errors/errors.js";
@@ -98,13 +98,7 @@ export const requestTruce: KoaController = async (ctx) => {
   postgres.em.persist(thread);
   await postgres.em.flush();
 
-  const recipient = await postgres.em.findOne(User, { userid: targetUserid }, { populate: ["save"], fields: ["save.unreadmessages"] });
-
-  if (recipient?.save) {
-    recipient.save.unreadmessages = await countUnreadMessage(targetUserid);
-    postgres.em.persist(recipient);
-    await postgres.em.flush();
-  }
+  await syncUnreadMessageCount(targetUserid);
 
   ctx.status = Status.OK;
   ctx.body = { error: 0 };

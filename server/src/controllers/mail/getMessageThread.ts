@@ -4,10 +4,10 @@ import { User } from "../../database/models/user.model.js";
 import type { KoaController } from "../../utils/KoaController.js";
 import { postgres } from "../../server.js";
 import { GetMessageSchema } from "./zod/GetMessageSchema.js";
-import { countUnreadMessage } from "../../services/mail/countUnreadMessage.js";
 import { findUserMessages } from "../../services/mail/findUserMessages.js";
 import { Message } from "../../database/models/message.model.js";
 import { FilterFrontendKeys } from "../../utils/FrontendKey.js";
+import { syncUnreadMessageCount } from "../../services/mail/syncUnreadMessageCount.js";
 
 /**
  * Controller to get multiple messages with single threadid.
@@ -20,8 +20,6 @@ import { FilterFrontendKeys } from "../../utils/FrontendKey.js";
 export const getMessageThread: KoaController = async (ctx) => {
   try {
     const user: User = ctx.authUser;
-    await postgres.em.populate(user, ["save"], { fields: ["save.unreadmessages"] });
-    const userSave = user.save;
 
     const { threadid } = GetMessageSchema.parse(ctx.request.body);
 
@@ -29,32 +27,26 @@ export const getMessageThread: KoaController = async (ctx) => {
     const hasUnreadMessage = messages.some((message) => message.unread === 1);
 
     if (hasUnreadMessage) {
+      await postgres.em.nativeUpdate(
+        Message,
+        { threadid, userid: user.userid, userUnread: 1 },
+        { userUnread: 0 },
+      );
+      await postgres.em.nativeUpdate(
+        Message,
+        { threadid, targetid: user.userid, targetUnread: 1 },
+        { targetUnread: 0 },
+      );
+
       messages.forEach((message) => {
-        if (message.userid === user.userid) {
-          message.userUnread = 0;
-          message.unread = 0;
-        } else {
-          message.targetUnread = 0;
-          message.unread = 0;
-        }
+        if (message.userid === user.userid) message.userUnread = 0;
+        else message.targetUnread = 0;
+        message.unread = 0;
       });
-
-      postgres.em.persist(messages);
-      await postgres.em.flush();
-
     }
 
-    // Reconcile the save counter even when this thread no longer has unread messages.
-    // A previous request could have marked messages read before failing to update the
-    // counter, leaving the in-game notification badge stuck until the next base load.
-    if (userSave) {
-      const count = await countUnreadMessage(user.userid);
-      if (userSave.unreadmessages !== count) {
-        userSave.unreadmessages = count;
-        postgres.em.persist(userSave);
-        await postgres.em.flush();
-      }
-    }
+    // Reconcile every copy, even when this thread was already read.
+    await syncUnreadMessageCount(user.userid);
 
     const thread = Object.fromEntries(
       messages.map((message: Message) => [

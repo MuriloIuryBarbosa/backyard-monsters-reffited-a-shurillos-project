@@ -9,16 +9,15 @@ import { postgres } from "../../server.js";
 import { Message } from "../../database/models/message.model.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { findOrCreateThread } from "../../services/mail/findOrCreateThread.js";
-import { countUnreadMessage } from "../../services/mail/countUnreadMessage.js";
 import { handleTruceRequest } from "../../services/mail/handleTruceRequest.js";
 import { handleTruceResponse } from "../../services/mail/handleTruceResponse.js";
 import { handleMigrateInvite, handleMigrateRevoke, type InviteRecipient } from "../../services/mail/handleMigrateInvite.js";
 import { mailboxErr } from "../../errors/errors.js";
 import { logger } from "../../utils/logger.js";
+import { syncUnreadMessageCount } from "../../services/mail/syncUnreadMessageCount.js";
 
 const RECIPIENT_FIELDS = [
   "blockedUsers",
-  "save.unreadmessages",
   "save.mapversion",
 ] as const;
 
@@ -125,11 +124,7 @@ export const sendMessage: KoaController = async (ctx) => {
     postgres.em.persist(thread);
     await postgres.em.flush();
 
-    const count = await countUnreadMessage(messageTargetId);
-
-    recipient.save.unreadmessages = count;
-    postgres.em.persist(recipient);
-    await postgres.em.flush();
+    await syncUnreadMessageCount(messageTargetId);
 
     ctx.status = Status.OK;
     ctx.body = {

@@ -45,12 +45,13 @@ package com.monsters.mailbox {
 
         public function displayData(...rest):void {
             var _loc2_:Contact = null;
-            var _loc3_:String = null;
+            var _loc3_:String = "";
+            var otherUserId:int = this.data.userid == LOGIN._playerID ? int(this.data.targetid) : int(this.data.userid);
             if (this.data.userid == LOGIN._playerID) {
-                _loc2_ = Contact.contactWithUserId(this.data.targetid);
+                _loc2_ = Contact.contactWithUserId(otherUserId);
             }
             else {
-                _loc2_ = Contact.contactWithUserId(this.data.userid);
+                _loc2_ = Contact.contactWithUserId(otherUserId);
             }
             if (this.isAdmin) {
                 _loc2_ = Contact.contactWithUserId(this.data.userid, true);
@@ -61,7 +62,7 @@ package com.monsters.mailbox {
                 sender_txt.htmlText += _loc2_.firstname + _loc3_;
             }
             else {
-                this.firstname = "";
+                this.firstname = "Jogador " + otherUserId;
             }
             bg_mc.gotoAndStop("white");
             if (this.isAdmin) {

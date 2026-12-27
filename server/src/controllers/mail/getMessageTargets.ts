@@ -65,16 +65,23 @@ export const getMessageTargets: KoaController = async (ctx) => {
     );
 
     const targets: TargetUsers = Object.fromEntries(
-      users.map((target) => [
-        target.userid,
-        {
-          friend: friendIds.has(target.userid) ? 1 : 0,
-          mapver: target.save?.mapversion ?? MapRoomVersion.V1,
-          first_name: target.username?.trim() || `Jogador ${target.userid}`,
-          last_name: target.last_name ?? "",
-          pic_square: target.pic_square,
-        },
-      ])
+      users.map((target) => {
+        const username = target.username?.trim();
+        const firstName = username && !/^(null|undefined)$/i.test(username)
+          ? username
+          : `Jogador ${target.userid}`;
+
+        return [
+          target.userid,
+          {
+            friend: friendIds.has(target.userid) ? 1 : 0,
+            mapver: target.save?.mapversion ?? MapRoomVersion.V1,
+            first_name: firstName,
+            last_name: target.last_name ?? "",
+            pic_square: target.pic_square,
+          },
+        ];
+      })
     );
 
     ctx.status = Status.OK;

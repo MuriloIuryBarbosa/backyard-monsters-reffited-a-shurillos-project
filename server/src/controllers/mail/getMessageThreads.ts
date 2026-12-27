@@ -9,6 +9,7 @@ import { Thread } from "../../database/models/thread.model.js";
 import { WorldMapCell } from "../../database/models/worldmapcell.model.js";
 import { FilterFrontendKeys } from "../../utils/FrontendKey.js";
 import { logger } from "../../utils/logger.js";
+import { Message } from "../../database/models/message.model.js";
 
 /** All the client needs of an offered outpost: which it is, and where to look at it. */
 const INVITED_CELL_FIELDS = ["baseid", "x", "y", "world"] as const;
@@ -43,6 +44,22 @@ export const getMessageThreads: KoaController = async (ctx) => {
       return thread.lastMessage && !blockedUsers.has(targetUser);
     });
 
+    const threadIds = filteredThreads.map((thread) => thread.threadid);
+    const unreadMessages = threadIds.length
+      ? await postgres.em.find(
+        Message,
+        {
+          threadid: { $in: threadIds },
+          $or: [
+            { userid: user.userid, userUnread: 1 },
+            { targetid: user.userid, targetUnread: 1 },
+          ],
+        },
+        { fields: ["threadid"] },
+      )
+      : [];
+    const unreadThreadIds = new Set(unreadMessages.map((message) => message.threadid));
+
     // Only an open invitation needs its outpost
     const invitedBaseids = filteredThreads.flatMap((thread) => {
       const baseid = thread.migrate_baseid;
@@ -63,7 +80,7 @@ export const getMessageThreads: KoaController = async (ctx) => {
       const lastMessage = thread.lastMessage;
       const isSender = lastMessage.userid === user.userid;
 
-      lastMessage.selectUnread(user.userid);
+      lastMessage.unread = unreadThreadIds.has(thread.threadid) ? 1 : 0;
 
       lastMessage.messageid = index.toString();
       lastMessage.messagecount = thread.messagecount;

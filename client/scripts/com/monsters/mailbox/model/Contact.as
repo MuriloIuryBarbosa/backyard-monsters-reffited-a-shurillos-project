@@ -19,9 +19,13 @@ package com.monsters.mailbox.model {
 
         public function Contact(param1:String, param2:Object, param3:Boolean = false) {
             super();
+            var firstName:String = param2.first_name == null ? "" : String(param2.first_name).replace(/^\s+|\s+$/g, "");
             this.userid = int(param1);
-            this.firstname = param2.first_name;
-            this.lastname = param2.last_name;
+            if (firstName.length == 0 || firstName.toLowerCase() == "null" || firstName.toLowerCase() == "undefined") {
+                firstName = "Jogador " + param1;
+            }
+            this.firstname = firstName;
+            this.lastname = param2.last_name == null ? "" : String(param2.last_name);
             this.pic = param2.pic_square;
             if (!param3 && !contactWithUserId(this.userid)) {
                 contacts.push(this);
