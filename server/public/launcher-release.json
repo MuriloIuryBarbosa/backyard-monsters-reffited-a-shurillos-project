@@ -1,14 +1,14 @@
 {
-  "tag_name": "launcher-v1.23.5",
+  "tag_name": "launcher-v1.23.6",
   "draft": false,
   "prerelease": false,
   "assets": [
     {
       "name": "Quintal-dos-Monstros-Setup.exe",
       "state": "uploaded",
-      "size": 14499328,
-      "digest": "sha256:7fd9d584b66a101d155b5c68900ff85a44aef56a1f03a14554cbd9b5c1b3dee2",
-      "browser_download_url": "https://github.com/MuriloIuryBarbosa/backyard-monsters-reffited-a-shurillos-project/releases/download/launcher-v1.23.5/Quintal-dos-Monstros-Setup.exe"
+      "size": 14498816,
+      "digest": "sha256:29c6bf73f8cec77d20580c9d2827618c1e2cdd4a51d77503eb48650a2b69a547",
+      "browser_download_url": "https://github.com/MuriloIuryBarbosa/backyard-monsters-reffited-a-shurillos-project/releases/download/launcher-v1.23.6/Quintal-dos-Monstros-Setup.exe"
     }
   ]
 }
