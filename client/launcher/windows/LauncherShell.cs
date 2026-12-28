@@ -21,6 +21,7 @@ internal sealed partial class LauncherForm
     private readonly ComboBox registerLanguage = Choices(Languages);
     private Button homeNav;
     private Button friendsNav;
+    private Button invitesNav;
     private Button modNav;
     private Button accountNav, shopNav;
     private Button[] navigation;
@@ -54,17 +55,8 @@ internal sealed partial class LauncherForm
         menu.Padding = new Padding(14, 4, 0, 4);
         var brand = new Panel { Dock = DockStyle.Top, Height = 62, BackColor = LauncherTheme.Rail };
         homeNav = Button("Início", () => ShowView(home, homeNav));
-        friendsNav = AsyncButton("Amigos", async delegate
-        {
-            if (account == null)
-            {
-                ShowView(home, homeNav);
-                Note("Entre no painel para acessar suas amizades.", true);
-                return;
-            }
-            ShowView(friendsTab, friendsNav);
-            await LoadFriends();
-        });
+        friendsNav = AsyncButton("Amigos", () => OpenFriendsView(FriendView.Friends));
+        invitesNav = AsyncButton("Convidar amigos", () => OpenFriendsView(FriendView.Invites));
         chatNav = Button("Chat", () => ShowView(chatTab, chatNav));
         modNav = AsyncButton("Moderação", async delegate
         {
@@ -96,11 +88,12 @@ internal sealed partial class LauncherForm
         SetNavigationIcon(rankingNav, NavigationIcon.Ranking);
         SetNavigationIcon(attackNav, NavigationIcon.Attack);
         SetNavigationIcon(friendsNav, NavigationIcon.Friends);
+        SetNavigationIcon(invitesNav, NavigationIcon.Friends);
         SetNavigationIcon(chatNav, NavigationIcon.Chat);
         SetNavigationIcon(newsNav, NavigationIcon.News);
         SetNavigationIcon(shopNav, NavigationIcon.Shiny);
         SetNavigationIcon(modNav, NavigationIcon.Shield);
-        navigation = new[] { homeNav, friendsNav, chatNav, rankingNav, attackNav, newsNav, accountNav, shopNav, modNav };
+        navigation = new[] { homeNav, friendsNav, invitesNav, chatNav, rankingNav, attackNav, newsNav, accountNav, shopNav, modNav };
         sidebarIdentity.Width = 124;
         sidebarIdentity.AutoEllipsis = true;
         sidebarIdentity.AutoSize = false;
@@ -117,7 +110,7 @@ internal sealed partial class LauncherForm
         navigationGroups = new[] { NavigationGroup("JOGO"), NavigationGroup("COMUNIDADE"),
             NavigationGroup("CONTA"), NavigationGroup("GESTÃO") };
         AddNavigationGroup(menu, navigationGroups[0], homeNav, rankingNav, attackNav);
-        AddNavigationGroup(menu, navigationGroups[1], friendsNav, chatNav, newsNav);
+        AddNavigationGroup(menu, navigationGroups[1], friendsNav, invitesNav, chatNav, newsNav);
         AddNavigationGroup(menu, navigationGroups[2], shopNav);
         AddNavigationGroup(menu, navigationGroups[3], modNav);
         var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true };

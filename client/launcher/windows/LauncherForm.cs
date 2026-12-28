@@ -317,7 +317,16 @@ internal sealed partial class LauncherForm : Form
         }));
         toolbar.Controls.Add(AsyncButton("Gerenciar convites", () => OpenFriendsView(FriendView.Invites)));
         toolbar.Controls.Add(AsyncButton("Atualizar", LoadFriends));
-        friendGroup.SelectedIndexChanged += async delegate { if (account != null && !busy) await Perform(LoadFriends); };
+        friendGroup.SelectedIndexChanged += async delegate
+        {
+            if (currentView == friendsTab)
+            {
+                bool invites = (FriendView)friendGroup.SelectedIndex == FriendView.Invites;
+                LauncherTheme.Navigation(friendsNav, !invites);
+                LauncherTheme.Navigation(invitesNav, invites);
+            }
+            if (account != null && !busy) await Perform(LoadFriends);
+        };
 
         var actions = Flow(false);
         friendProfileButton = AsyncButton("Ver perfil", ViewSelectedFriendProfile);
@@ -1153,7 +1162,7 @@ internal sealed partial class LauncherForm : Form
     private async Task OpenFriendsView(FriendView view)
     {
         if (account == null) return;
-        ShowView(friendsTab, friendsNav);
+        ShowView(friendsTab, view == FriendView.Invites ? invitesNav : friendsNav);
         friendGroup.SelectedIndex = (int)view;
         if (view == FriendView.Search)
         {

@@ -16,6 +16,8 @@ A [página do Quintal dos Monstros](https://vps75388.publiccloud.com.br/quintal-
 
 O launcher mostra **Buscando atualizações** enquanto consulta o manifesto da versão estável na VPS e usa a API do GitHub como alternativa. Ele também verifica a disponibilidade antes de iniciar uma sessão em **Jogar no Flash**. Quando encontra uma versão mais recente, baixa o instalador, verifica a versão e o SHA-256 informado pelo GitHub e atualiza o launcher e o cliente do jogo. A versão instalada continua disponível se uma atualização falhar.
 
+Para compartilhar seu convite, entre na conta e selecione **Convidar amigos** no menu do launcher. No painel web, os convites ficam em **Amigos**.
+
 A atualização automática está disponível a partir da versão **1.3.0**. Quem usa uma versão anterior precisa instalar a versão atual pelo link acima uma vez.
 
 ## Comunidade e jogo
