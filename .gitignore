@@ -38,6 +38,9 @@ server/public/play/ruffle/
 # IDE / editor
 .idea
 .DS_Store
+Thumbs.db
+desktop.ini
+ehthumbs.db
 
 # Documentation / misc
 CLAUDE.md
