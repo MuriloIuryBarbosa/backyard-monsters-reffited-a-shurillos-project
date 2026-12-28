@@ -39,8 +39,12 @@ test("referrals, public status and rankings use PostgreSQL correctly", async () 
     for (const sql of migration.getQueries()) await conn.execute(sql);
     const em = db.em.fork();
     mock.module("../src/server.js", () => ({ postgres: { em }, redis: {} }));
-    const { applyReferralReward, getReferralManagement, updateReferralSettings } = await import("../src/services/launcher/referrals.js");
+    const { applyReferralReward, getReferralInvite, getReferralManagement, updateReferralSettings } = await import("../src/services/launcher/referrals.js");
     const { launcherAllianceRanking, launcherOutpostRanking, launcherServerStatus } = await import("../src/services/launcher/community.js");
+    const invite = await getReferralInvite(8);
+    expect(invite.code).toMatch(/^[A-Z0-9]{8}$/);
+    expect(new URL(invite.inviteLink).searchParams.get("convite")).toBe(invite.code);
+    expect((await getReferralInvite(8)).code).toBe(invite.code);
     expect((await launcherAllianceRanking(1)).alliances).toEqual([
       { id: 1, name: "Primeira", mapVersion: 3, members: 4, points: "5000", position: 1 },
       { id: 3, name: "Empatada", mapVersion: 3, members: 3, points: "5000", position: 1 },

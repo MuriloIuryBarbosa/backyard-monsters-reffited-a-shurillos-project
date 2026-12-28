@@ -1,4 +1,4 @@
-import { createFriendsView } from "./friends.js?v=7";
+import { createFriendsView } from "./friends.js?v=8";
 import { communityViews } from "./panel-community.js?v=14";
 import { createChatFeed } from "./panel-chat.js?v=2";
 import { moderationViews } from "./panel-moderation.js?v=10";

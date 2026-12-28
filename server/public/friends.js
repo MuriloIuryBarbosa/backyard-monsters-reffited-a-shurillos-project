@@ -286,6 +286,11 @@ export function createFriendsView({ api, button, feedback, showError, openProfil
     void refresh();
   });
 
+  document.querySelector("#generate-friend-invite").addEventListener("click", () => {
+    feedback();
+    void loadReferral();
+  });
+
   copyCode.addEventListener("click", async () => {
     try {
       await copyField(referralCode, "Código de convite copiado.");

@@ -320,7 +320,7 @@ website.post("/logout", sameOrigin, websiteAuth, async (ctx) => {
 
 website.get("/friends", websiteAuth, getFriends);
 website.get("/friends/referral", websiteAuth, async (ctx) => {
-  ctx.body = await getReferralInvite(ctx.authUser.userid, ctx.origin);
+  ctx.body = await getReferralInvite(ctx.authUser.userid);
 });
 website.get("/friends/incoming", websiteAuth, friendInboxLimiter, async (ctx) => {
   const { incoming } = await getFriendList(ctx.authUser, true);

@@ -371,7 +371,8 @@ internal sealed partial class LauncherForm : Form
         linkRow.Controls.Add(LauncherTheme.Field(referralLinkField, 660));
         linkRow.Controls.Add(copyInviteLinkButton);
         referralContent.Controls.AddRange(new Control[] {
-            referralTitle, referralPromotion, Caption("Código de convite"), codeRow,
+            referralTitle, referralPromotion, Caption("Seu convite é permanente e pode ser compartilhado várias vezes."),
+            AsyncButton("Gerar convite", LoadReferralInvite), Caption("Código de convite"), codeRow,
             Caption("Link para convite"), linkRow, referralSummary,
         });
         referralPanel.Controls.Add(referralContent);

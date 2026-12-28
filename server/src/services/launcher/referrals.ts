@@ -6,6 +6,7 @@ import { ClientSafeError } from "../../middleware/clientSafeError.js";
 import { postgres } from "../../server.js";
 import type { PostgresEM } from "../../types/PostgresEM.js";
 import { User } from "../../database/models/user.model.js";
+import { publicServerUrl } from "../../config/publicServerUrl.js";
 import z from "zod";
 
 const CODE_LENGTH = 8;
@@ -75,7 +76,7 @@ export async function ensureReferralCode(em: PostgresEM, userId: number): Promis
   return fail(Status.INTERNAL_SERVER_ERROR, "Nao foi possivel gerar o codigo de convite agora.");
 }
 
-export async function getReferralInvite(userId: number, origin: string) {
+export async function getReferralInvite(userId: number) {
   return postgres.em.transactional(async (em) => {
     const code = await ensureReferralCode(em, userId);
     const [stats] = await em.execute<ReferralInviteStats[]>(`
@@ -84,14 +85,13 @@ export async function getReferralInvite(userId: number, origin: string) {
       WHERE inviter_user_id = ?`, [userId]);
     const settings = await getReferralSettings(em);
 
-    const baseOrigin = origin.replace(/\/$/, "");
     return {
       code,
       reward: settings.enabled ? settings.amount : 0,
       enabled: settings.enabled,
       invites: stats?.invites ?? 0,
       shinyEarned: stats?.shinyEarned ?? 0,
-      inviteLink: `${baseOrigin}/painel/?convite=${code}#cadastro`,
+      inviteLink: `${publicServerUrl()}/painel/?convite=${code}#cadastro`,
     };
   });
 }

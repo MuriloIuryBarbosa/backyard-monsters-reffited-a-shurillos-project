@@ -8,9 +8,16 @@ let enabled: boolean;
 let amount: number;
 let duplicate: boolean;
 let pendingAmount: string;
+let inviteCode: string | null;
 let statements: { sql: string; args: unknown[] }[];
 const execute = mock(async (sql: string, args: unknown[] = []) => {
   statements.push({ sql, args });
+  if (sql.includes("SELECT code FROM bym.launcher_referral_code")) return inviteCode ? [{ code: inviteCode }] : [];
+  if (sql.includes("INSERT INTO bym.launcher_referral_code")) {
+    inviteCode = args[1] as string;
+    return [{ code: inviteCode }];
+  }
+  if (sql.includes('AS "shinyEarned"')) return [{ invites: 0, shinyEarned: 0 }];
   if (sql.includes('AS "saveId"')) return [{ userId: 7, saveId, credits: saveId === null ? null : 100 }];
   if (sql.includes("FROM bym.launcher_referral_settings")) return [{ enabled, amount, revision: 1 }];
   if (sql.includes("AS pending")) return [{ pending: pendingAmount, initial: 1000 }];
@@ -18,8 +25,10 @@ const execute = mock(async (sql: string, args: unknown[] = []) => {
   if (sql.includes("UPDATE bym.save")) return [{ basesaveid: saveId }];
   return [];
 });
-mock.module("../src/server.js", () => ({ postgres: { em: { execute } }, redis: {} }));
-const { applyReferralReward, referralSettingsSchema } = await import("../src/services/launcher/referrals.js");
+mock.module("../src/server.js", () => ({ postgres: { em: {
+  execute, transactional: async (fn: (tx: { execute: typeof execute }) => unknown) => fn({ execute }),
+} }, redis: {} }));
+const { applyReferralReward, getReferralInvite, referralSettingsSchema } = await import("../src/services/launcher/referrals.js");
 const em = { execute } as PostgresEM;
 
 beforeEach(() => {
@@ -28,7 +37,24 @@ beforeEach(() => {
   amount = 5000;
   duplicate = false;
   pendingAmount = "0";
+  inviteCode = null;
   statements = [];
+});
+
+test("generates a reusable invite using the configured public origin without a request Origin header", async () => {
+  const previous = process.env.SERVER_URL;
+  process.env.SERVER_URL = "https://jogo.example.test";
+  try {
+    const first = await getReferralInvite(7);
+    expect(first.code).toMatch(/^[A-Z0-9]{8}$/);
+    expect(first.inviteLink).toBe(`https://jogo.example.test/painel/?convite=${first.code}#cadastro`);
+    const second = await getReferralInvite(7);
+    expect(second.code).toBe(first.code);
+    expect(statements.filter(row => row.sql.includes("INSERT INTO bym.launcher_referral_code"))).toHaveLength(1);
+  } finally {
+    if (previous === undefined) delete process.env.SERVER_URL;
+    else process.env.SERVER_URL = previous;
+  }
 });
 
 test("referral credits the configured amount only once", async () => {
