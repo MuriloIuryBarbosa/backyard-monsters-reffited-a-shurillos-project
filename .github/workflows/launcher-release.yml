@@ -1,0 +1,158 @@
+name: Build and publish launcher release
+
+on:
+  push:
+    tags:
+      - 'launcher-v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: launcher-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-publish:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out tagged source
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Set up Java 8 for Apache Flex
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '8'
+
+      - name: Download Apache Flex SDK
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $archive = Join-Path $env:RUNNER_TEMP 'apache-flex-sdk-4.16.1-bin.zip'
+          $destination = Join-Path $env:RUNNER_TEMP 'apache-flex-sdk'
+          Invoke-WebRequest -Uri 'https://downloads.apache.org/flex/4.16.1/binaries/apache-flex-sdk-4.16.1-bin.zip' -OutFile $archive
+          Expand-Archive -LiteralPath $archive -DestinationPath $destination -Force
+          $compiler = Get-ChildItem -LiteralPath $destination -Filter 'mxmlc.jar' -File -Recurse | Select-Object -First 1
+          if (-not $compiler) { throw 'O Flex SDK baixado não contém lib/mxmlc.jar.' }
+          $sdkRoot = $compiler.Directory.Parent.FullName
+          if (-not (Test-Path -LiteralPath (Join-Path $sdkRoot 'frameworks'))) { throw 'A pasta frameworks não foi encontrada no Flex SDK.' }
+          "FLEX_SDK_ROOT=$sdkRoot" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Build and verify installer
+        shell: pwsh
+        env:
+          BYMR_PUBLIC_ORIGIN: https://vps75388.publiccloud.com.br
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Get-Content -LiteralPath 'client/launcher/windows/version.txt' -Raw).Trim()
+          $expectedTag = "launcher-v$version"
+          if ($env:GITHUB_REF_NAME -ne $expectedTag) { throw "A tag $env:GITHUB_REF_NAME não corresponde à versão $expectedTag." }
+          $java = (Get-Command java -ErrorAction Stop).Source
+          bun client/launcher/windows/build-windows.mjs $env:FLEX_SDK_ROOT $java $env:GITHUB_WORKSPACE
+          if ($LASTEXITCODE -ne 0) { throw "O build do launcher terminou com código $LASTEXITCODE." }
+
+          $source = Join-Path $env:GITHUB_WORKSPACE "bin/launcher/Quintal-dos-Monstros-Setup-v$version.exe"
+          $releaseAsset = Join-Path $env:RUNNER_TEMP 'Quintal-dos-Monstros-Setup.exe'
+          if (-not (Test-Path -LiteralPath $source)) { throw 'O instalador compilado não foi encontrado.' }
+          Copy-Item -LiteralPath $source -Destination $releaseAsset
+          $manifestPath = Join-Path $env:GITHUB_WORKSPACE "bin/launcher/launcher-release-v$version.json"
+          $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+          $asset = $manifest.assets | Where-Object { $_.name -eq 'Quintal-dos-Monstros-Setup.exe' } | Select-Object -First 1
+          $file = Get-Item -LiteralPath $releaseAsset
+          $sha256 = (Get-FileHash -LiteralPath $releaseAsset -Algorithm SHA256).Hash.ToLowerInvariant()
+          if (-not $asset -or $asset.size -ne $file.Length -or $asset.digest -ne "sha256:$sha256") {
+            throw 'Tamanho ou SHA-256 do instalador não corresponde ao manifesto gerado pelo build.'
+          }
+          "Instalador validado: $($file.Length) bytes, SHA-256 $sha256"
+
+      - name: Publish verified stable release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_API_URL: ${{ github.api_url }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          @'
+          import { createHash } from 'node:crypto';
+          import { readFile } from 'node:fs/promises';
+
+          const repo = process.env.GITHUB_REPOSITORY;
+          const tag = process.env.GITHUB_REF_NAME;
+          const api = process.env.GITHUB_API_URL;
+          const installer = `${process.env.RUNNER_TEMP}/Quintal-dos-Monstros-Setup.exe`;
+          const name = 'Quintal-dos-Monstros-Setup.exe';
+          const bytes = await readFile(installer);
+          const digest = `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
+          const headers = {
+            Accept: 'application/vnd.github+json',
+            Authorization: `Bearer ${process.env.GH_TOKEN}`,
+            'X-GitHub-Api-Version': '2022-11-28',
+          };
+
+          async function request(path, method = 'GET', body) {
+            const response = await fetch(`${api}${path}`, {
+              method,
+              headers: { ...headers, ...(body && { 'Content-Type': 'application/json' }) },
+              body: body && JSON.stringify(body),
+              redirect: 'error',
+              signal: AbortSignal.timeout(30_000),
+            });
+            if (!response.ok) throw new Error(`${method} ${path}: HTTP ${response.status} ${await response.text()}`);
+            return response.status === 204 ? null : response.json();
+          }
+
+          let release;
+          try {
+            release = await request(`/repos/${repo}/releases/tags/${encodeURIComponent(tag)}`);
+            if (!release.draft) throw new Error(`A release estável ${tag} já existe; nenhum asset foi substituído.`);
+          } catch (error) {
+            if (!String(error).includes('HTTP 404')) throw error;
+            release = await request(`/repos/${repo}/releases`, 'POST', {
+              tag_name: tag,
+              name: `Quintal dos Monstros ${tag.replace('launcher-v', 'v')}`,
+              body: 'Launcher Windows com o cliente do jogo atualizado.',
+              draft: true,
+              prerelease: false,
+            });
+          }
+
+          for (const asset of release.assets ?? []) {
+            if (asset.name === name) await request(`/repos/${repo}/releases/assets/${asset.id}`, 'DELETE');
+          }
+
+          const uploadUrl = release.upload_url.replace(/\{.*$/, '') + `?name=${encodeURIComponent(name)}`;
+          const uploaded = await fetch(uploadUrl, {
+            method: 'POST',
+            headers: { ...headers, 'Content-Type': 'application/octet-stream' },
+            body: bytes,
+            redirect: 'error',
+            signal: AbortSignal.timeout(120_000),
+          });
+          if (!uploaded.ok) throw new Error(`Upload do instalador: HTTP ${uploaded.status} ${await uploaded.text()}`);
+          const asset = await uploaded.json();
+          if (asset.name !== name || asset.size !== bytes.length || (asset.digest && asset.digest !== digest)) {
+            throw new Error('A release recebeu um instalador com nome, tamanho ou SHA-256 diferente do build.');
+          }
+
+          let verified = false;
+          for (let attempt = 0; attempt < 10; attempt++) {
+            const current = await request(`/repos/${repo}/releases/assets/${asset.id}`);
+            if (current.state === 'uploaded' && current.size === bytes.length && current.digest === digest) {
+              verified = true;
+              break;
+            }
+            await new Promise(resolve => setTimeout(resolve, 3000));
+          }
+          if (!verified) throw new Error('O GitHub não confirmou o SHA-256 do asset; release mantida como rascunho.');
+
+          await request(`/repos/${repo}/releases/${release.id}`, 'PATCH', { draft: false, prerelease: false, make_latest: 'true' });
+          console.log(`Release ${tag} publicada com ${bytes.length} bytes e ${digest}.`);
+          '@ | node --input-type=module
+          if ($LASTEXITCODE -ne 0) { throw "A publicação da release terminou com código $LASTEXITCODE." }
