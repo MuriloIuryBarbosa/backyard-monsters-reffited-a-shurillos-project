@@ -1,0 +1,32 @@
+[Unit]
+Description=BYMR infrastructure Docker and system security observations
+After=docker.service systemd-journald.service
+
+[Service]
+Type=simple
+Group=bymr-infra-data
+Environment=INFRA_OUTPUT_DIR=/var/lib/bymr-infrastructure/restricted
+Environment=INFRA_KEY_FILE=%d/key
+EnvironmentFile=-/etc/bymr-infrastructure/restricted.env
+LoadCredential=key:/etc/bymr-infrastructure/key
+ExecStart=/opt/bymr-infrastructure/bun /opt/bymr-infrastructure/collector.js restricted
+Restart=on-failure
+RestartSec=20s
+UMask=0027
+Nice=12
+CPUQuota=25%
+MemoryMax=192M
+TasksMax=48
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_NET_ADMIN CAP_AUDIT_READ
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=true
+ProtectControlGroups=true
+PrivateTmp=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+ReadWritePaths=/var/lib/bymr-infrastructure/restricted
+
+[Install]
+WantedBy=multi-user.target

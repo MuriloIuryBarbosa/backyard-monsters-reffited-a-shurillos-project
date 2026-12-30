@@ -258,6 +258,7 @@ internal sealed partial class LauncherForm : Form
         playButton.Visible = user != null;
         SetNavigationVisibility(user != null);
         roleChangeButton.Visible = CanManageRoles;
+        ResetInfrastructure();
         RefreshAccountSettings();
         SetFriendNotifications(user != null);
         ResetNotifications();
@@ -1246,6 +1247,7 @@ internal sealed partial class LauncherForm : Form
         closing.Dispose();
         if (activeHandoff != null) activeHandoff.Dispose();
         overviewTimer.Dispose();
+        infrastructureTimer.Dispose();
         DisposeCarousel();
         publicHomeApi.Dispose();
         incomingFriendsTimer.Dispose();

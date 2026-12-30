@@ -1,0 +1,25 @@
+services:
+  web:
+    environment:
+      INFRA_SNAPSHOT_DIR: /run/bymr-infrastructure/snapshots
+      INFRA_KEY_FILE: /run/secrets/bymr-infrastructure-key
+    group_add:
+      - '${INFRA_READ_GID:?Set the snapshot reader group ID}'
+    env_file:
+      - path: ${INFRA_SERVER_ENV_FILE:-/etc/bymr-infrastructure/api.env}
+        required: false
+    volumes:
+      - type: bind
+        source: ${INFRA_HOST_SNAPSHOT_DIR:-/var/lib/bymr-infrastructure}
+        target: /run/bymr-infrastructure/snapshots
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: z
+    secrets:
+      - source: infrastructure-key
+        target: bymr-infrastructure-key
+
+secrets:
+  infrastructure-key:
+    file: ${INFRA_HOST_KEY_FILE:-/etc/bymr-infrastructure/key}

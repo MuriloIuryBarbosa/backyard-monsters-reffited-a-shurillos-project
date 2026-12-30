@@ -50,6 +50,7 @@ import { changeNewsArticle, createNewsDraft, launcherNews, moderationNews, newsC
 import { carouselRevisionSchema, carouselSlotSchema, carouselUpdateSchema, launcherCarousel, launcherCarouselImage, updateCarouselSlot } from "./services/launcher/carousel.js";
 import { getReferralInvite, getReferralManagement, referralSettingsSchema, updateReferralSettings } from "./services/launcher/referrals.js";
 import { browserAccountLifetimeMs, browserDeviceHash, forgetBrowserAccount, listBrowserAccounts, newBrowserDevice, rememberBrowserAccount, rememberedBrowserUser } from "./services/launcher/browserAccounts.js";
+import { registerInfrastructureRoutes } from "./services/infrastructure/routes.js";
 
 const website = new Router({ prefix: "/account" });
 const SESSION_COOKIE = "bymr_website";
@@ -418,6 +419,8 @@ website.patch("/moderation/news/:id", sameOrigin, websiteAuth, moderatorOnly, as
 website.get("/moderation/database", websiteAuth, moderatorOnly, publicReadLimiter, async (ctx) => {
   ctx.body = await moderationDatabaseOverview();
 });
+
+registerInfrastructureRoutes(website, websiteAuth);
 
 website.get("/moderation/database/yards", websiteAuth, moderatorOnly, publicReadLimiter, async (ctx) => {
   ctx.body = await moderationYards(rankingPage.parse(ctx.query.page));

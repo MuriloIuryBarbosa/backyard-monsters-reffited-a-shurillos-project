@@ -229,3 +229,24 @@
   .ranking-table td:nth-child(n+3)::before { content: attr(data-label); color: var(--muted); font-size: .75rem; }
   .ranking-table td:last-child { grid-column: auto; }
 }
+.infra-controls { display: flex; flex-wrap: wrap; align-items: end; gap: .8rem; }
+.infra-controls > label { min-width: min(10rem, 100%); flex: 1 1 10rem; }
+.infra-controls label:has(input[type="checkbox"]) { display: flex; flex-direction: row; align-items: center; gap: .6rem; }
+.infra-controls input[type="checkbox"] { width: auto; }
+.infra-controls [hidden] { display: none; }
+.infra-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: .75rem; }
+.infra-cards .panel-card { display: grid; gap: .4rem; min-width: 0; overflow-wrap: anywhere; }
+.infra-cards .panel-card[data-tone="ok"] { box-shadow: inset 0 3px #73d2b8; }
+.infra-cards .panel-card[data-tone="attention"] { box-shadow: inset 0 3px #e6b85f; }
+.infra-cards .panel-card[data-tone="critical"] { box-shadow: inset 0 3px #fd8c8c; }
+.infra-cards progress { width: 100%; accent-color: #73d2b8; }
+.infra-cards [data-tone="attention"] progress { accent-color: #e6b85f; }
+.infra-cards [data-tone="critical"] progress { accent-color: #fd8c8c; }
+.infra-table { display: grid; gap: .5rem; min-width: 0; }
+.infra-table td { overflow-wrap: anywhere; }
+.infra-table .table-scroll { max-width: 100%; }
+.infra-sort { font: inherit; text-align: left; color: inherit; background: transparent; border: 0; cursor: pointer; padding: .25rem 0; }
+.infra-table th[aria-sort="ascending"] .infra-sort::after { content: " ↑"; }
+.infra-table th[aria-sort="descending"] .infra-sort::after { content: " ↓"; }
+.infra-chart canvas { display: block; width: 100%; max-width: 100%; height: auto; }
+.infra-sources summary { cursor: pointer; }

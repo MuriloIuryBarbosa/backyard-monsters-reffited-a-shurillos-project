@@ -21,7 +21,7 @@ internal sealed partial class LauncherForm
     private Button databasePrevious, databaseNext;
     private DatabaseView databaseView;
     private int databasePage = 1;
-    private enum ModerationSection { Players, Overview, Yards, Gifts, Alliances, Events, Shiny, FanQuest, News, Carousel }
+    private enum ModerationSection { Players, Overview, Yards, Gifts, Alliances, Events, Shiny, FanQuest, News, Carousel, Infrastructure }
     private readonly Dictionary<ModerationSection, Button> moderationSections = new Dictionary<ModerationSection, Button>();
     private readonly TableLayoutPanel moderationOverview = new TableLayoutPanel { Dock = DockStyle.Fill,
         ColumnCount = 3, RowCount = 1, AutoScroll = true, Visible = false };
@@ -29,13 +29,14 @@ internal sealed partial class LauncherForm
 
     private void BuildModerationDatabase()
     {
-        var sections = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 5, RowCount = 4,
+        var sections = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 5, RowCount = 5,
             Padding = new Padding(8, 0, 0, 5), BackColor = LauncherTheme.Rail };
         for (int i = 0; i < 5; i++) sections.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20));
         sections.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
         sections.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
         sections.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
         sections.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+        sections.RowStyles.Add(new RowStyle(SizeType.Absolute, 0));
         var operations = NavigationGroup("GESTÃO DO SERVIDOR");
         var contentGroup = NavigationGroup("DADOS E PUBLICAÇÕES");
         operations.Dock = contentGroup.Dock = DockStyle.Fill;
@@ -61,6 +62,7 @@ internal sealed partial class LauncherForm
         AddModerationSection(sections, ModerationSection.Alliances, "Alianças", () => LoadDatabase(DatabaseView.Alliances, 1));
         AddModerationSection(sections, ModerationSection.News, "Publicações", () => OpenNewsManagement(1));
         AddModerationSection(sections, ModerationSection.Carousel, "Carrossel e loja", EditCarousel);
+        AddModerationSection(sections, ModerationSection.Infrastructure, "Infraestrutura", OpenInfrastructure);
 
         var tools = Flow(false);
         tools.Controls.Add(databaseTitle);
@@ -98,12 +100,15 @@ internal sealed partial class LauncherForm
         moderationContent.Controls.Add(shinyPanel);
         BuildModerationFanQuest();
         moderationContent.Controls.Add(fanQuestPanel);
+        BuildInfrastructure();
         var layout = new TableLayoutPanel { ColumnCount = 1, RowCount = 2, Dock = DockStyle.Fill };
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 132));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         layout.Controls.Add(sections, 0, 0);
         layout.Controls.Add(moderationContent, 0, 1);
         modTab.Controls.Add(layout);
+        infrastructureNavRow = sections.RowStyles[4];
+        infrastructureLayoutRow = layout.RowStyles[0];
         ShowModerationPlayers();
     }
 
@@ -117,7 +122,13 @@ internal sealed partial class LauncherForm
         button.Margin = new Padding(0, 0, 8, 0);
         moderationSections.Add(section, button);
         int index = moderationSections.Count - 1;
-        sections.Controls.Add(button, index % 5, index < 5 ? 1 : 3);
+        if (section == ModerationSection.Infrastructure)
+        {
+            sections.Controls.Add(button, 0, 4);
+            sections.SetColumnSpan(button, 5);
+            button.Visible = false;
+        }
+        else sections.Controls.Add(button, index % 5, index < 5 ? 1 : 3);
     }
 
     private void ShowModerationSurface(Panel panel, ModerationSection section)
@@ -128,6 +139,7 @@ internal sealed partial class LauncherForm
         eventsPanel.Visible = panel == eventsPanel;
         shinyPanel.Visible = panel == shinyPanel;
         fanQuestPanel.Visible = panel == fanQuestPanel;
+        infrastructurePanel.Visible = panel == infrastructurePanel;
         if (newsManagement.Parent == moderationContent) newsManagement.Visible = panel == newsManagement;
         if (currentView == modTab) this.section.Text = modNav.Text;
         panel.BringToFront();

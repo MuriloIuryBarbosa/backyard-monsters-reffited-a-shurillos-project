@@ -17,6 +17,12 @@ import type { Context } from "koa";
  */
 const byUser = (prefixKey: string) => async (ctx: Context) => `${prefixKey}|${ctx.authUser?.userid ?? ctx.ip}`;
 
+export const infrastructureLimiter = RateLimit.middleware({ interval: { min: 1 }, max: 60,
+  prefixKey: "infrastructure", keyGenerator: byUser("infrastructure"), handler: async (ctx: Context) => {
+    ctx.status = Status.TOO_MANY_REQUESTS;
+    ctx.body = { error: "Muitas consultas à infraestrutura. Aguarde um minuto." };
+  } });
+
 export const communityChatLimiter = RateLimit.middleware({
   interval: { min: 1 },
   max: 30,

@@ -1,0 +1,32 @@
+[Unit]
+Description=BYMR infrastructure host observations
+After=local-fs.target
+
+[Service]
+Type=simple
+User=bymr-infra
+Group=bymr-infra-data
+Environment=INFRA_OUTPUT_DIR=/var/lib/bymr-infrastructure/host
+Environment=INFRA_KEY_FILE=%d/key
+EnvironmentFile=-/etc/bymr-infrastructure/host.env
+LoadCredential=key:/etc/bymr-infrastructure/key
+ExecStart=/opt/bymr-infrastructure/bun /opt/bymr-infrastructure/collector.js host
+Restart=on-failure
+RestartSec=20s
+UMask=0027
+Nice=10
+CPUQuota=20%
+MemoryMax=160M
+TasksMax=32
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+ProtectKernelTunables=true
+ProtectControlGroups=true
+PrivateTmp=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+ReadWritePaths=/var/lib/bymr-infrastructure/host
+
+[Install]
+WantedBy=multi-user.target

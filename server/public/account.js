@@ -1,7 +1,7 @@
 import { createFriendsView } from "./friends.js?v=8";
 import { communityViews } from "./panel-community.js?v=14";
 import { createChatFeed } from "./panel-chat.js?v=2";
-import { moderationViews } from "./panel-moderation.js?v=10";
+import { moderationViews } from "./panel-moderation.js?v=11";
 import { mountCarousel, mountPublicCounters } from "./panel-carousel.js?v=1";
 
 const find = (selector) => document.querySelector(selector);
@@ -292,7 +292,8 @@ async function showAccountView() {
   const standard = ["conta", "amigos", "senha"];
   const current = accountUser && (standard.includes(view) || Object.hasOwn(communityViews, view) ||
     (moderator && view === "moderacao")) ? view : "inicio";
-  const modView = Object.hasOwn(moderationViews, argument) ? argument : "jogadores";
+  const infraAllowed = moderator && accountUser?.canManageRoles;
+  const modView = Object.hasOwn(moderationViews, argument) && (argument !== "infraestrutura" || infraAllowed) ? argument : "jogadores";
   readVisibleNotifications();
   find("#player-home").hidden = current !== "conta";
   find("#moderation").hidden = current !== "moderacao";
@@ -318,6 +319,7 @@ async function showAccountView() {
     else link.removeAttribute("aria-current");
   }
   for (const link of document.querySelectorAll("[data-mod]")) {
+    if (link.dataset.mod === "infraestrutura") link.hidden = !infraAllowed;
     if (link.dataset.mod === modView) link.setAttribute("aria-current", "true");
     else link.removeAttribute("aria-current");
   }
