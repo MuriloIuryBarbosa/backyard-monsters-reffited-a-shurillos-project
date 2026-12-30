@@ -1,13 +1,16 @@
 import type { Container, Data, Event, Port } from "./contract.js";
 import { cleanName, command, ipAddress, iso, lines, optional, safeText, scope } from "./probe.js";
 
-const format = [".Id", ".Name", ".Config.Image", ".Image", '(index .Config.Labels "com.docker.compose.project")',
-  '(index .Config.Labels "com.docker.compose.service")', '(index .Config.Labels "com.docker.compose.oneoff")',
-  ".State.Status", ".State.Health", ".Created", ".State.StartedAt", ".HostConfig.RestartPolicy.Name", ".RestartCount", ".State.ExitCode",
-  ".State.OOMKilled", ".HostConfig.Privileged", ".HostConfig.CapAdd", ".HostConfig.NetworkMode", ".HostConfig.PidMode",
-  ".HostConfig.PortBindings", ".Config.ExposedPorts", ".NetworkSettings.Networks", ".HostConfig.Memory", ".NetworkSettings.Ports"]
-  .map((field) => field === ".State.Health" ? "{{if .State.Health}}{{json .State.Health.Status}}{{else}}null{{end}}" : `{{json ${field}}}`)
-  .concat('{{range .Mounts}}{{if eq .Type "volume"}}{{json .Name}} {{end}}{{end}}').join("\t");
+const jsonField = (field: string) => `{{json ${field}}}`;
+const composeFields = ["project", "service", "oneoff"].map((label) =>
+  `{{with index .Config "Labels"}}{{json (index . "com.docker.compose.${label}")}}{{else}}null{{end}}`);
+const format = [...[".Id", ".Name", ".Config.Image", ".Image"].map(jsonField), ...composeFields,
+  jsonField(".State.Status"), '{{with index .State "Health"}}{{json (index . "Status")}}{{else}}null{{end}}',
+  ...[".Created", ".State.StartedAt", ".HostConfig.RestartPolicy.Name", ".RestartCount", ".State.ExitCode",
+  ".State.OOMKilled", ".HostConfig.Privileged", '(index .HostConfig "CapAdd")', ".HostConfig.NetworkMode", ".HostConfig.PidMode",
+  '(index .HostConfig "PortBindings")', '(index .Config "ExposedPorts")', '(index .NetworkSettings "Networks")',
+  ".HostConfig.Memory", '(index .NetworkSettings "Ports")'].map(jsonField),
+  '{{range index . "Mounts"}}{{if eq .Type "volume"}}{{json .Name}} {{end}}{{end}}'].join("\t");
 
 const jsonLines = (input: string) => lines(input).map((line) => JSON.parse(line) as Record<string, string>);
 const validId = (value: string) => /^[a-f0-9]{64}$/.test(value);
@@ -39,15 +42,17 @@ function portRows(bindings: Record<string, { HostIp: string; HostPort: string }[
 }
 
 let lastContainers: Container[] = [];
+let versions: { at: number; engine: string | null; compose: string | null } | undefined;
 export async function docker(): Promise<Data<"docker">> {
   const output = await command("docker", ["ps", "--all", "--quiet", "--no-trunc"]);
   const ids = lines(output).filter(validId).slice(0, 250);
-  const [engine, compose, inspection, stats] = await Promise.all([
-    optional(command("docker", ["version", "--format", "{{.Server.Version}}"])),
-    optional(command("docker", ["compose", "version", "--short"])),
-    ids.length ? command("docker", ["inspect", "--type", "container", "--format", format, ...ids], 4500, 1024 * 1024) : "",
-    ids.length ? optional(command("docker", ["stats", "--no-stream", "--no-trunc", "--format", "{{json .}}", ...ids], 6500)) : "",
-  ]);
+  const inspection = ids.length ? await command("docker", ["inspect", "--type", "container", "--format", format, ...ids], 4500, 1024 * 1024) : "";
+  const stats = ids.length ? await optional(command("docker", ["stats", "--no-stream", "--no-trunc", "--format", "{{json .}}", ...ids], 7500)) : "";
+  if (!versions || Date.now() - versions.at >= 300000) {
+    const engine = await optional(command("docker", ["version", "--format", "{{.Server.Version}}"]));
+    const compose = await optional(command("docker", ["compose", "version", "--short"]));
+    versions = { at: Date.now(), engine, compose };
+  }
   const byId = new Map(jsonLines(stats ?? "").map((entry) => [entry.ID, entry]));
   const containers = lines(inspection).flatMap((line): Container[] => {
     const fields = line.split("\t");
@@ -75,15 +80,15 @@ export async function docker(): Promise<Data<"docker">> {
       volumes: (fields[24]?.match(/"[\w.+:@-]+"/g) ?? []).flatMap((item) => cleanName(item.slice(1, -1)) ?? []).slice(0, 80) }];
   });
   lastContainers = containers;
-  return { engine, compose, containers, statsAvailable: stats !== null };
+  return { engine: versions.engine, compose: versions.compose, containers, statsAvailable: stats !== null };
 }
 
 export async function dockerInventory(): Promise<Data<"dockerInventory">> {
   const params = ["--format", "{{json .}}"];
-  const [images, volumes, networks, usage] = await Promise.all([
-    optional(command("docker", ["image", "ls", "--no-trunc", ...params])), optional(command("docker", ["volume", "ls", ...params])),
-    optional(command("docker", ["network", "ls", ...params])), optional(command("docker", ["system", "df", ...params], 6000)),
-  ]);
+  const images = await optional(command("docker", ["image", "ls", "--no-trunc", ...params]));
+  const volumes = await optional(command("docker", ["volume", "ls", ...params]));
+  const networks = await optional(command("docker", ["network", "ls", ...params]));
+  const usage = await optional(command("docker", ["system", "df", ...params], 6000));
   const imageRows = images === null ? null : jsonLines(images).slice(0, 500).map((image) => ({ id: cleanImage(image.ID),
     ref: cleanImage(`${image.Repository}:${image.Tag}`),
     created: iso(image.CreatedAt?.replace(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) ([+-]\d{2})(\d{2}).*$/, "$1T$2$3:$4")),

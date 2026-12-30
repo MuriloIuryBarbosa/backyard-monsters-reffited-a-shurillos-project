@@ -22,19 +22,21 @@ export async function collect(group: "host" | "restricted", once = false) {
       const data = await sources[folder]();
       await writeSnapshot(folder, { at, data, error: null }, key, dir!);
       if (once) console.log(`${folder}: ok`);
+      return true;
     } catch (error) {
       const code = error instanceof ProbeError ? error.code : "collection";
       console.warn(`${folder}: ${code}`);
       await writeSnapshot(folder, { at, data: null, error: code }, key, dir!);
+      return false;
     }
   }
   console.log(`BYMR infrastructure collector (${group}) started on ${hostname()}`);
   while (next.size) {
     const [folder, scheduled] = [...next].sort((a, b) => a[1] - b[1])[0];
     await Bun.sleep(Math.max(0, scheduled - performance.now()));
-    await sample(folder);
+    const success = await sample(folder);
     if (once) next.delete(folder);
-    else next.set(folder, performance.now() + sourceSeconds(folder) * 1000);
+    else next.set(folder, performance.now() + Math.min(sourceSeconds(folder), success ? Infinity : 300) * 1000);
   }
 }
 

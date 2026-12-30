@@ -201,7 +201,7 @@ export async function backups(): Promise<Data<"backups">> {
 }
 
 export async function packages(): Promise<Data<"packages">> {
-  const output = await command("rpm", ["-qa", "--qf", "%{NAME}\t%{VERSION}-%{RELEASE}\t%{ARCH}\n"], 3500);
+  const output = await command("rpm", ["-qa", "--qf", "%{NAME}\t%{VERSION}-%{RELEASE}\t%{ARCH}\n"], 12000);
   const rows = lines(output).flatMap((line) => {
     const [n, version, a] = line.split("\t");
     const name = cleanName(n), arch = cleanName(a);
